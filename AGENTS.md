@@ -13,10 +13,10 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
 - `src/game`: **generated**, do not edit by hand while `npm run convert` is still in use. `game.ts` is sprite 6765 with all the gameplay,
   `root.ts` the main timeline, `clips.ts` and `buttons.ts` the rest.
 - `src/flash`: the player. `display.ts` timelines and action order, `movieclip.ts` the script side of clips, `render.ts` WebGL2,
-  `bitmap.ts` BitmapData, `sound.ts` WebAudio, `player.ts` main loop and input, `window.ts` window size and full screen,
-  `storage.ts` saves, `avm1.ts` language semantics.
-- `src/gamepad.ts`: gamepad buttons to keys of the game. `src/lead.ts`: shows Isaac one frame ahead of the logic.
-  `src/fade.ts`: soft fade of the whole screen instead of the one of the game.
+  `bitmap.ts` BitmapData, `pack.ts` the packed geometry (also used by `tools/extract.ts`), `sound.ts` WebAudio, `player.ts` main loop and
+  input, `window.ts` window size, full screen and cursor, `storage.ts` saves, `avm1.ts` language semantics.
+- `src/gamepad.ts`: gamepad buttons to keys of the game. `src/lead.ts`: shows Isaac one frame ahead of the logic and lets him walk through
+  the doors. `src/fade.ts`: soft fade of the whole screen instead of the one of the game.
 
 ## Rules of the runtime
 
@@ -34,7 +34,8 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
   the timeline or a drawing of another shape cuts all of them, the figure as a whole still moves. After a change run `bot.parade()`,
   `bot.things()` and `bot.doors()`.
 - The renderer draws only the areas that differ from the last picture. Whatever changes how something looks has to show up in its `Op`, and
-  `BitmapData` has to call `touch()`. After a change run `bot.redraw()`.
+  `BitmapData` has to call `touch()`, with the area if it is known: what lies outside of `used` is not drawn. After a change run
+  `bot.redraw()`.
 - Rooms create several bitmaps of 2560×1920. They are freed together with the clip that owns them. Their textures may be smaller (`res`).
 
 ## Checks

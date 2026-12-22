@@ -15,10 +15,13 @@ Requirements: Node 22.18 or newer, Docker (Colima is fine) for the extraction.
 3. `npm run extract` builds the FFDec image and writes the assets to `public/assets`.
 4. `npm run dev` and open http://localhost:5173.
 
-`npm run build` makes a static version in `dist`.
+`npm run build` makes a static version in `dist`: 100 MB, half of it is loaded before the game starts. Any web server can deliver it, also
+from a subfolder, but over HTTPS, because browsers may keep the gamepad from other pages. Everything in `dist/assets` may be cached for long,
+the names or addresses of the files that can differ between two versions contain a hash. `index.html` should not be cached.
 
-Controls are the original ones: WASD to move, arrows to shoot, E for a bomb, Space for an item, Q for a card or pill, P or Esc for pause.
-F switches full screen in the menu and in a pause. The corner of the page shows the pictures per second and the frames of the game logic.
+Controls are the original ones: WASD to move, arrows to shoot, E for a bomb, Space for an item, Q for a card or pill, P or Esc for pause. F
+switches full screen in the menu and in a pause, the cursor disappears there after two seconds without a movement. The corner of the page
+shows the pictures per second and the frames of the game logic.
 
 A gamepad with the standard mapping works in the game, with the layout of *Repentance* as far as this version has the functions:
 
@@ -50,7 +53,8 @@ progress from `serial.txt`.
 | Check the converted code against the bytecode | `npm run verify` | a report, must end with 0 mismatches |
 
 - **Shapes** are triangulated once instead of being exported to SVG. The game has thousands of small vector frames, and drawing them as
-  triangles with multisampling gives the same edges as Flash without rasterizing SVG at runtime. Bitmaps are PNG, sounds are the original MP3 data.
+  triangles with multisampling gives the same edges as Flash without rasterizing SVG at runtime. Bitmaps are PNG, sounds are the original
+  MP3 data.
 - **Code** is generated from the bytecode and not from the `.as` files of FFDec, because the latter are wrong in several places.
   `npm run verify` runs the bytecode and the TypeScript symbolically along the same paths, which are steered towards every branch, and
   compares every side effect.
@@ -59,11 +63,16 @@ progress from `serial.txt`.
   sharp. Only the picture knows about this, scripts see the same positions as in Flash. Safari draws every page at 60 pictures per second
   unless *Prefer Page Rendering Updates near 60fps* is switched off in its menu Develop > Feature Flags.
 - **Drawing.** The renderer writes down what is to be drawn and compares that with the last picture. Only the areas with a difference are
-  drawn again, and nothing at all if there is none, so walls, floor, menus and a pause cost nothing while they stand still. Blurred objects
-  are kept as textures until they change. Smooth edges need four samples per pixel; they are made in small targets and not for the whole
-  screen. The `cacheAsBitmap` of Flash is ignored: only 0 to 4 % of the remaining draw calls belong to objects that ask for it.
-- **Memory.** Shapes go to the graphics card when they are seen for the first time, the bitmaps of a room are not larger than the screen
-  needs and take no memory while they are empty, and only short or recently played sounds are kept decoded.
+  drawn again, and nothing at all if there is none, so walls, floor, menus and a pause cost nothing while they stand still. Drawings that
+  are empty in such an area, like the frame around the screen, are left out. Blurred objects are kept as textures until they change. Smooth
+  edges need four samples per pixel; all areas of a picture are drawn next to each other into one small target for that and copied from
+  there to the canvas, which keeps the rest of the last picture. The canvas has the size of the game and not of the page. The
+  `cacheAsBitmap` of Flash is ignored: only 0 to 4 % of the remaining draw calls belong to objects that ask for it.
+- **Doors.** The game takes Isaac away at a door, puts him to the opposite one and lets him stand there while the rooms slide. In the picture
+  he walks through the wall in that time, under the lintel of one door and out from under the other (`pass()` in `src/lead.ts`).
+- **Memory.** The triangles stay packed (`src/flash/pack.ts`). Shapes are unpacked and go to the graphics card when they are seen for the
+  first time, the bitmaps of a room are not larger than the screen needs and take no memory while they are empty, and only short or recently
+  played sounds are kept decoded.
 - When the game cuts to black, the last picture goes dark in a shader and the new one comes up on an eased curve in the same time.
 - **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
   is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The game moves
@@ -86,14 +95,14 @@ progress from `serial.txt`.
   ```
 
   `await bot.parade()` shows every enemy and boss alive, hurt and dying, `await bot.things()` everything else (bombs, chests, fires, blocks,
-  items), `bot.doors(8)` walks through doors. They look at each picture of a made up display and report figures whose parts do not stay
-  together or that are not on the way between the last frames of the logic. `await bot.redraw(300)` compares pictures of which only the
-  changes were drawn with the same ones drawn from scratch.
+  items), `bot.doors(8)` walks through doors and checks the pace and that Isaac stays under the lintels. They look at each picture of a made
+  up display and report figures whose parts do not stay together or that are not on the way between the last frames of the logic.
+  `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.
 
   `LOOP_GUARD=1 npm run dev` turns endless loops in the game code into errors, otherwise they hang the page.
-- `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: start by a click, sound, saves, full screen, the bot.
-  Screenshots are written to `extracted/browsers`.
+- `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: start by a click, sound, saves, full screen, cursor, the
+  bot. Screenshots are written to `extracted/browsers`.
 
 ## Known differences
 
