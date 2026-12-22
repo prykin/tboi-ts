@@ -67,6 +67,9 @@ export const tween = {
     k: 1,
 };
 
+/** An object that the picture shows in front of a sibling of its parent. */
+export const raised: {node: Node | undefined; above: Node | undefined} = {node: undefined, above: undefined};
+
 /** Larger moves in one frame are jumps, in twips. The children of `_root` are whole rooms that slide over the screen. */
 const JUMP = 80 * 20, ROOM_JUMP = 200 * 20;
 
@@ -149,16 +152,22 @@ export abstract class Node {
 
     /**
      * Makes the picture go on from an object that was at `m` with the own bounds `box`. Drawings of the same thing are often placed by
-     * different corners, so either the corner or the middle has moved, whichever has moved less. Returns false if it is something else.
+     * different corners, so either the corner or the middle has moved, whichever fits better to `way`, the movement of the other parts.
+     * Returns false if it is something else or has a new shape.
      */
-    follow(m: Mat, box: Box, cx: Cx): boolean {
+    follow(m: Mat, box: Box, cx: Cx, way: [number, number]): boolean {
         if (turned(m, this.m)) return false;
         const t = this.m, own = this.bounds(), middle = (n: Mat, b: Box, i: 0 | 1) => (n[i] * (b[0] + b[2]) + n[2 + i] * (b[1] + b[3])) / 2 + n[4 + i];
         const size = Math.hypot(own[2] - own[0], own[3] - own[1]), old = Math.hypot(box[2] - box[0], box[3] - box[1]);
         if (!(size < 2 * old && old < 2 * size)) return false;
         const corners = [m[4] - t[4], m[5] - t[5]], middles = [middle(m, box, 0) - middle(t, own, 0), middle(m, box, 1) - middle(t, own, 1)];
-        const [x, y] = Math.hypot(corners[0], corners[1]) <= Math.hypot(middles[0], middles[1]) ? corners : middles;
+        const off = (d: number[]) => Math.hypot(d[0] - way[0], d[1] - way[1]), [x, y] = off(corners) <= off(middles) ? corners : middles;
         if (Math.hypot(x, y) > size * Math.hypot(t[0], t[1]) / 2) return false;
+        // much of its outline has jumped, whatever is moving around it would look torn off
+        const was = emptyBox(), now = emptyBox();
+        addBox(was, m, box);
+        addBox(now, t, own);
+        if (was.some((v, i) => Math.abs(v - now[i] - (i % 2 ? y : x)) > RESHAPED)) return false;
         this.from = {m: [t[0], t[1], t[2], t[3], t[4] + x, t[5] + y], cx, scripted: this.scripted};
         return true;
     }
@@ -372,6 +381,9 @@ export class BitmapNode extends Node {
     }
 }
 
+/** How far an edge of a drawing may be from that of the drawing it replaces, in twips. */
+const RESHAPED = 8 * 20;
+
 /** How far the parts of a figure may be from where they were at the end of the last frame, in twips. */
 const SLIP = 3 * 20;
 
@@ -474,10 +486,12 @@ export abstract class Container extends Node {
      */
     private pose(): void {
         const parts = this.children.filter(c => c.depth < 0 && !c.scripted && c.visible), fresh: Node[] = [];
+        const old = parts.filter(c => c.from && !c.replaced), mean = (i: 4 | 5) => old.reduce((n, c) => n + c.from!.m[i] - c.m[i], 0) / (old.length || 1);
+        const way: [number, number] = [mean(4), mean(5)];
         const same = !this.jumped && parts.every(c => {
-            if (c.from) return c.replaced ? c.follow(c.from.m, c.replaced, c.from.cx) : c.from.m === c.m || !turned(c.from.m, c.m);
-            const old = this.gone?.get(c.depth);
-            if (old) return c.follow(old.m, old.box, old.cx);
+            if (c.from) return c.replaced ? c.follow(c.from.m, c.replaced, c.from.cx, way) : c.from.m === c.m || !turned(c.from.m, c.m);
+            const gone = this.gone?.get(c.depth);
+            if (gone) return c.follow(gone.m, gone.box, gone.cx, way);
             fresh.push(c);
             return true;
         });

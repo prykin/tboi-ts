@@ -53,10 +53,11 @@ export interface Library {
 export interface Assets {
     library: Library;
     meshes: Record<string, Mesh>;
-    /** Interleaved Int16 x, y and RGBA8. */
-    vertices: ArrayBuffer;
+    /** Interleaved Int16 x, y and RGBA8; `positions` is the same as numbers. */
+    vertices: Uint8Array;
     positions: Int16Array;
-    indices: Uint32Array;
+    /** Relative to the first vertex of each part. */
+    indices: Uint16Array;
     images: Map<number, ImageBitmap>;
 }
 
@@ -70,31 +71,26 @@ export async function loadAssets(progress: (loaded: number, total: number) => vo
         const r = await fetch(base + name);
         if (!r.ok) throw new Error(`${name}: HTTP ${r.status}. Run "npm run extract" first.`);
         const reader = r.body!.getReader();
-        const parts: Uint8Array[] = [];
-        let size = 0;
+        // into one buffer of the right size where the server tells it, the geometry has 100 MB
+        let all = new Uint8Array(r.headers.has("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0), size = 0;
         for (; ;) {
             const {done, value} = await reader.read();
             if (done) break;
-            parts.push(value);
+            if (size + value.length > all.length) {
+                const larger = new Uint8Array(Math.max(all.length * 2, size + value.length));
+                larger.set(all.subarray(0, size));
+                all = larger;
+            }
+            all.set(value, size);
             size += value.length;
             loaded += value.length;
             progress(Math.min(loaded, total), total);
         }
-        const all = new Uint8Array(size);
-        let at = 0;
-        for (const p of parts) {
-            all.set(p, at);
-            at += p.length;
-        }
+        if (size < all.length) all = all.slice(0, size);
         return all.buffer;
     };
     const json = async (name: string) => JSON.parse(new TextDecoder().decode(await fetchBuffer(name)));
     const [library, mesh, bin] = await Promise.all([json("library.json") as Promise<Library>, json("meshes.json"), fetchBuffer("meshes.bin")]);
-    const vertices = bin.slice(0, mesh.vertices * 8);
-    const short = new Uint16Array(bin, mesh.vertices * 8, mesh.indices);
-    const indices = new Uint32Array(mesh.indices);
-    for (const m of Object.values<Mesh>(mesh.meshes))
-        for (const [, v, , i, n] of m.p) for (let k = i; k < i + n; k++) indices[k] = short[k] + v;
     const images = new Map<number, ImageBitmap>();
     await Promise.all(Object.entries(library.chars).map(async ([id, c]) => {
         if (c.t !== "image") return;
@@ -102,7 +98,11 @@ export async function loadAssets(progress: (loaded: number, total: number) => vo
         images.set(Number(id), await createImageBitmap(blob, {premultiplyAlpha: "premultiply"}));
     }));
     for (const c of Object.values(library.chars)) if (c.t === "font") c.index = new Map(c.codes.map((x, i) => [x, i]));
-    return assets = {library, meshes: mesh.meshes, vertices, positions: new Int16Array(vertices), indices, images};
+    const size = mesh.vertices * 8;
+    return assets = {
+        library, meshes: mesh.meshes, images,
+        vertices: new Uint8Array(bin, 0, size), positions: new Int16Array(bin, 0, size / 2), indices: new Uint16Array(bin, size, mesh.indices),
+    };
 }
 
 /** Tests a point against the triangles of a mesh, both in twips. */
@@ -111,9 +111,9 @@ export function hitMesh(mesh: Mesh | undefined, x: number, y: number): boolean {
     const {positions: p, indices} = assets;
     x /= mesh.s;
     y /= mesh.s;
-    for (const [, , , first, count] of mesh.p) {
+    for (const [, base, , first, count] of mesh.p) {
         for (let i = first; i < first + count; i += 3) {
-            const a = indices[i] * 4, b = indices[i + 1] * 4, c = indices[i + 2] * 4;
+            const a = (indices[i] + base) * 4, b = (indices[i + 1] + base) * 4, c = (indices[i + 2] + base) * 4;
             const d1 = (p[b] - p[a]) * (y - p[a + 1]) - (p[b + 1] - p[a + 1]) * (x - p[a]);
             const d2 = (p[c] - p[b]) * (y - p[b + 1]) - (p[c + 1] - p[b + 1]) * (x - p[b]);
             const d3 = (p[a] - p[c]) * (y - p[c + 1]) - (p[a + 1] - p[c + 1]) * (x - p[c]);

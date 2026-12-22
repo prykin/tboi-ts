@@ -37,7 +37,7 @@ async function main(): Promise<void> {
     scripts.clips.set(6765, game);
     for (const [id, s] of Object.entries(clips)) scripts.clips.set(Number(id), s);
     for (const [id, s] of Object.entries(buttons)) scripts.buttons.set(Number(id), s);
-    createRenderer(canvas);
+    const renderer = createRenderer(canvas);
     const audio = createAudio();
     const sounds = preloadSounds();
     if (audio.state !== "running" && !params.has("nowait")) {
@@ -51,7 +51,7 @@ async function main(): Promise<void> {
     message.remove();
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {
-            display, stats, control, audio, clock, step: () => step(canvas), render: (k?: number) => render(canvas, k),
+            display, stats, control, audio, clock, renderer, step: () => step(canvas), render: (k?: number) => render(canvas, k),
             advance: (now: number) => advance(canvas, now),
         },
     });

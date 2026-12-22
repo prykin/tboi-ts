@@ -1,7 +1,7 @@
 // Shows Isaac one frame of the movie ahead of the rest. The game first moves everything with the speed of the frame before and reads
 // the keys only then, so a key moves Isaac one frame later. The speed after the keys is already known: the next frame will add it to
 // the position, unless something is in the way. Only the picture changes, the game does not notice.
-import {_root} from "./flash/display";
+import {_root, raised} from "./flash/display";
 import type {Node} from "./flash/display";
 import type {Mat} from "./flash/geom";
 
@@ -33,7 +33,8 @@ let passage: {room: Node; at: [number, number]; away: [number, number]; gap: [nu
 
 /**
  * The game takes Isaac away at one door and puts him to the opposite one while the rooms slide, he is missing for a frame and comes in
- * from the edge of the screen. In the picture he walks through the wall between the two doors as long as the rooms move.
+ * from the edge of the screen. In the picture he walks through the wall between the two doors as long as the rooms move, in front of the
+ * picture of the old room that covers the new one.
  */
 function pass(room: Node, isaac: Node): void {
     if (last && last.room !== room) {
@@ -41,6 +42,7 @@ function pass(room: Node, isaac: Node): void {
         passage = r && i && Math.hypot(...away) > 300 * 20 ? {room, at: [r[4] + i[4], r[5] + i[5]], away, gap: undefined} : undefined;
     }
     last = {room, isaac};
+    raised.node = raised.above = undefined;
     if (passage?.room !== room) return;
     const {at, away} = passage, m = isaac.m, left = Math.hypot(room.m[4], room.m[5]) / Math.hypot(...away);
     // in the first frame he has no place yet
@@ -51,6 +53,8 @@ function pass(room: Node, isaac: Node): void {
         passage = undefined;
         return;
     }
+    raised.node = isaac;
+    raised.above = _root.olda?.__;
     const to = isaac.lead ?? m;
     isaac.lead = gap ? [m[0], m[1], m[2], m[3], to[4] + gap[0] * left, to[5] + gap[1] * left] : [m[0], m[1], m[2], m[3], at[0] - away[0], at[1] - away[1]];
     isaac.from = isaac.before;
@@ -60,7 +64,7 @@ export function lead(): void {
     ahead();
     const isaac: Node | undefined = _root.a?.player?.__;
     if (isaac?.parent) pass(isaac.parent, isaac);
-    else last = undefined;
+    else last = passage = raised.node = raised.above = undefined;
 }
 
 function ahead(): void {

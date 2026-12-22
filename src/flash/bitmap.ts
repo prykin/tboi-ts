@@ -1,11 +1,22 @@
 // flash.display.BitmapData. Bitmaps that are only used as pixel grids (collision, path finding) stay in
 // memory; the first draw() moves a bitmap to the GPU.
+import type {Box} from "./geom";
 import {ColorTransform, IDENTITY_CX, Rectangle, toCx} from "./geom";
 import {MovieClip} from "./movieclip";
 import type {Renderer} from "./render";
 import {renderer} from "./render";
 
 const MAX_SIZE = 2880;
+/**
+ * The bitmaps of a room have 4 pixels for each one of the game, so that they are sharp on the largest displays. On others the graphics card
+ * gets smaller ones: a room is never shown larger than the screen.
+ */
+const LARGE = 1280;
+const resolution = (w: number) => {
+    if (w < LARGE || typeof screen === "undefined") return 1;
+    const dpr = Math.max(1, devicePixelRatio || 1);
+    return Math.min(1, Math.max(0.25, Math.ceil(Math.min(screen.width, screen.height * 4 / 3) * dpr / w * 16) / 16));
+};
 type Color = [number, number, number, number];
 type Gpu = {tex: WebGLTexture; fbo: WebGLFramebuffer; gl: WebGL2RenderingContext};
 
@@ -16,6 +27,14 @@ const free = (g: Gpu) => {
 /** The garbage collector does not know how much video memory a texture takes, so this is only the fallback for release(). */
 const textures = new FinalizationRegistry<Gpu>(free);
 
+/** Nearest pixels of an image of another size. */
+function resample(d: Uint8Array, w: number, h: number, tw: number, th: number): Uint8Array {
+    if (w === tw && h === th) return d;
+    const from = new Uint32Array(d.buffer, d.byteOffset, w * h), to = new Uint32Array(tw * th);
+    for (let y = 0; y < th; y++) for (let x = 0, row = Math.floor((y + 0.5) * h / th) * w; x < tw; x++) to[y * tw + x] = from[row + Math.floor((x + 0.5) * w / tw)];
+    return new Uint8Array(to.buffer);
+}
+
 export class BitmapData {
     readonly width: number;
     readonly height: number;
@@ -25,8 +44,15 @@ export class BitmapData {
     /** Color of the whole bitmap. Rooms create several 20 MB bitmaps, most of them stay empty for a while. */
     private solid: Color | undefined;
     private gpu: Gpu | undefined;
-    /** Rows of `pixels` that were changed after the last upload. */
+    /** `pixels` have changed after the last upload. */
     private stale = false;
+    /** Pixels of the texture for one of the bitmap, and its size. */
+    readonly res: number;
+    readonly texWidth: number;
+    readonly texHeight: number;
+    /** Counts the changes; the last ones with their places in the unit square. */
+    version = 0;
+    private touched: {version: number; box: Box}[] = [];
 
     constructor(width: any, height: any, transparent: any = true, fill: any = 0xffffffff) {
         const w = Math.trunc(Number(width)), h = Math.trunc(Number(height));
@@ -34,6 +60,9 @@ export class BitmapData {
         if (!valid) console.debug("Invalid bitmap size", width, height);
         this.width = valid ? w : 0;
         this.height = valid ? h : 0;
+        this.res = resolution(this.width);
+        this.texWidth = Math.ceil(this.width * this.res);
+        this.texHeight = Math.ceil(this.height * this.res);
         this.transparent = !!transparent;
         this.solid = this.color(fill);
     }
@@ -42,29 +71,52 @@ export class BitmapData {
         return new Rectangle(0, 0, this.width, this.height);
     }
 
+    /** Nothing to see. Rooms create several bitmaps that stay empty until something bleeds. */
+    get empty(): boolean {
+        return !this.width || !!this.solid && this.solid[3] === 0;
+    }
+
+    /** Something was drawn, in pixels of the texture; without a box everything may have changed. */
+    touch(b?: Box): void {
+        this.version++;
+        if (!b) this.touched = [];
+        else this.touched.push({version: this.version, box: [b[0] / this.texWidth, b[1] / this.texHeight, b[2] / this.texWidth, b[3] / this.texHeight]});
+        if (this.touched.length > 32) this.touched.shift();
+    }
+
+    /** Places in the unit square that have changed after a version, undefined if that is not known. */
+    since(version: number): Box[] | undefined {
+        const list = this.touched.filter(t => t.version > version);
+        return list.length === this.version - version ? list.map(t => t.box) : undefined;
+    }
+
     // ------------------------------------------------------------ storage
 
     private toGpu(r: Renderer): Gpu | undefined {
         if (!this.width) return undefined;
         if (!this.gpu) {
-            const tex = r.texture(this.width, this.height, this.pixels);
+            const tex = r.texture(this.texWidth, this.texHeight, this.res === 1 ? this.pixels : undefined);
             this.gpu = {tex, fbo: r.framebuffer(tex), gl: r.gl};
             textures.register(this, this.gpu, this);
-            this.stale = false;
+            this.stale = this.res !== 1 && !!this.pixels;
             if (this.solid) this.clearGpu(r);
+            else if (this.stale) this.upload(r);
         } else if (this.solid && this.stale) {
             this.clearGpu(r);
-        } else if (this.stale) {
-            const {gl} = r;
-            gl.bindTexture(gl.TEXTURE_2D, this.gpu.tex);
-            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.width, this.height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels!);
-            this.stale = false;
-        }
+        } else if (this.stale) this.upload(r);
         return this.gpu;
     }
 
+    private upload(r: Renderer): void {
+        const {gl} = r;
+        gl.bindTexture(gl.TEXTURE_2D, this.gpu!.tex);
+        const data = this.res === 1 ? this.pixels! : resample(this.pixels!, this.width, this.height, this.texWidth, this.texHeight);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.texWidth, this.texHeight, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        this.stale = false;
+    }
+
     private clearGpu(r: Renderer): void {
-        r.fill(this.gpu!.fbo, this.width, this.height, [0, 0, this.width, this.height], this.solid!.map(v => v / 255));
+        r.fill(this.gpu!.fbo, this.texWidth, this.texHeight, [0, 0, this.texWidth, this.texHeight], this.solid!.map(v => v / 255));
         this.stale = false;
     }
 
@@ -86,7 +138,7 @@ export class BitmapData {
             this.solid = undefined;
             if (c.some(v => v)) this.paint(this.pixels, 0, 0, this.width, this.height, c);
         }
-        return this.pixels ??= renderer.read(this.gpu!.fbo, this.width, this.height);
+        return this.pixels ??= resample(renderer.read(this.gpu!.fbo, this.texWidth, this.texHeight), this.texWidth, this.texHeight, this.width, this.height);
     }
 
     /** Called when the clip that owns the bitmap is gone. */
@@ -97,6 +149,7 @@ export class BitmapData {
         }
         this.gpu = this.pixels = undefined;
         this.solid = [0, 0, 0, 0];
+        this.touch();
     }
 
     private paint(d: Uint8Array, x0: number, y0: number, x1: number, y1: number, c: Color): void {
@@ -130,6 +183,7 @@ export class BitmapData {
         d[i + 1] = Math.round((v >> 8 & 255) * a / 255);
         d[i + 2] = Math.round((v & 255) * a / 255);
         this.stale = true;
+        this.touch();
     }
 
     fillRect(rect: any, color: any): void {
@@ -138,7 +192,8 @@ export class BitmapData {
         const x0 = lim(rect.x, this.width), y0 = lim(rect.y, this.height);
         const x1 = lim(Number(rect.x) + Number(rect.width), this.width), y1 = lim(Number(rect.y) + Number(rect.height), this.height);
         if (x1 <= x0 || y1 <= y0) return;
-        const c = this.color(color);
+        const c = this.color(color), r = this.res;
+        this.touch([x0 * r, y0 * r, x1 * r, y1 * r]);
         if (!x0 && !y0 && x1 === this.width && y1 === this.height) {
             this.solid = c;
             this.pixels = undefined;
@@ -146,7 +201,7 @@ export class BitmapData {
         } else if (this.solid || this.pixels) {
             this.paint(this.memory(), x0, y0, x1, y1, c);
             this.stale = true;
-        } else renderer.fill(this.gpu!.fbo, this.width, this.height, [x0, y0, x1, y1], c.map(v => v / 255));
+        } else renderer.fill(this.gpu!.fbo, this.texWidth, this.texHeight, [Math.round(x0 * r), Math.round(y0 * r), Math.round(x1 * r), Math.round(y1 * r)], c.map(v => v / 255));
     }
 
     draw(source: any, matrix?: any, color?: any): void {
@@ -161,8 +216,9 @@ export class BitmapData {
         if (!(source instanceof BitmapData) || !rect || !at || !source.width || !this.width) return;
         const tex = source.texture(renderer), fbo = this.framebuffer(renderer);
         if (!tex || !fbo) return;
-        const {x, y, width: w, height: h} = rect;
-        renderer.copy(fbo, this.width, this.height, tex, [w, 0, 0, h, at.x, at.y],
+        const {x, y, width: w, height: h} = rect, r = this.res;
+        this.touch();
+        renderer.copy(fbo, this.texWidth, this.texHeight, tex, [w * r, 0, 0, h * r, at.x * r, at.y * r],
             [x / source.width, y / source.height, (x + w) / source.width, (y + h) / source.height], !!merge && source.transparent);
     }
 
