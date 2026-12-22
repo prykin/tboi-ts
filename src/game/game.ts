@@ -192,7 +192,7 @@ export const game: FrameScripts = {
                     loc2 *= 2;
                 }
             }
-            let loc3 = [0, 0, 0.2, 0.35, 0.05, -0.23, 0];
+            let loc3: any = [0, 0, 0.2, 0.35, 0.05, -0.23, 0];
             if ($.ups?.[122]) {
                 safe(loc3)[5] = -0.1;
             }
@@ -704,7 +704,7 @@ export const game: FrameScripts = {
                 _root.firrr -= 5;
                 _root.firra -= 2;
             }
-            let loc2 = [0, 0, 0.2, 0.35, 0.05, -0.25, 0];
+            let loc2: any = [0, 0, 0.2, 0.35, 0.05, -0.25, 0];
             $.v1 = 1 + loc2?.[_root.skiner];
             _root.firrb = 3.5 * $.v1;
             _root.ups = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -1100,7 +1100,7 @@ export const game: FrameScripts = {
             if (_root.skiner == 4 && $.satan) {
                 _root.trg?.d?.d?.gotoAndStop?.(11);
             }
-            let loc2 = [8, 67, 95, 99, 100, 113, 163, 167, 174, 188];
+            let loc2: any = [8, 67, 95, 99, 100, 113, 163, 167, 174, 188];
             let loc4 = false;
             for ($.o of keys(loc2)) {
                 if (eq(loc2?.[$.o], f1)) {
@@ -3255,7 +3255,7 @@ export const game: FrameScripts = {
                                 trg?.d?.gotoAndStop?.(6);
                             } else if (trg?.s == 75) {
                                 trg?.d?.gotoAndStop?.(9);
-                            } else if (trg?.s == 15 && random(2) == 0 && !$.blackout == 2) {
+                            } else if (trg?.s == 15 && random(2) == 0 && (!$.blackout as any) == 2) {
                                 safe(trg).gosplash = true;
                                 safe(trg).s = 17;
                                 $.attach(trg, 17);
@@ -8182,7 +8182,7 @@ export const game: FrameScripts = {
         };
         $.plff = function plff() {
             let loc2;
-            let trg3Scope = $;
+            let trg3Scope: any = $;
             $.plox = Math.max(7, $.plox);
             if ($.ups?.[69] || $.ups?.[118] && ($.xenf != 0 || $.yenf != 0)) {
                 $.chax = $.xenf;
@@ -10370,7 +10370,7 @@ export const game: FrameScripts = {
             }
         };
         $.aicol = function aicol() {
-            let trg2Scope = $;
+            let trg2Scope: any = $;
             if ($.trg?.d?.d?.d?._currentframe == 25 && $.trg?.d?.d?._currentframe == 3 && $.fra > 35) {
                 switch ($.trg?.d?._currentframe) {
                     case 1:
@@ -11247,7 +11247,7 @@ export const game: FrameScripts = {
         };
         $.boiler = function boiler(f1, f2) {
             if (f1) {
-                if (!$.trg?.boss && !$.trg?.s == 88 || random(50) == 0) {
+                if (!$.trg?.boss && (!$.trg?.s as any) == 88 || random(50) == 0) {
                     if (($.enfcheck($.trg?.xp, $.trg?.yp, $.player?.xp, $.player?.yp, 230) || random(4) == 0) && ($.trg?.alter != 3 || $.ashut < 10 && random($.ashut) == 0 || $.trg?.eternal)) {
                         $.trg?.d?.gotoAndStop?.(5);
                     } else {
@@ -13129,7 +13129,7 @@ export const game: FrameScripts = {
                 case 21:
                     if ($.trg?.s == 21 || $.trg?.s == 23) {
                         if ($.trg?.eternal) {
-                            if (!$.trg?.d?._currentframe != 9 && !($.trg?.coon > 0)) {
+                            if ((!$.trg?.d?._currentframe as any) != 9 && !($.trg?.coon > 0)) {
                                 if ($.fra % 4 == 0 || $.fra % 2 == 0 && $.trg?.gogo) {
                                     const arg3 = $.trg?.yp + $.crand(Math.random() * 8);
                                     $.trg2 = $.parc("bloo", $.trg?.xp + $.crand(), arg3);
@@ -13711,7 +13711,7 @@ export const game: FrameScripts = {
             }
         };
         $.ssmarts = function ssmarts() {
-            let trg2Scope = $;
+            let trg2Scope: any = $;
             switch ($.trg?.s) {
                 case 45:
                     if ($.trg?.d?._currentframe == 5) {
@@ -17355,7 +17355,7 @@ export const game: FrameScripts = {
             safe($.trg).dx = $.trg?._rotation * 0.3;
         };
         $.smarts = function smarts() {
-            let trg2Scope = $;
+            let trg2Scope: any = $;
             $.smartsx();
             $.ssmarts();
             $.smartb();
@@ -19320,7 +19320,7 @@ export const game: FrameScripts = {
             if (!f50) {
                 $.lsou();
             }
-            let loc7 = undefined;
+            let loc7: any = undefined;
             if (($.fra + trg?.e) % 2 == 0 || eq(trg, $.player) && $.ups?.[118] || f50) {
                 if (f50) {
                     $.f1 = trg?.xp;
@@ -19533,7 +19533,7 @@ export const game: FrameScripts = {
             return random($.roller + 1) == 0;
         };
         $.tart = function tart(f1, f3) {
-            let loc1 = ["X Wheel of fortune", "XV The Devil", "XIII Death", "XI Strength", "0 The Fool", "I The Magician", "IX The hermit", "XVIII The Moon", "XII The hanged Man", "XX Judgement", "VII The Chariot", "VI The Lovers", "XXI The World", "VIII Justice", "XVI Temperance", "IV The Emperor", "XVI The Tower", "V The Hierophant", "II The High Priestess", "III The Empress", "XIX The Sun", "XVII The Stars"];
+            let loc1: any = ["X Wheel of fortune", "XV The Devil", "XIII Death", "XI Strength", "0 The Fool", "I The Magician", "IX The hermit", "XVIII The Moon", "XII The hanged Man", "XX Judgement", "VII The Chariot", "VI The Lovers", "XXI The World", "VIII Justice", "XVI Temperance", "IV The Emperor", "XVI The Tower", "V The Hierophant", "II The High Priestess", "III The Empress", "XIX The Sun", "XVII The Stars"];
             safe(loc1)[63] = "2 of Spades";
             safe(loc1)[64] = "2 of Clubs";
             safe(loc1)[65] = "2 of Hearts";
@@ -21533,7 +21533,7 @@ export const game: FrameScripts = {
             }
         };
         $.onEnterFrame = function onEnterFrame() {
-            let trg2Scope = $;
+            let trg2Scope: any = $;
             _root.tex = "";
             for ($.e of keys($.shiz)) {
                 $.trg = $.shiz?.[$.e];

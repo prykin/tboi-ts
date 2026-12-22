@@ -1,0 +1,54 @@
+import {scripts} from "./flash/display";
+import {loadAssets} from "./flash/library";
+import {control, play, render, stats, step} from "./flash/player";
+import {createRenderer} from "./flash/render";
+import {createAudio, preloadSounds} from "./flash/sound";
+import * as display from "./flash/display";
+import {buttons} from "./game/buttons";
+import {clips} from "./game/clips";
+import {game} from "./game/game";
+import {root} from "./game/root";
+
+const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
+const message = document.querySelector<HTMLElement>("#message")!;
+
+/** Browsers do not allow sound before the first click or key press. */
+function firstGesture(): Promise<void> {
+    return new Promise(done => {
+        const go = () => {
+            window.removeEventListener("pointerdown", go);
+            window.removeEventListener("keydown", go);
+            done();
+        };
+        window.addEventListener("pointerdown", go);
+        window.addEventListener("keydown", go);
+    });
+}
+
+async function main(): Promise<void> {
+    const params = new URLSearchParams(location.search);
+    await loadAssets((n, total) => message.textContent = `Loading ${Math.round(n / total * 100)}%`);
+    scripts.clips.set(0, root);
+    scripts.clips.set(6765, game);
+    for (const [id, s] of Object.entries(clips)) scripts.clips.set(Number(id), s);
+    for (const [id, s] of Object.entries(buttons)) scripts.buttons.set(Number(id), s);
+    createRenderer(canvas);
+    const audio = createAudio();
+    const sounds = preloadSounds();
+    if (audio.state !== "running" && !params.has("nowait")) {
+        message.textContent = "Click to start";
+        await firstGesture();
+        await sounds;
+        await audio.resume();
+    }
+    message.remove();
+    if (import.meta.env.DEV) Object.assign(window, {
+        flash: {display, stats, control, audio, step: (n = 1) => { for (let i = 0; i < n; i++) step(canvas); }, render: () => render(canvas)},
+    });
+    play(canvas, audio);
+}
+
+main().catch(e => {
+    console.error(e);
+    message.textContent = String(e?.message ?? e);
+});

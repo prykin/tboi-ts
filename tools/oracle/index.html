@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Original SWF in Ruffle</title>
+    <link rel="icon" href="data:,">
+    <style>
+        html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+        ruffle-player { width: 100vw; height: 100vh; display: block; }
+    </style>
+    <!-- Reference for comparing: npm run dev, then open /tools/oracle/ -->
+    <script>
+        window.RufflePlayer = {config: {
+            autoplay: "on", unmuteOverlay: "hidden", letterbox: "on", contextMenu: "off", splashScreen: false, warnOnUnsupportedContent: false,
+            preferredRenderer: "webgl", allowScriptAccess: true, logLevel: "warn",
+        }};
+    </script>
+    <script src="/node_modules/@ruffle-rs/ruffle/ruffle.js"></script>
+</head>
+<body>
+<script>
+    window.addEventListener("load", () => {
+        const player = window.RufflePlayer.newest().createPlayer();
+        document.body.append(player);
+        player.ruffle().load({url: "/original/tboi.swf"});
+        window.player = player;
+    });
+</script>
+</body>
+</html>

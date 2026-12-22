@@ -230,7 +230,9 @@ export class Emitter {
             case "expr": {
                 const e = s.e;
                 if (isPure(e) && e.k !== "fn") return; // left over by the compiler, no effect
-                this.line(d, (this.declared.get(s) ?? "") + this.statement(e) + ";");
+                const l = (this.declared.get(s) ?? "") + this.statement(e) + ";";
+                // the inferred type would be too narrow for later assignments
+                this.line(d, l.replace(/^(let \w+) = (?=undefined;|\[)/, "$1: any = "));
                 if (this.leaves(e)) this.line(d, `if (${this.use("gone")}($)) return;`);
                 break;
             }
@@ -328,7 +330,7 @@ export class Emitter {
         }
         this.out.length = 0;
         if (top.length) this.line(d + 1, `let ${top.join(", ")};`);
-        for (const l of scope.late.values()) this.line(d + 1, `let ${l} = $;`);
+        for (const l of scope.late.values()) this.line(d + 1, `let ${l}: any = $;`);
         this.stmts(f.body, d + 1);
         const body = this.out.join("\n");
         this.out.length = 0;
@@ -524,6 +526,8 @@ export class Emitter {
     }
 
     private binary(op: string, e: Extract<Expr, {k: "bin"}>, p: number): string {
+        // `!x == 2`: slips of the original author, the types do not overlap
+        if (p === P.eq && e.a.k === "not" && e.b.k === "const" && typeof e.b.v === "number") return `(${this.expr(e.a, 0)} as any) ${op} ${this.expr(e.b, p + 1)}`;
         return `${this.expr(e.a, p)} ${op} ${this.expr(e.b, p + 1)}`;
     }
 }

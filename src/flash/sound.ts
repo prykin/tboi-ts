@@ -1,0 +1,232 @@
+// Sound objects, StartSound tags and streaming timeline audio on top of WebAudio.
+import type {ClipNode} from "./display";
+import type {SoundDef} from "./library";
+import {assets, base} from "./library";
+import {toNumber} from "./avm1";
+
+let ctx: AudioContext | undefined;
+let master: GainNode;
+
+/** Decoded audio is large, so only short sounds are kept for good. */
+const LONG_SECONDS = 6, MAX_LONG = 6;
+const files = new Map<string, Promise<ArrayBuffer>>();
+const decoded = new Map<string, AudioBuffer>();
+const pending = new Map<string, Promise<AudioBuffer>>();
+
+export function createAudio(): AudioContext {
+    ctx = new AudioContext({latencyHint: "interactive", sampleRate: 44100});
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+    return ctx;
+}
+
+function load(file: string): Promise<ArrayBuffer> {
+    let p = files.get(file);
+    if (!p) files.set(file, p = fetch(`${base}sounds/${file}`).then(r => {
+        if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
+        return r.arrayBuffer();
+    }));
+    return p;
+}
+
+function decode(file: string): Promise<AudioBuffer> {
+    const ready = decoded.get(file);
+    if (ready) {
+        // most recently used last
+        decoded.delete(file);
+        decoded.set(file, ready);
+        return Promise.resolve(ready);
+    }
+    let p = pending.get(file);
+    if (!p) pending.set(file, p = load(file).then(b => ctx!.decodeAudioData(b.slice(0))).then(b => {
+        decoded.set(file, b);
+        const long = [...decoded].filter(([, x]) => x.duration > LONG_SECONDS);
+        for (const [k] of long.slice(0, -MAX_LONG)) decoded.delete(k);
+        return b;
+    }).finally(() => pending.delete(file)));
+    return p;
+}
+
+/** Fetches everything and decodes the short sounds, a few files at a time. */
+export async function preloadSounds(): Promise<void> {
+    const list = Object.values(assets.library.chars).filter((c): c is SoundDef => c.t === "sound").sort((a, b) => a.samples - b.samples);
+    let next = 0;
+    const worker = async () => {
+        while (next < list.length) {
+            const s = list[next++];
+            try {
+                await (s.samples / s.rate < LONG_SECONDS ? decode(s.file) : load(s.file));
+            } catch (e) {
+                console.error("Can not load sound", s.file, e);
+            }
+        }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+}
+
+/** One playing sound. It exists before the file is decoded, so that the position is right from the start. */
+class Voice {
+    readonly gain = ctx!.createGain();
+    ended = false;
+    private source: AudioBufferSourceNode | undefined;
+    private readonly startedAt = ctx!.currentTime;
+    private readonly offset: number;
+    private readonly length: number;
+    private readonly loops: number;
+
+    /** `skip` and `length` cut the encoder delay and padding; `late` keeps the timeline position when decoding took long. */
+    constructor(file: string, skip: number, length: number, offset: number, loops: number, late: boolean, out: AudioNode = master) {
+        this.offset = offset;
+        this.length = length;
+        this.loops = loops;
+        this.gain.connect(out);
+        decode(file).then(buffer => {
+            if (this.ended) return;
+            const s = this.source = ctx!.createBufferSource();
+            s.buffer = buffer;
+            s.connect(this.gain);
+            const from = Math.min(skip, buffer.duration), total = Number.isFinite(length) ? length : buffer.duration - from;
+            const missed = late ? ctx!.currentTime - this.startedAt : 0;
+            if (loops > 1) {
+                s.loop = true;
+                s.loopStart = from;
+                s.loopEnd = Math.min(buffer.duration, from + total);
+                s.start(0, from + offset);
+                if (loops < 1e4) s.stop(ctx!.currentTime + total * loops - offset);
+            } else s.start(0, from + offset + missed, Math.max(0, total - offset - missed));
+            s.onended = () => this.stop();
+        }).catch(e => {
+            console.error("Can not play sound", file, e);
+            this.ended = true;
+        });
+    }
+
+    /** Seconds from the beginning of the sound. */
+    get position(): number {
+        if (this.ended) return this.length;
+        const t = this.offset + ctx!.currentTime - this.startedAt;
+        return this.loops > 1 ? t % this.length : Math.min(this.length, t);
+    }
+
+    stop(): void {
+        if (this.source && !this.ended) {
+            this.source.onended = null;
+            try {
+                this.source.stop();
+            } catch { /* not started */ }
+        }
+        this.ended = true;
+        this.gain.disconnect();
+    }
+}
+
+function voice(s: SoundDef, offset: number, loops: number, out?: AudioNode): Voice {
+    const length = s.samples / s.rate;
+    return new Voice(s.file, s.seek / s.rate, length, offset, loops, length > LONG_SECONDS, out);
+}
+
+// ---------------------------------------------------------------- ActionScript
+
+export class Sound {
+    private def: SoundDef | undefined;
+    private volume = 100;
+    private voices: Voice[] = [];
+
+    constructor(_target?: any) {}
+
+    attachSound(name: any): void {
+        const d = assets.library.chars[assets.library.exports[String(name)]];
+        this.def = d?.t === "sound" ? d : undefined;
+        if (!this.def) console.warn("attachSound: no sound", name);
+        // the looped part of the music follows its intro without a gap
+        const next = String(name).replace(/-0\.mp3$/, "-1.mp3");
+        const n = next !== name ? assets.library.chars[assets.library.exports[next]] : undefined;
+        if (ctx && n?.t === "sound") decode(n.file).catch(() => {});
+    }
+
+    loadSound(name: any): void {
+        this.attachSound(name);
+    }
+
+    start(offset?: any, loops?: any): void {
+        if (!ctx || !this.def) return;
+        const v = voice(this.def, Math.max(0, toNumber(offset) || 0), Math.max(1, toNumber(loops) || 1));
+        v.gain.gain.value = this.volume / 100;
+        this.voices = this.voices.filter(x => !x.ended);
+        this.voices.push(v);
+    }
+
+    stop(): void {
+        for (const v of this.voices) v.stop();
+        this.voices = [];
+    }
+
+    setVolume(v: any): void {
+        this.volume = toNumber(v) | 0;
+        for (const x of this.voices) x.gain.gain.value = this.volume / 100;
+    }
+
+    getVolume(): number {
+        return this.volume;
+    }
+
+    get duration(): number | undefined {
+        return this.def && Math.floor(this.def.samples / this.def.rate * 1000);
+    }
+
+    get position(): number | undefined {
+        const v = this.voices[this.voices.length - 1];
+        return this.def && (v ? Math.floor(v.position * 1000) : 0);
+    }
+}
+
+// ---------------------------------------------------------------- timeline
+
+const timeline = new Map<number, Set<Voice>>();
+
+export function startTimelineSound(c: {s: number; e?: number[][]; stop?: number}): void {
+    if (!ctx) return;
+    const def = assets.library.chars[c.s];
+    if (def?.t !== "sound") return;
+    let playing = timeline.get(c.s);
+    if (!playing) timeline.set(c.s, playing = new Set());
+    for (const v of playing) {
+        if (c.stop) v.stop();
+        if (v.ended) playing.delete(v);
+    }
+    if (c.stop) return;
+    if (!c.e?.length) {
+        playing.add(voice(def, 0, 1));
+        return;
+    }
+    // envelope points: position at 44.1 kHz, left and right level
+    const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2), input = ctx.createGain(), now = ctx.currentTime;
+    input.channelCount = 2;
+    input.channelCountMode = "explicit";
+    input.connect(split);
+    for (const side of [0, 1]) {
+        const g = ctx.createGain();
+        split.connect(g, side);
+        g.connect(merge, 0, side);
+        c.e.forEach(([at, ...level], i) => {
+            const t = now + at / 44100, v = level[side] / 32768;
+            if (i === 0 || c.e![i - 1][0] === at) g.gain.setValueAtTime(v, t);
+            else g.gain.linearRampToValueAtTime(v, t);
+        });
+    }
+    merge.connect(master);
+    playing.add(voice(def, 0, 1, input));
+}
+
+const streams = new Map<ClipNode, Voice>();
+
+/** Streaming audio is locked to the frames of its clip. */
+export function playStream(clip: ClipNode, s: {file: string; start: number}, frame: number): void {
+    if (!ctx || !clip.playing || frame < s.start || streams.has(clip)) return;
+    streams.set(clip, new Voice(s.file, 0, Infinity, (frame - s.start) / assets.library.stage.fps, 1, true));
+}
+
+export function stopStream(clip: ClipNode): void {
+    streams.get(clip)?.stop();
+    streams.delete(clip);
+}
