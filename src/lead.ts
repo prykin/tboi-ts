@@ -12,8 +12,11 @@ const WALLS = [70, 150, 570, 410], CENTER = [320, 280], DOOR = 26;
 let promised: {player: any; at: [number, number]} | undefined;
 /** Direction in which something has stopped Isaac, for each axis. */
 const blocked = [0, 0];
-/** Matrices of the objects of the room in the last frame. */
-let before = new Map<Node, Mat>();
+/**
+ * The objects of the room: their matrix in the last frame and for how many frames of movement they have made the same steps as Isaac,
+ * like the knife in his hand or the ray from his mouth. Two such steps in a row are no coincidence.
+ */
+let before = new Map<Node, {m: Mat; steps: number}>();
 
 /** Position in the next frame. */
 function next(x: number, v: number, axis: 0 | 1, other: number): number {
@@ -37,14 +40,15 @@ export function lead(): void {
     }
     promised = {player, at: [now[0] + v[0], now[1] + v[1]]};
     const dx = (next(now[0], v[0], 0, now[1]) - now[0]) * 20, dy = (next(now[1], v[1], 1, now[0]) - now[1]) * 20;
-    const old = before.get(node), mx = old ? node.m[4] - old[4] : 0, my = old ? node.m[5] - old[5] : 0;
-    const objects = new Map<Node, Mat>();
+    const old = before.get(node)?.m ?? node.m, mx = node.m[4] - old[4], my = node.m[5] - old[5];
+    // while Isaac turns round he hardly moves, and neither do the stones
+    const moved = Math.hypot(mx, my) > 20, objects: typeof before = new Map();
     for (const n of node.parent.children) {
-        const m = n.m, b = before.get(n);
-        objects.set(n, m);
-        // what has moved exactly like Isaac belongs to him
-        const own = n === node || b && (mx || my) && Math.abs(m[4] - b[4] - mx) <= 1 && Math.abs(m[5] - b[5] - my) <= 1;
-        if (own && (dx || dy)) n.lead = [m[0], m[1], m[2], m[3], m[4] + dx, m[5] + dy];
+        const {m} = n, b = before.get(n);
+        const same = b && Math.abs(m[4] - b.m[4] - mx) <= 1 && Math.abs(m[5] - b.m[5] - my) <= 1;
+        const steps = same ? b.steps + (moved ? 1 : 0) : 0;
+        objects.set(n, {m, steps});
+        if ((n === node || steps > 1) && (dx || dy)) n.lead = [m[0], m[1], m[2], m[3], m[4] + dx, m[5] + dy];
     }
     before = objects;
 }

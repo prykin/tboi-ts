@@ -1,7 +1,7 @@
 import {clock} from "./flash/avm1";
 import {scripts} from "./flash/display";
 import {loadAssets} from "./flash/library";
-import {control, play, render, stats, step} from "./flash/player";
+import {advance, control, play, render, stats, step} from "./flash/player";
 import {createRenderer} from "./flash/render";
 import {createAudio, preloadSounds} from "./flash/sound";
 import * as display from "./flash/display";
@@ -49,7 +49,10 @@ async function main(): Promise<void> {
     }
     message.remove();
     if (import.meta.env.MODE !== "production") Object.assign(window, {
-        flash: {display, stats, control, audio, clock, step: () => step(canvas), render: (k?: number) => render(canvas, k)},
+        flash: {
+            display, stats, control, audio, clock, step: () => step(canvas), render: (k?: number) => render(canvas, k),
+            advance: (now: number) => advance(canvas, now),
+        },
     });
     control.poll = pollGamepads;
     control.ticked = lead;

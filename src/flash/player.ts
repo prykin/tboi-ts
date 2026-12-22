@@ -158,8 +158,8 @@ function listen(canvas: HTMLCanvasElement): void {
 
 // ---------------------------------------------------------------- main loop
 
-/** Pictures and frames of the movie per second, milliseconds spent on the last of each, progress to the current frame in the last picture. */
-export const stats = {fps: 0, ticks: 0, script: 0, render: 0, shown: 1};
+/** Pictures and frames of the movie per second, milliseconds spent on the last of each, progress in the last picture, frames so far. */
+export const stats = {fps: 0, ticks: 0, script: 0, render: 0, shown: 1, frames: 0};
 export const control = {
     paused: false,
     /** Called in front of every picture, for devices that have to be asked for their state. */
@@ -172,6 +172,7 @@ export const control = {
 export function step(canvas: HTMLCanvasElement): void {
     const t0 = performance.now();
     if (leftFullScreen()) queueAction(rootNode, () => mdm.Application.onAppChangeFocus?.({focus: "false"}));
+    stats.frames++;
     takeKeys();
     clicked = false;
     tick();
@@ -191,44 +192,64 @@ export function render(canvas: HTMLCanvasElement, k = 1): void {
     stats.render = performance.now() - t0;
 }
 
+/**
+ * The movie has a frame at regular times, the next one is `due`. The picture shows the way to the current frame between `from` and `to`.
+ * All times are those of requestAnimationFrame, `last` is the one of the last picture.
+ */
+const plan = {due: 0, from: 0, to: 0, last: 0};
+
+const progress = (now: number): number => plan.to > plan.from ? Math.min(1, Math.max(0, (now - plan.from) / (plan.to - plan.from))) : 1;
+
+function frameOfMovie(canvas: HTMLCanvasElement, now: number, interval: number): void {
+    // the picture goes on from where it is; for a frame ahead of its time that is the last picture
+    const from = Math.min(now < plan.due ? plan.last : now, plan.due);
+    tween.k = progress(from);
+    plan.from = from;
+    plan.due += interval;
+    plan.to = plan.due;
+    step(canvas);
+    tween.k = 1;
+}
+
+/** Runs the frames of the movie that a picture at the time `now` needs; returns the progress to the current one for `render`. */
+export function advance(canvas: HTMLCanvasElement, now: number): number {
+    const interval = 1000 / assets.library.stage.fps;
+    if (!plan.due) plan.due = plan.from = plan.to = plan.last = now;
+    // a slow machine shows fewer pictures; one that is far too slow slows the movie down, like the Flash player
+    plan.due = Math.max(plan.due, now - 2 * interval);
+    while (now >= plan.due) frameOfMovie(canvas, now, interval);
+    // Input does not wait for the next frame of the movie: that frame is taken ahead of its time. The one after it stays where it was,
+    // so the movie never runs faster than its frame rate.
+    if ((keysWaiting() || clicked) && plan.due - now < interval) frameOfMovie(canvas, now, interval);
+    plan.last = now;
+    return progress(now);
+}
+
 export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
     createRoot();
     listen(canvas);
-    const interval = 1000 / assets.library.stage.fps;
-    // The movie has a frame every `interval`, the next one at `due`. The picture shows the way to the current frame between `from` and `to`.
-    let due = 0, from = 0, to = 0, last = 0, pictures = 0, ticks = 0, since = 0;
-    const progress = (now: number) => to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : 1;
-    const advance = (now: number) => {
-        // the picture goes on from where it is; for a frame ahead of its time that is the last picture
-        from = Math.min(now < due ? last : now, due);
-        tween.k = progress(from);
-        due += interval;
-        to = due;
-        step(canvas);
-        tween.k = 1;
-        ticks++;
-    };
+    let pictures = 0, frames = 0, since = 0, due = 0;
     const loop = (now: number) => {
         requestAnimationFrame(loop);
         if (control.paused) {
-            due = 0;
+            plan.due = since = 0;
             return;
         }
         control.poll?.();
-        if (!due) due = from = to = last = now;
-        // a slow machine shows fewer pictures; one that is far too slow slows the movie down, like the Flash player
-        due = Math.max(due, now - 2 * interval);
-        while (now >= due) advance(now);
-        // Input does not wait for the next frame of the movie: that frame is taken ahead of its time. The one after it stays where it was,
-        // so the movie never runs faster than its frame rate.
-        if ((keysWaiting() || clicked) && due - now < interval) advance(now);
-        render(canvas, progress(now));
-        last = now;
+        const k = advance(canvas, now);
+        render(canvas, k);
+        if (!since) {
+            [since, due, frames, pictures] = [now, plan.due, stats.frames, 0];
+            return;
+        }
         pictures++;
         if (now - since >= 500) {
             stats.fps = pictures * 1000 / (now - since);
-            stats.ticks = ticks * 1000 / (now - since);
-            pictures = ticks = 0;
+            // by the times the frames were due, those ahead of their time would make the number jump
+            if (plan.due > due) stats.ticks = (stats.frames - frames) * 1000 / (plan.due - due);
+            pictures = 0;
+            frames = stats.frames;
+            due = plan.due;
             since = now;
         }
     };
