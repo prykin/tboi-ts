@@ -41,13 +41,17 @@ async function main(): Promise<void> {
         await firstGesture();
         message.textContent = "Loading sounds";
         await sounds;
-        await audio.resume();
+        // not every device has sound, some browsers never answer then
+        await Promise.race([audio.resume(), new Promise(done => setTimeout(done, 1000))]);
     }
     message.remove();
-    if (import.meta.env.DEV) Object.assign(window, {
+    if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {display, stats, control, audio, clock, step: () => step(canvas), render: () => render(canvas)},
     });
     play(canvas, audio);
+    // Draws the floor, walls and blood at four times the size. The game does this itself outside of its Windows shell; inside it the
+    // bitmaps match a window of 800×600 and would be blurred in a larger one. Nothing else depends on this flag.
+    display._root.nozinc = true;
 }
 
 main().catch(e => {

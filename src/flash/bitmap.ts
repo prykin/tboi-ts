@@ -31,7 +31,7 @@ export class BitmapData {
     constructor(width: any, height: any, transparent: any = true, fill: any = 0xffffffff) {
         const w = Math.trunc(Number(width)), h = Math.trunc(Number(height));
         const valid = w > 0 && h > 0 && w <= MAX_SIZE && h <= MAX_SIZE;
-        if (!valid) console.warn("Invalid bitmap size", width, height);
+        if (!valid) console.debug("Invalid bitmap size", width, height);
         this.width = valid ? w : 0;
         this.height = valid ? h : 0;
         this.transparent = !!transparent;

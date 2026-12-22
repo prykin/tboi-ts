@@ -1,5 +1,7 @@
 // Key, Mouse, SharedObject, fscommand and the MDM Zinc wrapper the Steam build runs in.
 import {MovieClip} from "./movieclip";
+import {load, remove, save} from "./storage";
+import {form, setFullScreen, setMode} from "./window";
 
 const down = new Set<number>();
 
@@ -38,7 +40,6 @@ export class ContextMenu {
 
 // ---------------------------------------------------------------- persistence
 
-const PREFIX = "tboi:";
 const UNDEFINED = "\u0000undefined", NAN = "\u0000NaN";
 
 const encode = (v: any): string => JSON.stringify(v, (_, x) => x === undefined ? UNDEFINED : typeof x === "number" && x !== x ? NAN : x instanceof MovieClip ? UNDEFINED : x);
@@ -59,23 +60,27 @@ class LocalSharedObject {
 
     constructor(key: string) {
         this.key = key;
-        const s = localStorage.getItem(key);
-        if (s) {
-            this.saved = s;
+        const s = load(key);
+        if (!s) return;
+        try {
             this.data = decode(s);
+            this.saved = s;
+        } catch (e) {
+            // a damaged file counts as a missing one, the game then restores the progress from its serial.txt
+            console.warn(`Damaged save ${key}:`, e);
         }
     }
 
     flush(): boolean {
         // holes of sparse arrays become explicit undefined, as in an .sol file they are simply absent
         const s = encode(this.data);
-        if (s !== this.saved) localStorage.setItem(this.key, this.saved = s);
+        if (s !== this.saved) save(this.key, this.saved = s);
         return true;
     }
 
     clear(): void {
         for (const k of Object.keys(this.data)) delete this.data[k];
-        localStorage.removeItem(this.key);
+        remove(this.key);
         this.saved = "";
     }
 }
@@ -84,7 +89,7 @@ const objects = new Map<string, LocalSharedObject>();
 
 export const SharedObject = {
     getLocal(name: string, path = ""): LocalSharedObject {
-        const key = PREFIX + "so:" + path + name;
+        const key = "so:" + path + name;
         let o = objects.get(key);
         if (!o) objects.set(key, o = new LocalSharedObject(key));
         return o;
@@ -98,16 +103,9 @@ export function flushSharedObjects(): void {
 
 // ---------------------------------------------------------------- host application
 
-export function toggleFullScreen(on: boolean): void {
-    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-    if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-}
+export function fscommand(_command: string, _args?: any): void {}
 
-export function fscommand(command: string, _args?: any): void {
-    if (command === "fullscreen") toggleFullScreen(String(_args) === "true");
-}
-
-const baseName = (p: string) => p.replace(/^.*[\\/]/, "");
+const file = (path: string) => "file:" + path.replace(/^.*[\\/]/, "");
 
 export const mdm = {
     Application: {
@@ -116,25 +114,23 @@ export const mdm = {
             flushSharedObjects();
         },
         restore(): void {},
-        onAppChangeFocus: undefined as any,
+        onAppChangeFocus: undefined as ((e: {focus: string}) => void) | undefined,
     },
     FileSystem: {
-        loadFile: (p: string): string => localStorage.getItem(PREFIX + "file:" + baseName(p)) ?? "",
-        saveFile(p: string, text: any): void {
-            localStorage.setItem(PREFIX + "file:" + baseName(p), String(text));
+        loadFile: (path: string): string => load(file(path)) ?? "",
+        saveFile(path: string, text: any): void {
+            save(file(path), String(text));
         },
-        deleteFile(p: string): void {
-            localStorage.removeItem(PREFIX + "file:" + baseName(p));
+        deleteFile(path: string): void {
+            remove(file(path));
         },
     },
     Forms: {
-        thisForm: {
-            x: 0, y: 0, width: 800, height: 620,
+        thisForm: Object.assign(form, {
+            x: 0, y: 0,
             hideCaption(_on: boolean): void {},
-            showFullScreen(on: boolean): void {
-                toggleFullScreen(on);
-            },
-        },
+            showFullScreen: setFullScreen,
+        }),
     },
     Process: {
         // Steam achievements were unlocked by a helper process, there is nothing to start here
@@ -144,9 +140,13 @@ export const mdm = {
         setParams(_args: any): void {},
     },
     System: {
-        DirectX: {enable(..._args: any[]): void {}, disable(): void {}},
-        getResolution: (): [number, number] => [screen.width, screen.height],
-        macVerString: undefined as string | undefined,
+        DirectX: {
+            enable: (width?: number, height?: number, _colors?: number): void => setMode(width, height),
+            disable: (): void => setMode(),
+        },
+        getResolution: (): [number, number, number] => [screen.width, screen.height, 32],
+        // on Windows this property does not exist and Zinc returns a function, which is how the game recognizes Windows
+        macVerString: "[type Function]",
         winVerString: "Windows",
     },
 };

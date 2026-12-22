@@ -406,8 +406,8 @@ export class Renderer {
 
     // ------------------------------------------------------------ frames and bitmaps
 
-    /** Renders the stage; `view` maps stage twips to canvas pixels. */
-    frame(rootNode: Node, view: Mat, background: ArrayLike<number>): void {
+    /** Renders the stage; `view` maps stage twips to canvas pixels, only the rectangle `shown` of the canvas is filled. */
+    frame(rootNode: Node, view: Mat, background: ArrayLike<number>, shown: [number, number, number, number]): void {
         const {gl, canvas} = this, w = canvas.width, h = canvas.height;
         this.draws = 0;
         if (this.scene?.w !== w || this.scene.h !== h) {
@@ -424,7 +424,7 @@ export class Renderer {
         this.target(null, w, h, () => {
             // the canvas has its origin at the bottom
             this.clear(0, 0, w, h, [0, 0, 0, 1]);
-            const [x0, y0] = [view[4], view[5]], sw = view[0] * 16000, sh = view[3] * 12000;
+            const [x0, y0, sw, sh] = shown;
             this.quad(s.tex, [sw, 0, 0, -sh, x0, h - y0], IDENTITY_CX, [x0 / w, y0 / h, (x0 + sw) / w, (y0 + sh) / h]);
         });
         gl.flush();

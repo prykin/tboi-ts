@@ -13,11 +13,30 @@ const files = new Map<string, Promise<ArrayBuffer>>();
 const decoded = new Map<string, AudioBuffer>();
 const pending = new Map<string, Promise<AudioBuffer>>();
 
+/** Resolved once the audio hardware runs. That may be never, for example without an output device. */
+let running: Promise<void>;
+/** Difference between the clock of the sounds and the one of WebAudio, undefined until that one runs. */
+let shift: number | undefined;
+
 export function createAudio(): AudioContext {
-    ctx = new AudioContext({latencyHint: "interactive", sampleRate: 44100});
-    master = ctx.createGain();
-    master.connect(ctx.destination);
-    return ctx;
+    const c = ctx = new AudioContext({latencyHint: "interactive", sampleRate: 44100});
+    master = c.createGain();
+    master.connect(c.destination);
+    running = new Promise(done => {
+        const check = () => {
+            if (c.state !== "running" || shift !== undefined) return;
+            shift = now() - c.currentTime;
+            done();
+        };
+        c.addEventListener("statechange", check);
+        check();
+    });
+    return c;
+}
+
+/** Time for the positions of sounds. The game waits for the end of music and effects, so it has to go on in silence too. */
+function now(): number {
+    return shift === undefined ? performance.now() / 1000 : ctx!.currentTime + shift;
 }
 
 function load(file: string): Promise<ArrayBuffer> {
@@ -69,7 +88,7 @@ class Voice {
     readonly gain = ctx!.createGain();
     ended = false;
     private source: AudioBufferSourceNode | undefined;
-    private readonly startedAt = ctx!.currentTime;
+    private readonly startedAt = now();
     private readonly offset: number;
     private readonly length: number;
     private readonly loops: number;
@@ -80,22 +99,24 @@ class Voice {
         this.length = length;
         this.loops = loops;
         this.gain.connect(out);
-        decode(file).then(buffer => {
+        const silent = shift === undefined;
+        decode(file).then(buffer => running.then(() => {
             if (this.ended) return;
+            const from = Math.min(skip, buffer.duration), total = Number.isFinite(length) ? length : buffer.duration - from;
+            const at = offset + (late || silent ? now() - this.startedAt : 0), rest = total * loops - at;
+            if (rest <= 0) return this.stop();
             const s = this.source = ctx!.createBufferSource();
             s.buffer = buffer;
             s.connect(this.gain);
-            const from = Math.min(skip, buffer.duration), total = Number.isFinite(length) ? length : buffer.duration - from;
-            const missed = late ? ctx!.currentTime - this.startedAt : 0;
+            s.onended = () => this.stop();
             if (loops > 1) {
                 s.loop = true;
                 s.loopStart = from;
                 s.loopEnd = Math.min(buffer.duration, from + total);
-                s.start(0, from + offset);
-                if (loops < 1e4) s.stop(ctx!.currentTime + total * loops - offset);
-            } else s.start(0, from + offset + missed, Math.max(0, total - offset - missed));
-            s.onended = () => this.stop();
-        }).catch(e => {
+                s.start(0, from + at % total);
+                if (loops < 1e4) s.stop(ctx!.currentTime + rest);
+            } else s.start(0, from + at, rest);
+        })).catch(e => {
             console.error("Can not play sound", file, e);
             this.ended = true;
         });
@@ -104,8 +125,12 @@ class Voice {
     /** Seconds from the beginning of the sound. */
     get position(): number {
         if (this.ended) return this.length;
-        const t = this.offset + ctx!.currentTime - this.startedAt;
+        const t = this.offset + now() - this.startedAt;
         return this.loops > 1 ? t % this.length : Math.min(this.length, t);
+    }
+
+    get finished(): boolean {
+        return this.ended || this.loops === 1 && this.position === this.length;
     }
 
     stop(): void {
@@ -137,7 +162,7 @@ export class Sound {
     attachSound(name: any): void {
         const d = assets.library.chars[assets.library.exports[String(name)]];
         this.def = d?.t === "sound" ? d : undefined;
-        if (!this.def) console.warn("attachSound: no sound", name);
+        if (!this.def) console.debug("attachSound: no sound", name);
         // the looped part of the music follows its intro without a gap
         const next = String(name).replace(/-0\.mp3$/, "-1.mp3");
         const n = next !== name ? assets.library.chars[assets.library.exports[next]] : undefined;
@@ -152,7 +177,7 @@ export class Sound {
         if (!ctx || !this.def) return;
         const v = voice(this.def, Math.max(0, toNumber(offset) || 0), Math.max(1, toNumber(loops) || 1));
         v.gain.gain.value = this.volume / 100;
-        this.voices = this.voices.filter(x => !x.ended);
+        this.voices = this.voices.filter(x => !x.finished);
         this.voices.push(v);
     }
 
@@ -192,7 +217,7 @@ export function startTimelineSound(c: {s: number; e?: number[][]; stop?: number}
     if (!playing) timeline.set(c.s, playing = new Set());
     for (const v of playing) {
         if (c.stop) v.stop();
-        if (v.ended) playing.delete(v);
+        if (v.finished) playing.delete(v);
     }
     if (c.stop) return;
     if (!c.e?.length) {
@@ -200,7 +225,7 @@ export function startTimelineSound(c: {s: number; e?: number[][]; stop?: number}
         return;
     }
     // envelope points: position at 44.1 kHz, left and right level
-    const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2), input = ctx.createGain(), now = ctx.currentTime;
+    const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2), input = ctx.createGain(), start = ctx.currentTime;
     input.channelCount = 2;
     input.channelCountMode = "explicit";
     input.connect(split);
@@ -209,7 +234,7 @@ export function startTimelineSound(c: {s: number; e?: number[][]; stop?: number}
         split.connect(g, side);
         g.connect(merge, 0, side);
         c.e.forEach(([at, ...level], i) => {
-            const t = now + at / 44100, v = level[side] / 32768;
+            const t = start + at / 44100, v = level[side] / 32768;
             if (i === 0 || c.e![i - 1][0] === at) g.gain.setValueAtTime(v, t);
             else g.gain.linearRampToValueAtTime(v, t);
         });

@@ -1,15 +1,18 @@
 // The player: fixed frame rate, stage scaling, mouse and keyboard.
-import {ButtonNode, Container, createRoot, DOWN, OVER, rootNode, runActions, tick, UP} from "./display";
+import {ButtonNode, Container, createRoot, DOWN, OVER, queueAction, rootNode, runActions, tick, UP} from "./display";
 import type {Node} from "./display";
 import {invert} from "./geom";
 import type {Mat} from "./geom";
 import {input} from "./input";
 import {assets} from "./library";
 import {renderer} from "./render";
-import {broadcastMouse, flushSharedObjects, releaseKeys, setKey} from "./system";
+import {broadcastMouse, flushSharedObjects, mdm, releaseKeys, setKey} from "./system";
+import {leftFullScreen, watchFullScreen, windowSize} from "./window";
 
 /** Maps stage twips to canvas pixels. */
 let view: Mat = [0.05, 0, 0, 0.05, 0, 0];
+/** The area of the canvas covered by the window of the game: x, y, width, height. */
+let shown: [number, number, number, number] = [0, 0, 0, 0];
 
 function fit(canvas: HTMLCanvasElement): void {
     const {width, height} = assets.library.stage, dpr = window.devicePixelRatio || 1;
@@ -18,8 +21,10 @@ function fit(canvas: HTMLCanvasElement): void {
         canvas.width = w;
         canvas.height = h;
     }
-    const s = Math.min(w / width, h / height);
+    const [ww, wh] = windowSize(), s = Math.min(w / ww, h / wh);
     view = [s / 20, 0, 0, s / 20, Math.round((w - width * s) / 2), Math.round((h - height * s) / 2)];
+    const x = Math.round((w - ww * s) / 2), y = Math.round((h - wh * s) / 2);
+    shown = [x, y, w - 2 * x, h - 2 * y];
 }
 
 // ---------------------------------------------------------------- buttons
@@ -145,6 +150,7 @@ function listen(canvas: HTMLCanvasElement): void {
     });
     window.addEventListener("keyup", e => setKey(keyCode(e), false));
     window.addEventListener("blur", releaseKeys);
+    watchFullScreen();
 }
 
 // ---------------------------------------------------------------- main loop
@@ -154,6 +160,7 @@ export const control = {paused: false};
 
 export function step(canvas: HTMLCanvasElement): void {
     const t0 = performance.now();
+    if (leftFullScreen()) queueAction(rootNode, () => mdm.Application.onAppChangeFocus?.({focus: "false"}));
     tick();
     updateHover(canvas);
     runActions();
@@ -163,7 +170,7 @@ export function step(canvas: HTMLCanvasElement): void {
 export function render(canvas: HTMLCanvasElement): void {
     const t0 = performance.now();
     fit(canvas);
-    renderer.frame(rootNode, view, assets.library.stage.background);
+    renderer.frame(rootNode, view, assets.library.stage.background, shown);
     stats.render = performance.now() - t0;
 }
 
@@ -202,6 +209,10 @@ export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
             void audio.resume();
         }
     });
+    // the browser may have refused or interrupted the sound
+    const wake = () => audio.state !== "running" && void audio.resume();
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
     window.addEventListener("pagehide", flushSharedObjects);
     setInterval(flushSharedObjects, 5000);
 }
