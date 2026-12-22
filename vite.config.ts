@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+import {existsSync, readFileSync} from "node:fs";
 import {defineConfig} from "vite";
 import type {Plugin} from "vite";
 
@@ -14,8 +16,13 @@ const loopGuard: Plugin = {
     },
 };
 
+/** Changes with the resources, so that a browser that keeps them for long does not mix old ones with new code. */
+const hash = createHash("sha256");
+for (const f of ["library.json", "meshes.json", "meshes.bin"]) if (existsSync(`public/assets/${f}`)) hash.update(readFileSync(`public/assets/${f}`));
+
 export default defineConfig(({mode}) => ({
     base: "./",
+    define: {ASSETS_VERSION: JSON.stringify(hash.digest("hex").slice(0, 10))},
     plugins: process.env.LOOP_GUARD ? [loopGuard] : [],
     // `--mode smoke` is the build for tools/browsers: with the bot, without a copy of the assets
     build: mode === "smoke"

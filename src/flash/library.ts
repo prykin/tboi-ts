@@ -1,5 +1,6 @@
 // Characters extracted from the SWF by tools/extract.ts.
 import type {Mat} from "./geom";
+import {STRIDE, unpackPart} from "./pack";
 
 export interface PlaceCmd {
     k?: undefined;
@@ -39,8 +40,8 @@ export type Def = SpriteDef | ShapeDef | MorphDef | ButtonDef | TextDef | EditDe
 export type PaintDef = {k: "gradient"; radial: boolean; m: number[]; stops: [number, number[]][]; spread: number}
     | {k: "bitmap"; id: number; m: number[]; repeat: boolean; smooth: boolean};
 
-/** paint (-1 for vertex colours), first vertex, vertex count, first index, index count */
-export type MeshPart = [number, number, number, number, number];
+/** paint (-1 for vertex colours), vertex count, index count, place in the packed geometry */
+export type MeshPart = [number, number, number, number];
 export interface Mesh { s: number; p: MeshPart[]; f?: PaintDef[] }
 
 export interface Library {
@@ -53,25 +54,24 @@ export interface Library {
 export interface Assets {
     library: Library;
     meshes: Record<string, Mesh>;
-    /** Interleaved Int16 x, y and RGBA8; `positions` is the same as numbers. */
-    vertices: Uint8Array;
-    positions: Int16Array;
-    /** Relative to the first vertex of each part. */
-    indices: Uint16Array;
+    /** All meshes, see pack.ts. */
+    geometry: Uint8Array;
     images: Map<number, ImageBitmap>;
 }
 
 export let assets: Assets;
 export const base = "assets/";
+/** Set by vite.config.ts. */
+declare const ASSETS_VERSION: string;
 
 export async function loadAssets(progress: (loaded: number, total: number) => void): Promise<Assets> {
-    const total = 105e6;
+    const total = 53e6;
     let loaded = 0;
     const fetchBuffer = async (name: string): Promise<ArrayBuffer> => {
-        const r = await fetch(base + name);
+        const r = await fetch(`${base}${name}?${ASSETS_VERSION}`);
         if (!r.ok) throw new Error(`${name}: HTTP ${r.status}. Run "npm run extract" first.`);
         const reader = r.body!.getReader();
-        // into one buffer of the right size where the server tells it, the geometry has 100 MB
+        // into one buffer of the right size where the server tells it, the geometry has 50 MB
         let all = new Uint8Array(r.headers.has("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0), size = 0;
         for (; ;) {
             const {done, value} = await reader.read();
@@ -90,7 +90,7 @@ export async function loadAssets(progress: (loaded: number, total: number) => vo
         return all.buffer;
     };
     const json = async (name: string) => JSON.parse(new TextDecoder().decode(await fetchBuffer(name)));
-    const [library, mesh, bin] = await Promise.all([json("library.json") as Promise<Library>, json("meshes.json"), fetchBuffer("meshes.bin")]);
+    const [library, meshes, geometry] = await Promise.all([json("library.json") as Promise<Library>, json("meshes.json"), fetchBuffer("meshes.bin")]);
     const images = new Map<number, ImageBitmap>();
     await Promise.all(Object.entries(library.chars).map(async ([id, c]) => {
         if (c.t !== "image") return;
@@ -98,27 +98,51 @@ export async function loadAssets(progress: (loaded: number, total: number) => vo
         images.set(Number(id), await createImageBitmap(blob, {premultiplyAlpha: "premultiply"}));
     }));
     for (const c of Object.values(library.chars)) if (c.t === "font") c.index = new Map(c.codes.map((x, i) => [x, i]));
-    const size = mesh.vertices * 8;
-    return assets = {
-        library, meshes: mesh.meshes, images,
-        vertices: new Uint8Array(bin, 0, size), positions: new Int16Array(bin, 0, size / 2), indices: new Uint16Array(bin, size, mesh.indices),
-    };
+    return assets = {library, meshes, geometry: new Uint8Array(geometry), images};
+}
+
+/** Interleaved Int16 x, y and RGBA8, `positions` is the same as numbers. The indices count from the first vertex of the mesh. */
+export interface Geometry { vertices: Uint8Array; positions: Int16Array; indices: Uint16Array | Uint32Array }
+
+/** The meshes that were unpacked lately, up to this size. A new one is needed several times in a row, buttons with every movement of the mouse. */
+const KEEP_BYTES = 4e6;
+const unpacked = new Map<Mesh, Geometry>();
+let unpackedBytes = 0;
+
+export function unpack(mesh: Mesh): Geometry {
+    let g = unpacked.get(mesh);
+    if (g) return g;
+    let nv = 0, ni = 0, v = 0, i = 0;
+    for (const [, count, length] of mesh.p) [nv, ni] = [nv + count, ni + length];
+    const vertices = new Uint8Array(nv * STRIDE), indices = nv > 65536 ? new Uint32Array(ni) : new Uint16Array(ni);
+    g = {vertices, positions: new Int16Array(vertices.buffer), indices};
+    for (const [, count, length, at] of mesh.p) {
+        unpackPart(assets.geometry, at, count, length, vertices, g.positions, v, indices, i);
+        v += count;
+        i += length;
+    }
+    unpacked.set(mesh, g);
+    unpackedBytes += vertices.byteLength + indices.byteLength;
+    for (const [m, old] of unpacked) {
+        if (unpackedBytes <= KEEP_BYTES || m === mesh) break;
+        unpacked.delete(m);
+        unpackedBytes -= old.vertices.byteLength + old.indices.byteLength;
+    }
+    return g;
 }
 
 /** Tests a point against the triangles of a mesh, both in twips. */
 export function hitMesh(mesh: Mesh | undefined, x: number, y: number): boolean {
     if (!mesh) return false;
-    const {positions: p, indices} = assets;
+    const {positions: p, indices} = unpack(mesh);
     x /= mesh.s;
     y /= mesh.s;
-    for (const [, base, , first, count] of mesh.p) {
-        for (let i = first; i < first + count; i += 3) {
-            const a = (indices[i] + base) * 4, b = (indices[i + 1] + base) * 4, c = (indices[i + 2] + base) * 4;
-            const d1 = (p[b] - p[a]) * (y - p[a + 1]) - (p[b + 1] - p[a + 1]) * (x - p[a]);
-            const d2 = (p[c] - p[b]) * (y - p[b + 1]) - (p[c + 1] - p[b + 1]) * (x - p[b]);
-            const d3 = (p[a] - p[c]) * (y - p[c + 1]) - (p[a + 1] - p[c + 1]) * (x - p[c]);
-            if (d1 >= 0 && d2 >= 0 && d3 >= 0 || d1 <= 0 && d2 <= 0 && d3 <= 0) return true;
-        }
+    for (let i = 0; i < indices.length; i += 3) {
+        const a = indices[i] * 4, b = indices[i + 1] * 4, c = indices[i + 2] * 4;
+        const d1 = (p[b] - p[a]) * (y - p[a + 1]) - (p[b + 1] - p[a + 1]) * (x - p[a]);
+        const d2 = (p[c] - p[b]) * (y - p[b + 1]) - (p[c + 1] - p[b + 1]) * (x - p[b]);
+        const d3 = (p[a] - p[c]) * (y - p[c + 1]) - (p[a + 1] - p[c + 1]) * (x - p[c]);
+        if (d1 >= 0 && d2 >= 0 && d3 >= 0 || d1 <= 0 && d2 <= 0 && d3 <= 0) return true;
     }
     return false;
 }

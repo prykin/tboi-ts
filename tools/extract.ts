@@ -1,7 +1,7 @@
 // Turns extracted/tboi.xml (FFDec) into runtime assets:
 //   public/assets/library.json   characters, timelines, fonts, exports
 //   public/assets/meshes.json    ranges inside meshes.bin
-//   public/assets/meshes.bin     triangulated vector shapes and glyphs
+//   public/assets/meshes.bin     triangulated vector shapes and glyphs, packed
 //   public/assets/images/*.png   bitmaps
 //   public/assets/sounds/*.mp3   event sounds and timeline streams
 // and extracted/actions.json (AVM1 bytecode) for tools/convert.ts.
@@ -12,6 +12,7 @@ import type {Node} from "./swf/xml.ts";
 import {bool, child, num, readSwfXml} from "./swf/xml.ts";
 import type {Layer, Mesh, Paint} from "./swf/shape.ts";
 import {color, matrix, morphLayers, parseLayers} from "./swf/shape.ts";
+import {packPart} from "../src/flash/pack.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const src = root + "extracted/tboi.xml";
@@ -327,35 +328,28 @@ if (pending) await new Promise<void>(r => allDone = r);
 workers.forEach(w => w.terminate());
 log(`tessellated ${meshes.size} meshes`);
 
-let nv = 0, ni = 0;
-for (const m of meshes.values()) for (const p of m.parts) {
-    nv += p.pts.length / 2;
-    ni += p.idx.length;
-}
-const verts = Buffer.alloc(nv * 8), index = Buffer.alloc(ni * 2);
-const index_: Record<string, Any> = {};
-let v = 0, i = 0;
+let nv = 0, ni = 0, at = 0;
+const packed: Uint8Array[] = [];
+const index: Record<string, Any> = {};
 for (const [key, m] of meshes) {
     let max = 1;
     for (const p of m.parts) for (const c of p.pts) max = Math.max(max, Math.abs(c));
     const scale = max / 32767;
-    index_[key] = {
+    index[key] = {
         s: scale,
         p: m.parts.map(p => {
-            const r = [p.paint, v, p.pts.length / 2, i, p.idx.length];
-            for (let k = 0; k < p.pts.length; k += 2, v++) {
-                verts.writeInt16LE(Math.round(p.pts[k] / scale), v * 8);
-                verts.writeInt16LE(Math.round(p.pts[k + 1] / scale), v * 8 + 2);
-                for (let c = 0; c < 4; c++) verts[v * 8 + 4 + c] = p.col[k * 2 + c];
-            }
-            for (const x of p.idx) index.writeUInt16LE(x, i++ * 2);
-            return r;
+            const bytes = packPart(p.pts.map(c => Math.round(c / scale)), p.col, p.idx), part = [p.paint, p.pts.length / 2, p.idx.length, at];
+            packed.push(bytes);
+            nv += part[1];
+            ni += part[2];
+            at += bytes.length;
+            return part;
         }),
         ...(m.paints.length ? {f: m.paints as Paint[]} : {}),
     };
 }
-writeFileSync(out + "meshes.bin", Buffer.concat([verts, index]));
-writeFileSync(out + "meshes.json", JSON.stringify({vertices: nv, indices: ni, meshes: index_}));
+writeFileSync(out + "meshes.bin", Buffer.concat(packed));
+writeFileSync(out + "meshes.json", JSON.stringify(index));
 
 for (const f of readdirSync(root + "extracted/media/images")) {
     const id = Number(/^\d+/.exec(f)![0]);

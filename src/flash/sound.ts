@@ -14,7 +14,8 @@ let master: GainNode;
 const SHORT_SECONDS = 1, KEEP_BYTES = 32e6;
 /** Music that starts late because of the decoding is where it would be without that, effects are heard from their beginning. */
 const LATE_SECONDS = 6;
-const files = new Map<string, Promise<ArrayBuffer>>();
+/** The browser keeps blobs outside of the page, large ones on the disk. */
+const files = new Map<string, Promise<Blob>>();
 const decoded = new Map<string, AudioBuffer>();
 const pending = new Map<string, Promise<AudioBuffer>>();
 
@@ -44,11 +45,11 @@ function now(): number {
     return shift === undefined ? performance.now() / 1000 : ctx!.currentTime + shift;
 }
 
-function load(file: string): Promise<ArrayBuffer> {
+function load(file: string): Promise<Blob> {
     let p = files.get(file);
     if (!p) files.set(file, p = fetch(`${base}sounds/${file}`).then(r => {
         if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-        return r.arrayBuffer();
+        return r.blob();
     }));
     return p;
 }
@@ -62,7 +63,7 @@ function decode(file: string): Promise<AudioBuffer> {
         return Promise.resolve(ready);
     }
     let p = pending.get(file);
-    if (!p) pending.set(file, p = load(file).then(b => ctx!.decodeAudioData(b.slice(0))).then(b => {
+    if (!p) pending.set(file, p = load(file).then(b => b.arrayBuffer()).then(b => ctx!.decodeAudioData(b)).then(b => {
         decoded.set(file, b);
         let size = 0;
         for (const [k, x] of [...decoded].reverse()) if (x.duration > SHORT_SECONDS) {

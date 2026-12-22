@@ -9,7 +9,8 @@ import {emptyBox, IDENTITY_CX, invert, mul, mulCx} from "./geom";
 import type {Node} from "./display";
 import {BitmapNode, Container, EditNode, ShapeNode, TextNode, doorway, tween} from "./display";
 import type {Filter, Mesh, PaintDef} from "./library";
-import {assets} from "./library";
+import {assets, unpack} from "./library";
+import {STRIDE} from "./pack";
 
 const VS_MESH = `#version 300 es
 layout(location=0) in vec2 pos; layout(location=1) in vec4 color;
@@ -144,8 +145,8 @@ function boundsOfMesh(mesh: Mesh): Box {
     let b = meshBounds.get(mesh);
     if (!b) {
         b = emptyBox();
-        const {positions: p} = assets;
-        for (const [, v, n] of mesh.p) for (let i = v * 4; i < (v + n) * 4; i += 4) {
+        const {positions: p} = unpack(mesh);
+        for (let i = 0; i < p.length; i += 4) {
             if (p[i] < b[0]) b[0] = p[i];
             if (p[i] > b[2]) b[2] = p[i];
             if (p[i + 1] < b[1]) b[1] = p[i + 1];
@@ -165,10 +166,10 @@ function cellsOf(mesh: Mesh): Uint8Array {
     let cells = meshCells.get(mesh);
     if (cells) return cells;
     meshCells.set(mesh, cells = new Uint8Array(CELLS * CELLS));
-    const {positions: p, indices} = assets, b = boundsOfMesh(mesh).map(v => v / mesh.s), kx = CELLS / (b[2] - b[0]), ky = CELLS / (b[3] - b[1]);
+    const {positions: p, indices} = unpack(mesh), b = boundsOfMesh(mesh).map(v => v / mesh.s), kx = CELLS / (b[2] - b[0]), ky = CELLS / (b[3] - b[1]);
     const cell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(v)));
-    for (const [, v, , start, length] of mesh.p) for (let i = start; i < start + length; i += 3) {
-        const t = [0, 1, 2].map(k => (v + indices[i + k]) * 4).map(at => [(p[at] - b[0]) * kx, (p[at + 1] - b[1]) * ky]);
+    for (let i = 0; i < indices.length; i += 3) {
+        const t = [0, 1, 2].map(k => indices[i + k] * 4).map(at => [(p[at] - b[0]) * kx, (p[at + 1] - b[1]) * ky]);
         const xs = t.map(q => q[0]), ys = t.map(q => q[1]);
         const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(cell);
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -378,7 +379,7 @@ export class Renderer {
     private geometry(mesh: Mesh): Geometry {
         let g = this.geometries.get(mesh);
         if (g) return g;
-        const {gl} = this, nv = mesh.p.reduce((n, p) => n + p[2], 0), ni = mesh.p.reduce((n, p) => n + p[4], 0), large = nv > PAGE[0] || ni > PAGE[1];
+        const {gl} = this, from = unpack(mesh), nv = from.positions.length / 4, ni = from.indices.length, large = nv > PAGE[0] || ni > PAGE[1];
         if (this.pages.length >= PAGES) {
             for (const p of this.pages) {
                 gl.deleteVertexArray(p.vao);
@@ -391,18 +392,14 @@ export class Renderer {
         let page = this.pages.at(-1);
         if (large) page = this.page(nv, ni, 4);
         else if (!page || page.used[0] + nv > PAGE[0] || page.used[1] + ni > PAGE[1]) page = this.page(PAGE[0], PAGE[1], 2);
-        const [v0, i0] = page.used, indices = large ? new Uint32Array(ni) : new Uint16Array(ni), size = indices.BYTES_PER_ELEMENT;
+        const [v0, i0] = page.used, indices = new (large ? Uint32Array : Uint16Array)(from.indices), size = indices.BYTES_PER_ELEMENT;
+        for (let i = 0; v0 && i < ni; i++) indices[i] += v0;
         gl.bindVertexArray(page.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, page.vertices);
-        let v = v0, i = 0;
-        for (const [, first, count, start, length] of mesh.p) {
-            gl.bufferSubData(gl.ARRAY_BUFFER, v * 8, assets.vertices.subarray(first * 8, (first + count) * 8));
-            for (let k = start; k < start + length; k++) indices[i++] = assets.indices[k] + v;
-            v += count;
-        }
+        gl.bufferSubData(gl.ARRAY_BUFFER, v0 * STRIDE, from.vertices);
         gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, i0 * size, indices);
         // nothing else fits into a page of its own
-        page.used = large ? [Infinity, Infinity] : [v, i0 + ni];
+        page.used = large ? [Infinity, Infinity] : [v0 + nv, i0 + ni];
         this.geometries.set(mesh, g = {vao: page.vao, type: large ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, size, first: i0});
         return g;
     }
@@ -419,7 +416,7 @@ export class Renderer {
         const {gl} = this, s = mesh.s, g = this.geometry(mesh);
         gl.bindVertexArray(g.vao);
         let first = g.first;
-        for (const [paint, , , , count] of mesh.p) {
+        for (const [paint, , count] of mesh.p) {
             const start = first;
             first += count;
             let u: Program["u"];
