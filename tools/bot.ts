@@ -300,7 +300,7 @@ export async function shake(pictures = 1200, hz = 120): Promise<any> {
             })) / 20;
             const who = n === p.__ ? "Isaac" : n.object?.s === 2 ? "tears" : isEnemy(n.object) ? "enemies" : "others";
             const text = (q: any) => `${(q[4] / 20).toFixed(1)},${(q[5] / 20).toFixed(1)}`;
-            const note = (what: string, px: number) => {
+            const note = (what: string, px: number, pair = "") => {
                 if (px < 0.25) return;
                 const e = wrong[`${who} ${what}`] ??= {n: 0, px: 0, first: `kind ${n.object?.s}, picture ${i}, shown ${text(m)}, was ${w.map(q => text([0, 0, 0, 0, ...q])).join(" ")}, lead ${n.lead ? text(n.lead) : "-"}`};
                 e.n++;
@@ -377,14 +377,23 @@ function parts(n: any, m: number[], out: Part[] = [], slot = "", scripted = fals
     return out;
 }
 
+/** How often something was wrong, by how many pixels at most, and in which picture of which enemy first. */
+interface Wrong { n: number; px: number; first?: string }
+/** What figures() is looking at, for its report. */
+let scene = "";
+/** Findings with the largest first, without those below 10 pixels or in only two frames: a new drawing of another size looks like that. */
+const serious = (wrong: Record<string, Wrong>) => Object.fromEntries(Object.entries(wrong).filter(([, e]) => e.px >= 10 && e.n > 8).sort((a, b) => b[1].px - a[1].px));
+
 const middle = (b: Rect, axis: number) => (b[axis] + b[axis + 2]) / 2;
+const side = (i: number) => (b: Rect, axis: number) => b[axis + i];
+const apart = (a: Rect, b: Rect) => a.map((v, i) => v - middle(b, i % 2)) as Rect;
 const around = (list: Part[]): Rect => [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...list.map(p => p.box[i]))) as Rect;
 
 /**
- * Checks the figures in `pictures` pictures: their parts must stay together ("torn") and their middle on the way that the last frames of the
+ * Checks the figures in `pictures` pictures: their parts must stay together ("torn") and their middle on the way that the last three frames of the
  * movie have taken ("off"). `each` plays.
  */
-function figures(pictures: number, hz: number, each: () => void, wrong: Record<string, {n: number; px: number}>): number {
+function figures(pictures: number, hz: number, each: (picture: number) => void, wrong: Record<string, Wrong>, seen?: (picture: number) => void): number {
     const {display, stats, control, advance} = f(), {tween} = display, ticked = control.ticked, first = stats.frames;
     const ways = new Map<any, {box: Rect; parts: Map<string, Part>}[]>(), still = [1, 0, 0, 1, 0, 0];
     let checked = 0;
@@ -402,15 +411,16 @@ function figures(pictures: number, hz: number, each: () => void, wrong: Record<s
                 way.push({...state, box: [b[0] + x, b[1] + y, b[2] + x, b[3] + y]});
             }
             way.push(state);
-            ways.set(n, way.slice(-10));
+            ways.set(n, way.slice(-3));
         }
     };
     for (let i = 0; i < pictures && game()?.player; i++) {
-        each();
+        each(i);
         displayTime += 1000 / hz;
         time += 1000 / hz;
         (globalThis as any).loops = 0;
         tween.k = advance(displayTime);
+        seen?.(i);
         for (const n of stats.frames - first < 5 ? [] : game()?.__.children ?? []) {
             tween.on = true;
             const list = parts(n, still).slice(0, 14), way = ways.get(n);
@@ -418,21 +428,26 @@ function figures(pictures: number, hz: number, each: () => void, wrong: Record<s
             // tears splash and grow, what is outside of the room is not a figure
             if (!list.length || !way || n.object?.s === 2 || n.object?.s === undefined && !n.object?.nam && n.depth > 0 && around(list)[2] < 0) continue;
             checked++;
-            const note = (what: string, px: number) => {
+            const note = (what: string, px: number, pair = "") => {
                 if (px < 1) return;
-                const e = wrong[`kind ${n.object?.s ?? n.object?.nam ?? n.id} ${what}`] ??= {n: 0, px: 0};
+                const e = wrong[`kind ${n.object?.s ?? n.object?.nam ?? n.id} ${what}`] ??= {n: 0, px: 0, first: `${scene} ${i} at ${n.depth} ${pair}`};
                 e.n++;
                 e.px = Math.max(e.px, Math.round(px * 10) / 10);
             };
-            const outside = (v: number, known: number[]) => Math.max(Math.min(...known) - v, v - Math.max(...known), 0);
-            let torn = 0;
+            // a new drawing may be larger or smaller, so one of its sides or its middle has to be in place
+            const outside = (now: Rect, known: Rect[]) => Math.max(...[0, 1].map(axis => Math.min(...[side(0), middle, side(2)].map(at => {
+                const v = at(now, axis), all = known.map(b => at(b, axis));
+                return Math.max(Math.min(...all) - v, v - Math.max(...all), 0);
+            }))));
+            let torn = 0, pair = "";
             for (const a of list) for (const b of list) {
                 const past = way.filter(s => s.parts.has(a.slot) && s.parts.has(b.slot));
                 if (a === b || !past.length || past.length === 1 && (a.parent !== b.parent || a.scripted !== b.scripted)) continue;
-                for (const x of [0, 1]) torn = Math.max(torn, outside(middle(a.box, x) - middle(b.box, x), past.map(s => middle(s.parts.get(a.slot)!.box, x) - middle(s.parts.get(b.slot)!.box, x))));
+                const px = outside(apart(a.box, b.box), past.map(s => apart(s.parts.get(a.slot)!.box, s.parts.get(b.slot)!.box)));
+                if (px > torn) [torn, pair] = [px, `${a.slot} ${b.slot}`];
             }
-            note("torn", torn);
-            if (list.length < 14) note("off", Math.max(...[0, 1].map(x => outside(middle(around(list), x), way.map(s => middle(s.box, x))))));
+            note("torn", torn, pair);
+            if (list.length < 14) note("off", outside(around(list), way.map(s => s.box)));
         }
         tween.k = 1;
     }
@@ -440,47 +455,120 @@ function figures(pictures: number, hz: number, each: () => void, wrong: Record<s
     return checked;
 }
 
+/** Numbers of all enemies and bosses, the game has nothing for the two that are left out. */
+const KINDS = Array.from({length: 93}, (_, i) => i + 10).filter(kind => kind !== 70 && kind !== 95);
+
 /**
- * Puts every kind of enemy and a fire into a room and shoots at them. Returns the figures that were torn apart or out of place in the picture
- * by 10 pixels or more; changes of a drawing look like up to 8.
+ * Every enemy and boss alone in a room: 2 seconds of its life, 2 seconds of being hurt and 2 seconds of dying. The figures must be on the way
+ * between the last frames of the movie in each picture. `seen` gets every picture to have a look at it.
  */
-export function zoo(kinds: number[], pictures = 300, hz = 120): any {
-    const wrong: Record<string, {n: number; px: number}> = {};
-    let checked = 0, i = 0;
-    const fires: string[] = [];
+export async function parade(kinds = KINDS, hz = 120, seen?: (kind: number, picture: number, enemy: any) => void): Promise<any> {
+    const wrong: Record<string, Wrong> = {}, missing: number[] = [], alive: number[] = [];
+    let checked = 0;
     for (const kind of kinds) {
-        const g = game(), p = g?.player, made: any[] = [];
-        if (!p) break;
-        for (const b of g.ball) if (b && b !== p && b.s > 1) b.done = true;
-        step(3);
-        script(() => {
-            for (const [x, y] of [[180, 200], [460, 200], [320, 350]]) made.push(g.create(x, y, 0, 0, 0, 0, kind));
-            const e = g.ingrid(420, 300);
-            g.savv = 9999;
-            g.levz[e] = 1.4;
-            g.turd("fireblock", e);
-            made.push(g["de" + e]);
-        });
-        const fire = made.pop();
-        step(12);
-        checked += figures(pictures, hz, () => {
+        seed(kind);
+        if (kind % 10 === 0 || !game()?.player) await level(1);
+        for (const b of game().ball) if (b && b !== game().player && b.s > 1) b.done = true;
+        step(4);
+        let enemy: any;
+        script(() => enemy = game().create(250, 240, 0, 0, 0, 0, kind));
+        if (!enemy?._parent) {
+            missing.push(kind);
+            continue;
+        }
+        step(2);
+        scene = `kind ${kind} picture`;
+        const second = hz, all = () => (game()?.ball ?? []).filter((b: any) => b && b !== game().player && b.s > 9 && b._parent);
+        checked += figures(second * 6, hz, i => {
+            const p = game().player;
             p.hp = p.mhp;
-            for (const m of made) if (m?.hp !== undefined) m.hp = Math.max(m.hp, 20);
-            if (i++ % 40) return;
-            [p.xp, p.yp] = [300, 320];
-            for (const [code, on] of [[37, i % 160 > 80], [39, i % 160 <= 80], [65, i % 320 < 160], [68, i % 320 >= 160]] as const) key(code, on);
-        }, wrong);
-        fires.push(String(fire?._currentframe));
-        for (const code of [...held]) key(code, false);
+            if (i === 0) [p.xp, p.yp] = [480, 380];
+            if (i % (second / 4) || i < 2 * second) return;
+            // hurt four times in a second, for the last two seconds until everything is dead
+            for (const e of all()) f().display.queueAction(e.__, () => game()?.hurt(e, i < 4 * second ? 1 : 1e4));
+        }, wrong, i => seen?.(kind, i, enemy));
+        if (all().some((e: any) => e === enemy && !e.dones)) alive.push(kind);
+        await breathe();
     }
-    return {checked, fires: fires.join(" "), wrong: Object.fromEntries(Object.entries(wrong).filter(([, e]) => e.px >= 10))};
+    return {checked, missing, alive, wrong: serious(wrong)};
+}
+
+/**
+ * The same for everything else: things to pick up, chests, machines, bombs and troll bombs with their explosions, fires and blocks that are
+ * destroyed, and the companions that come with the items.
+ */
+export async function things(hz = 120, seen?: (name: string, picture: number, thing: any) => void): Promise<any> {
+    const wrong: Record<string, Wrong> = {}, names: string[] = [];
+    let checked = 0, thing: any;
+    const show = async (name: string, seconds: number, make: ($: any) => any, act?: ($: any, second: number) => void) => {
+        const g = game(), p = g?.player;
+        if (!p || root()._currentframe !== 2) return void await level(1);
+        for (const b of g.ball) if (b && b !== p && b.s > 2) b.done = true;
+        [p.xp, p.yp, p.xbew, p.ybew] = [130, 250, 0, 0];
+        step(4);
+        script(() => thing = make(game()));
+        scene = `${name} picture`;
+        names.push(name);
+        checked += figures(seconds * hz, hz, i => {
+            const now = game();
+            now.player.hp = now.player.mhp;
+            if (i % (hz / 2) === 0 && i) f().display.queueAction(now.__, () => act?.(game(), i / hz));
+            key(68, i > hz && i < seconds * hz - hz / 2);
+        }, wrong, i => seen?.(name, i, thing));
+        for (const code of [...held]) key(code, false);
+        await breathe();
+    };
+    seed(1);
+    await level(1);
+    const at = [250, 250, 0, 0, 0, 0] as const;
+    for (let kind = 500; kind < 542; kind++) await show(`thing ${kind / 100}`, 3, $ => {
+        root().coins = root().keys = 9;
+        return $.create(...at, kind / 100);
+    });
+    // the colour of a bomb is random, 3 and 5 are troll bombs
+    for (const col of [1, 2, 3, 5]) await show(`bomb to pick up ${col}`, 5, $ => {
+        let b: any;
+        for (let i = 0; i < 400 && b?.col !== col; i++) {
+            if (b) b.done = true;
+            b = $.create(...at, 5.04);
+        }
+        return b;
+    });
+    for (const kind of [2, 3, 4]) for (const ups of [0, 106, 140]) await show(`bomb ${kind} with ${ups}`, 4, $ => {
+        if (ups) $.ups[ups] = 1;
+        $.trg = {xp: 250, yp: 250};
+        const b = $.bomb(kind);
+        if (ups) $.ups[ups] = 0;
+        return b;
+    });
+    for (const kind of [0, 1, 4, 5, 6]) await show(`explosion ${kind}`, 2, $ => ($.trg = $.player, $.bombfail(250, 250, kind, kind === 1 ? 4 : 0)));
+    await show("fart", 2, $ => $.fart());
+    for (const [name, life] of [["breakblock", 1.9], ["breakblock2", 1.9], ["breakblock3", 1.9], ["breakblock4", 1.9], ["egg", 1.3], ["fireblock", 1.4], ["fireblock2", 1.41], ["locktile", 4]] as const) {
+        let e = 0;
+        await show(name, 5, $ => {
+            e = $.ingrid(320, 300);
+            $.savv = 9999;
+            $.levz[e] = life;
+            $.turd(name, e);
+            return $["de" + e] ?? $["dede" + e];
+        }, $ => $.killshit(e, 0));
+        if (game()?.levz) script(() => game().levz[e] = 0);
+    }
+    for (let item = 1; item < 197; item += 7) await show(`items from ${item}`, 3, $ => {
+        for (let i = item; i < item + 7; i++) {
+            $.ups[i] = root().ups[i] = 1;
+            for (const k of Object.keys(root())) if (/^ittt\d*$/.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== i);
+        }
+        return $.player;
+    });
+    return {checked, shown: names.length, wrong: serious(wrong)};
 }
 
 /** Walks through `n` doors and returns the largest gap in Isaac's way on the screen while the rooms change, and how often he was missing. */
 export function doors(n: number, hz = 120): {passed: number; missing: number; jump: number} {
     const {display, advance} = f(), {tween} = display, result = {passed: 0, missing: 0, jump: 0};
     for (let i = 0; i < n; i++) {
-        for (let k = 0; k < 10 && !game()?.player; k++) step();
+        for (let k = 0; k < 300 && !game()?.player; k++) step();
         const g = game(), p = g?.player, room = root().lev;
         if (!p) break;
         for (const b of g.ball) if (b && b !== p && b.s > 9) b.done = true;
@@ -506,8 +594,12 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
                 last = m && [m[4], m[5]];
                 continue;
             }
+            // the introduction of a boss
+            if (root()._currentframe !== 2) break;
             slid++;
-            if (!list.length) result.missing++;
+            const old = root().olda?.__, left = old?.m[4] / 20, top = old?.m[5] / 20;
+            const covered = old?.visible && m && m[4] / 20 > left && m[4] / 20 < left + 640 && m[5] / 20 > top && m[5] / 20 < top + 480;
+            if (!list.length || covered && display.raised?.node !== now) result.missing++;
             // the rooms move by less than a third of their size in a frame
             if (m && last) result.jump = Math.max(result.jump, Math.hypot(m[4] - last[0], m[5] - last[1]) / 20 - 200 * 30 / hz);
             last = m && [m[4], m[5]];
@@ -517,4 +609,36 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
     }
     result.jump = Math.round(Math.max(0, result.jump));
     return result;
+}
+
+// ------------------------------------------------------------ pictures
+
+/**
+ * Plays and compares the picture, of which only the changes were drawn, with the same one drawn from scratch: `wrong` is the largest number
+ * of pixels that differ visibly, `drawn` the average share of the screen that was drawn.
+ */
+export async function redraw(frames: number, every = 5): Promise<{wrong: number; drawn: number; draws: number}> {
+    const {renderer, step: next} = f(), result = {wrong: 0, drawn: 0, draws: 0};
+    let n = 0;
+    f().step = () => {
+        next();
+        const k = [1, 0.3, 0.7][n++ % 3];
+        f().render(k);
+        result.drawn += renderer.drawn;
+        result.draws += renderer.draws;
+        if (n % every) return;
+        const a = renderer.pixels();
+        renderer.reset();
+        f().render(k);
+        const b = renderer.pixels();
+        let wrong = 0;
+        for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 24) wrong++;
+        result.wrong = Math.max(result.wrong, wrong);
+    };
+    try {
+        await play(frames, {god: true});
+    } finally {
+        f().step = next;
+    }
+    return {wrong: result.wrong, drawn: +(result.drawn / n).toFixed(3), draws: Math.round(result.draws / n)};
 }

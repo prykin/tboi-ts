@@ -58,6 +58,12 @@ progress from `serial.txt`.
   logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
   sharp. Only the picture knows about this, scripts see the same positions as in Flash. Safari draws every page at 60 pictures per second
   unless *Prefer Page Rendering Updates near 60fps* is switched off in its menu Develop > Feature Flags.
+- **Drawing.** The renderer writes down what is to be drawn and compares that with the last picture. Only the areas with a difference are
+  drawn again, and nothing at all if there is none, so walls, floor, menus and a pause cost nothing while they stand still. Blurred objects
+  are kept as textures until they change. Smooth edges need four samples per pixel; they are made in small targets and not for the whole
+  screen. The `cacheAsBitmap` of Flash is ignored: only 0 to 4 % of the remaining draw calls belong to objects that ask for it.
+- **Memory.** Shapes go to the graphics card when they are seen for the first time, the bitmaps of a room are not larger than the screen
+  needs and take no memory while they are empty, and only short or recently played sounds are kept decoded.
 - When the game cuts to black, the last picture goes dark in a shader and the new one comes up on an eased curve in the same time.
 - **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
   is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The game moves
@@ -79,6 +85,10 @@ progress from `serial.txt`.
   bot.errors;
   ```
 
+  `await bot.parade()` shows every enemy and boss alive, hurt and dying, `await bot.things()` everything else (bombs, chests, fires, blocks,
+  items), `bot.doors(8)` walks through doors. They look at each picture of a made up display and report figures whose parts do not stay
+  together or that are not on the way between the last frames of the logic. `await bot.redraw(300)` compares pictures of which only the
+  changes were drawn with the same ones drawn from scratch.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.
 
   `LOOP_GUARD=1 npm run dev` turns endless loops in the game code into errors, otherwise they hang the page.
@@ -90,6 +100,6 @@ progress from `serial.txt`.
 - Steam achievements have no effect.
 - Browsers leave full screen with Esc. Chrome and Edge let the game have Esc for its pause, there it has to be held to leave.
 - The floor, walls and blood are bitmaps of four times the size of the room instead of the size of the window, so that they stay sharp in a
-  large window. The game does the same when it runs outside of its Steam shell.
+  large window. The game does the same when it runs outside of its Steam shell. On the graphics card they are as large as the screen needs.
 - `_quality` is stored but does not change the rendering, it is always antialiased.
 - Browsers do not play sound before the first click or key press, so the game waits for it.

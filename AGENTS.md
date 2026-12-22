@@ -30,7 +30,12 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
 - The logic has 30 frames per second, pictures are drawn at the rate of the display. Blended positions (`tween`, `shownMatrix()`, `lead`)
   are for the renderer only, scripts, bounds and hit tests use `m`. A frame may run ahead of its time after an input, never two of them.
   After a change there run `bot.shake()`: the steps of the bot alone never take a frame ahead of its time.
-- Rooms create several bitmaps of 2560×1920. They are freed together with the clip that owns them.
+- The parts of a figure (timeline children) move all together or not at all (`pose()`, `follow()` in `display.ts`): a mirrored part, a jump of
+  the timeline or a drawing of another shape cuts all of them, the figure as a whole still moves. After a change run `bot.parade()`,
+  `bot.things()` and `bot.doors()`.
+- The renderer draws only the areas that differ from the last picture. Whatever changes how something looks has to show up in its `Op`, and
+  `BitmapData` has to call `touch()`. After a change run `bot.redraw()`.
+- Rooms create several bitmaps of 2560×1920. They are freed together with the clip that owns them. Their textures may be smaller (`res`).
 
 ## Checks
 
