@@ -7,8 +7,13 @@ import {toNumber} from "./avm1";
 let ctx: AudioContext | undefined;
 let master: GainNode;
 
-/** Decoded audio is large, so only short sounds are kept for good. */
-const LONG_SECONDS = 6, MAX_LONG = 6;
+/**
+ * Decoded audio is large, all of it would take 450 MB. Everything that was played lately is kept up to this size, and the sounds of the
+ * fights, which are up to a second long, are decoded in advance and stay for good. The others start some milliseconds later the first time.
+ */
+const SHORT_SECONDS = 1, KEEP_BYTES = 32e6;
+/** Music that starts late because of the decoding is where it would be without that, effects are heard from their beginning. */
+const LATE_SECONDS = 6;
 const files = new Map<string, Promise<ArrayBuffer>>();
 const decoded = new Map<string, AudioBuffer>();
 const pending = new Map<string, Promise<AudioBuffer>>();
@@ -59,8 +64,12 @@ function decode(file: string): Promise<AudioBuffer> {
     let p = pending.get(file);
     if (!p) pending.set(file, p = load(file).then(b => ctx!.decodeAudioData(b.slice(0))).then(b => {
         decoded.set(file, b);
-        const long = [...decoded].filter(([, x]) => x.duration > LONG_SECONDS);
-        for (const [k] of long.slice(0, -MAX_LONG)) decoded.delete(k);
+        let size = 0;
+        for (const [k, x] of [...decoded].reverse()) if (x.duration > SHORT_SECONDS) {
+            size += x.length * x.numberOfChannels * 4;
+            // the current one may be larger than that
+            if (size > KEEP_BYTES && x !== b) decoded.delete(k);
+        }
         return b;
     }).finally(() => pending.delete(file)));
     return p;
@@ -74,7 +83,7 @@ export async function preloadSounds(): Promise<void> {
         while (next < list.length) {
             const s = list[next++];
             try {
-                await (s.samples / s.rate < LONG_SECONDS ? decode(s.file) : load(s.file));
+                await (s.samples / s.rate < SHORT_SECONDS ? decode(s.file) : load(s.file));
             } catch (e) {
                 console.error("Can not load sound", s.file, e);
             }
@@ -147,7 +156,7 @@ class Voice {
 
 function voice(s: SoundDef, offset: number, loops: number, out?: AudioNode): Voice {
     const length = s.samples / s.rate;
-    return new Voice(s.file, s.seek / s.rate, length, offset, loops, length > LONG_SECONDS, out);
+    return new Voice(s.file, s.seek / s.rate, length, offset, loops, length > LATE_SECONDS, out);
 }
 
 // ---------------------------------------------------------------- ActionScript
