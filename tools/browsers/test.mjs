@@ -124,6 +124,51 @@ async function windowAndSaves() {
     }
 }
 
+/** In the first room, in real time. */
+async function controls() {
+    const player = () => page.evaluate(() => {
+        const {a, bombs} = flash.display._root;
+        return {x: Math.round(a.player.xp * 10) / 10, tears: a.ball.filter(b => b?.s === 2 && b.xbew > 0).length, bombs, paused: !a.unpause};
+    });
+    await page.evaluate(() => {
+        flash.control.paused = false;
+        const buttons = Array.from({length: 17}, () => ({value: 0, pressed: false}));
+        window.pad = {connected: true, mapping: "standard", index: 0, axes: [0, 0, 0, 0], buttons};
+        Object.defineProperty(navigator, "getGamepads", {value: () => [window.pad]});
+    });
+    const start = await player();
+    await page.keyboard.press("KeyD");
+    check("the shortest key press moves Isaac", await until(x => flash.display._root.a.player.xp > x + 1, start.x), {from: start.x, to: (await player()).x});
+    await page.waitForTimeout(500);
+    const before = await player();
+    await page.evaluate(() => {
+        pad.axes[0] = -1;
+        pad.buttons[1].value = 1;
+    });
+    const shot = await until(() => flash.display._root.a.ball.some(b => b?.s === 2 && b.xbew > 0));
+    const moved = await until(x => flash.display._root.a.player.xp < x - 20, before.x);
+    await page.evaluate(() => {
+        pad.axes[0] = pad.buttons[1].value = 0;
+        pad.buttons[4].value = 1;
+    });
+    const bomb = await until(n => flash.display._root.bombs === n - 1, before.bombs);
+    await page.evaluate(() => {
+        pad.buttons[4].value = 0;
+        pad.buttons[9].value = 1;
+    });
+    const pause = await until(() => !flash.display._root.a.unpause);
+    await page.evaluate(() => pad.buttons[9].value = 0);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => pad.buttons[9].value = 1);
+    const back = await until(() => flash.display._root.a.unpause);
+    await page.evaluate(() => pad.buttons[9].value = 0);
+    check("gamepad: move, shoot, bomb, pause and back", shot && moved && bomb && pause && back, {shot, moved, bomb, pause, back});
+    await page.waitForTimeout(1200);
+    const speed = await page.evaluate(() => ({pictures: Math.round(flash.stats.fps), logic: Math.round(flash.stats.ticks), shown: document.querySelector("#fps").textContent}));
+    check("the logic keeps its pace, the corner shows the rate", speed.logic > 0 && speed.logic <= 32 && /^\d+ fps, logic \d+$/.test(speed.shown), speed);
+    await page.evaluate(() => flash.control.paused = true);
+}
+
 try {
     console.log(`${name.padEnd(12)} ${browser.version()}`);
     const waited = await open();
@@ -149,6 +194,7 @@ try {
         await bot.start(7);
     });
     await shot("room");
+    await controls();
     const report = await page.evaluate(() => {
         bot.seed(11);
         return bot.tour([1, 4, 8], {frames: 60, items: 3, shot: () => flash.render()});
