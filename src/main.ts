@@ -9,6 +9,7 @@ import {buttons} from "./game/buttons";
 import {clips} from "./game/clips";
 import {game} from "./game/game";
 import {root} from "./game/root";
+import {fade, fadeTicked} from "./fade";
 import {pollGamepads} from "./gamepad";
 import {lead} from "./lead";
 
@@ -55,7 +56,11 @@ async function main(): Promise<void> {
         },
     });
     control.poll = pollGamepads;
-    control.ticked = lead;
+    control.ticked = () => {
+        lead();
+        fadeTicked();
+    };
+    control.fade = fade;
     play(canvas, audio);
     setInterval(() => fps.textContent = control.paused ? "" : `${Math.round(stats.fps)} fps, logic ${Math.round(stats.ticks)}`, 500);
     // Draws the floor, walls and blood at four times the size. The game does this itself outside of its Windows shell; inside it the

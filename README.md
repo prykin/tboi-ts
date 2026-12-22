@@ -58,6 +58,7 @@ progress from `serial.txt`.
   logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
   sharp. Only the picture knows about this, scripts see the same positions as in Flash. Safari draws every page at 60 pictures per second
   unless *Prefer Page Rendering Updates near 60fps* is switched off in its menu Develop > Feature Flags.
+- When the game cuts to black, the last picture goes dark in a shader and the new one comes up on an eased curve in the same time.
 - **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
   is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The game moves
   objects before it reads the keys, which costs another frame; `src/lead.ts` hides that by showing Isaac where the next frame will put him.

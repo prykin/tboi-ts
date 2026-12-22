@@ -16,6 +16,7 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
   `bitmap.ts` BitmapData, `sound.ts` WebAudio, `player.ts` main loop and input, `window.ts` window size and full screen,
   `storage.ts` saves, `avm1.ts` language semantics.
 - `src/gamepad.ts`: gamepad buttons to keys of the game. `src/lead.ts`: shows Isaac one frame ahead of the logic.
+  `src/fade.ts`: soft fade of the whole screen instead of the one of the game.
 
 ## Rules of the runtime
 

@@ -53,14 +53,30 @@ void main() {
   float a = clamp(texture(tex, vUv).a * strength, 0.0, 1.0) * glow.a; vec4 s = texture(src, vUv); vec4 g = vec4(glow.rgb * a, a);
   o = knockout > 0.5 ? g * (1.0 - s.a) : s + g * (1.0 - s.a);
 }`;
+/**
+ * Fades the whole picture, together with the picture from before the cut. The noise is smaller than one step of the display, without it
+ * the few dark shades of the rooms would come up in visible steps.
+ */
+const FS_FADE = `#version 300 es
+precision highp float;
+in vec2 vUv; uniform sampler2D tex; uniform sampler2D src; uniform vec3 fade; out vec4 o;
+void main() {
+  vec3 c = mix(vec3(fade.z), texture(tex, vUv).rgb, fade.x);
+  if (fade.y > 0.0) c = mix(c, texture(src, vUv).rgb, fade.y);
+  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  o = vec4(c + (n - 0.5) / 255.0, 1.0);
+}`;
 
 interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
 export interface Surface { w: number; h: number; tex: WebGLTexture; fbo: WebGLFramebuffer; msaa: WebGLFramebuffer; rb: WebGLRenderbuffer }
 
+/** A fade of the whole screen: `level` of the new picture, `old` of the one before the cut; `keep` marks the first picture after the cut. */
+export interface Fade { node: Node; level: number; old: number; white: number; keep: boolean }
+
 export class Renderer {
     readonly gl: WebGL2RenderingContext;
     private readonly canvas: HTMLCanvasElement;
-    private readonly programs: Record<"solid" | "bitmap" | "gradient" | "quad" | "blur" | "glow", Program>;
+    private readonly programs: Record<"solid" | "bitmap" | "gradient" | "quad" | "blur" | "glow" | "fade", Program>;
     private readonly vao: WebGLVertexArrayObject;
     private readonly quadVao: WebGLVertexArrayObject;
     private readonly images = new Map<number, WebGLTexture>();
@@ -73,6 +89,9 @@ export class Renderer {
     private scale = 1;
     private current: Program | undefined;
     private scene: Surface | undefined;
+    /** The picture before a cut to black, only while it is needed. */
+    private last: {w: number; h: number; tex: WebGLTexture; fbo: WebGLFramebuffer} | undefined;
+    private fade: Fade | undefined;
     draws = 0;
 
     constructor(canvas: HTMLCanvasElement) {
@@ -83,6 +102,7 @@ export class Renderer {
         this.programs = {
             solid: this.program(VS_MESH, FS_SOLID), bitmap: this.program(VS_MESH, FS_BITMAP), gradient: this.program(VS_MESH, FS_GRADIENT),
             quad: this.program(VS_QUAD, FS_QUAD), blur: this.program(VS_QUAD, FS_BLUR), glow: this.program(VS_QUAD, FS_GLOW),
+            fade: this.program(VS_QUAD, FS_FADE),
         };
         this.quadVao = gl.createVertexArray()!;
         this.vao = gl.createVertexArray()!;
@@ -306,7 +326,7 @@ export class Renderer {
     /** `m` maps the parent's twips to target pixels. */
     node(n: Node, parent: Mat, parentCx: Cx): void {
         if (!n.visible) return;
-        this.content(n, mul(parent, n.shownMatrix()), mulCx(parentCx, n.shownColor()));
+        this.content(n, mul(parent, n.shownMatrix()), n === this.fade?.node ? parentCx : mulCx(parentCx, n.shownColor()));
     }
 
     private content(n: Node, m: Mat, cx: Cx): void {
@@ -416,9 +436,10 @@ export class Renderer {
     // ------------------------------------------------------------ frames and bitmaps
 
     /** Renders the stage; `view` maps stage twips to canvas pixels, only the rectangle `shown` of the canvas is filled. */
-    frame(rootNode: Node, view: Mat, background: ArrayLike<number>, shown: [number, number, number, number]): void {
+    frame(rootNode: Node, view: Mat, background: ArrayLike<number>, shown: [number, number, number, number], fade?: Fade): void {
         const {gl, canvas} = this, w = canvas.width, h = canvas.height;
         this.draws = 0;
+        this.keepLast(fade, w, h);
         if (this.scene?.w !== w || this.scene.h !== h) {
             if (this.scene) this.deleteSurface(this.scene);
             this.scene = this.createSurface(w, h);
@@ -428,7 +449,9 @@ export class Renderer {
         this.target(s.msaa, w, h, () => {
             this.clear(0, 0, w, h, [background[0] / 255, background[1] / 255, background[2] / 255, 1]);
             tween.on = true;
+            this.fade = fade;
             this.node(rootNode, view, IDENTITY_CX);
+            this.fade = undefined;
             tween.on = false;
         });
         this.resolve(s, w, h);
@@ -436,9 +459,33 @@ export class Renderer {
             // the canvas has its origin at the bottom
             this.clear(0, 0, w, h, [0, 0, 0, 1]);
             const [x0, y0, sw, sh] = shown;
-            this.quad(s.tex, [sw, 0, 0, -sh, x0, h - y0], IDENTITY_CX, [x0 / w, y0 / h, (x0 + sw) / w, (y0 + sh) / h]);
+            const m: Mat = [sw, 0, 0, -sh, x0, h - y0], uv = [x0 / w, y0 / h, (x0 + sw) / w, (y0 + sh) / h];
+            if (!fade) return this.quad(s.tex, m, IDENTITY_CX, uv);
+            const u = this.use(this.programs.fade);
+            gl.uniform3f(u.fade, fade.level, this.last ? fade.old : 0, fade.white);
+            gl.uniform1i(u.src, 1);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, this.last?.tex ?? s.tex);
+            this.quadWith(u, s.tex, m, uv);
         });
         gl.flush();
+    }
+
+    /** Copies the last picture when a fade begins and frees the copy when it has gone dark. */
+    private keepLast(fade: Fade | undefined, w: number, h: number): void {
+        const {gl, scene, last} = this;
+        if (last && (!fade?.old || fade.keep || last.w !== w || last.h !== h)) {
+            gl.deleteTexture(last.tex);
+            gl.deleteFramebuffer(last.fbo);
+            this.last = undefined;
+        }
+        if (!fade?.keep || scene?.w !== w || scene.h !== h) return;
+        const tex = this.texture(w, h), fbo = this.framebuffer(tex), old = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.fbo);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbo);
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, old);
+        this.last = {w, h, tex, fbo};
     }
 
     /** BitmapData.draw(): `m` is in bitmap pixels. */

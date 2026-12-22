@@ -6,6 +6,7 @@ import type {Mat} from "./geom";
 import {input} from "./input";
 import {assets} from "./library";
 import {renderer} from "./render";
+import type {Fade} from "./render";
 import {broadcastMouse, flushSharedObjects, keysWaiting, mdm, releaseKeys, setKey, takeKeys} from "./system";
 import {leftFullScreen, watchFullScreen, windowSize} from "./window";
 
@@ -166,6 +167,8 @@ export const control = {
     poll: undefined as (() => void) | undefined,
     /** Called after every frame of the movie. */
     ticked: undefined as (() => void) | undefined,
+    /** Asked before each picture for the fade of the whole screen. */
+    fade: undefined as (() => Fade | undefined) | undefined,
 };
 
 /** One frame of the movie. */
@@ -188,7 +191,7 @@ export function render(canvas: HTMLCanvasElement, k = 1): void {
     const t0 = performance.now();
     fit(canvas);
     tween.k = stats.shown = k;
-    renderer.frame(rootNode, view, assets.library.stage.background, shown);
+    renderer.frame(rootNode, view, assets.library.stage.background, shown, control.fade?.());
     tween.k = 1;
     stats.render = performance.now() - t0;
 }
