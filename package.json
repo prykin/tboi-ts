@@ -1,28 +1,30 @@
 {
-  "name": "binding-of-isaac-typescript",
-  "version": "1.0.0",
-  "description": "The Binding of Isaac - Complete TypeScript Transformation from ActionScript Decompilation",
-  "main": "main.ts",
+  "name": "tboi-ts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Binding of Isaac (Flash, ActionScript 2.0) running in the browser on TypeScript",
   "scripts": {
-    "build": "tsc"
+    "ffdec:build": "docker build -t tboi-ffdec tools/ffdec",
+    "ffdec:xml": "tools/ffdec/ffdec.sh -swf2xml /in/tboi.swf /out/tboi.xml",
+    "ffdec:media": "tools/ffdec/ffdec.sh -export image /out/media /in/tboi.swf",
+    "ffdec:as": "tools/ffdec/ffdec.sh -format script:as -export script /out/as /in/tboi.swf",
+    "assets": "node --max-old-space-size=8192 tools/extract.ts",
+    "extract": "npm run ffdec:build && npm run ffdec:xml && npm run ffdec:media && npm run assets",
+    "convert": "node tools/convert.ts",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "verify": "node tools/verify.ts"
   },
-  "keywords": [
-    "game",
-    "typescript",
-    "binding-of-isaac",
-    "decompilation",
-    "flash",
-    "actionscript"
-  ],
   "author": "Dmitry Prykin",
   "license": "MIT",
   "devDependencies": {
-    "typescript": "^4.9.0",
-    "@types/node": "^18.0.0",
-    "ts-node": "^10.9.0"
-  },
-  "repository": {
-    "type": "git",
-    "url": "."
+    "@ruffle-rs/ruffle": "^0.8.0",
+    "@types/node": "^26.6.12",
+    "acorn": "^8.19.2",
+    "libtess": "^1.2.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   }
 }
