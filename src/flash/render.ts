@@ -348,16 +348,24 @@ export class Renderer {
     }
 
     private filtered(n: Node, filters: Filter[], m: Mat, cx: Cx): void {
-        const box = n.bounds(m), k = this.scale;
+        // Blurred objects have no details that would need all pixels. The menus are full of large blurred shadows, in full size they would
+        // take the graphics card several times longer than a room of the game.
+        const least = Math.min(...filters.map(f => f.k === "blur" ? Math.min(f.x, f.y) : 0)) * this.scale;
+        const less = Math.max(1, Math.min(4, Math.floor(least / 5)));
+        if (less > 1) m = m.map(v => v / less);
+        const box = n.bounds(m), scale = this.scale, k = this.scale = scale / less, tw = this.w / less, th = this.h / less;
         let px = 0, py = 0;
         for (const f of filters) {
             px += f.x * k * f.q / 2 + 2;
             py += f.y * k * f.q / 2 + 2;
         }
         const x0 = Math.floor(Math.max(box[0] - px, -px)), y0 = Math.floor(Math.max(box[1] - py, -py));
-        const x1 = Math.ceil(Math.min(box[2] + px, this.w + px)), y1 = Math.ceil(Math.min(box[3] + py, this.h + py));
+        const x1 = Math.ceil(Math.min(box[2] + px, tw + px)), y1 = Math.ceil(Math.min(box[3] + py, th + py));
         const w = x1 - x0, h = y1 - y0;
-        if (!(w > 0 && h > 0) || w > 4096 || h > 4096) return;
+        if (!(w > 0 && h > 0) || w > 4096 || h > 4096) {
+            this.scale = scale;
+            return;
+        }
         const {gl} = this;
         let a = this.acquire(w, h), b = this.acquire(w, h);
         this.target(a.msaa, a.w, a.h, () => {
@@ -399,7 +407,8 @@ export class Renderer {
                 this.release(src);
             }
         }
-        this.quad(a.tex, [w, 0, 0, h, x0, y0], cx, [0, 0, w / a.w, h / a.h]);
+        this.scale = scale;
+        this.quad(a.tex, [w * less, 0, 0, h * less, x0 * less, y0 * less], cx, [0, 0, w / a.w, h / a.h]);
         this.release(a);
         this.release(b);
     }
