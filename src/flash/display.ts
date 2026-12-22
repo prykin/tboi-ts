@@ -110,7 +110,7 @@ export abstract class Node {
     object: DisplayObject | undefined;
     private decomposed: {r: number; skew: number; sx: number; sy: number} | undefined;
     /** What the picture showed when the current frame of the movie began, undefined if the object was not there or has jumped. */
-    private from: {m: Mat; cx: Cx} | undefined;
+    private from: {m: Mat; cx: Cx; scripted: boolean} | undefined;
     /** Where the picture moves during the current frame when that is not `m`. */
     lead: Mat | undefined;
 
@@ -136,8 +136,22 @@ export abstract class Node {
 
     /** Called with `tween.on` before the movie goes to its next frame. */
     remember(): void {
-        this.from = this.visible ? {m: this.shownMatrix(), cx: this.shownColor()} : undefined;
+        this.from = this.visible ? {m: this.shownMatrix(), cx: this.shownColor(), scripted: this.scripted} : undefined;
         this.lead = undefined;
+    }
+
+    /**
+     * Called when the frame of the movie is over. An object that is new, has jumped or was put to its place by a script for the first time
+     * does not move there, and neither do its parts: a tear is made in the corner of the room and gets its place and height one frame later.
+     */
+    settle(): void {
+        const {from, m} = this, limit = this.parent?.parent ? JUMP : ROOM_JUMP;
+        if (!from || from.scripted !== this.scripted || Math.abs(m[4] - from.m[4]) > limit || Math.abs(m[5] - from.m[5]) > limit) this.cut();
+    }
+
+    /** Whether the picture shows a way to the current place. */
+    get moving(): boolean {
+        return this.from !== undefined;
     }
 
     /** The picture must not blend this change, for example because the shape has changed too. */
@@ -392,6 +406,17 @@ export abstract class Container extends Node {
     override remember(): void {
         super.remember();
         for (const c of this.children) c.remember();
+    }
+
+    override settle(): void {
+        super.settle();
+        if (this.moving) for (const c of this.children) c.settle();
+        else this.cut();
+    }
+
+    override cut(): void {
+        super.cut();
+        for (const c of this.children) c.cut();
     }
 
     hit(x: number, y: number): boolean {
@@ -715,6 +740,10 @@ export function tick(): void {
     const list = running = running.filter(c => !c.removed);
     for (let i = list.length - 1; i >= 0; i--) if (!list[i].removed) list[i].runFrame();
     runActions();
+}
+
+export function settle(): void {
+    for (const c of rootNode.children) c.settle();
 }
 
 export const runningClips = (): number => running.length;

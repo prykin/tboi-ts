@@ -1,5 +1,5 @@
 // The player: fixed frame rate of the movie, pictures at the rate of the display, stage scaling, mouse and keyboard.
-import {ButtonNode, Container, createRoot, DOWN, OVER, queueAction, rootNode, runActions, tick, tween, UP} from "./display";
+import {ButtonNode, Container, createRoot, DOWN, OVER, queueAction, rootNode, runActions, settle, tick, tween, UP} from "./display";
 import type {Node} from "./display";
 import {invert} from "./geom";
 import type {Mat} from "./geom";
@@ -178,6 +178,7 @@ export function step(canvas: HTMLCanvasElement): void {
     tick();
     updateHover(canvas);
     runActions();
+    settle();
     control.ticked?.();
     stats.script = performance.now() - t0;
 }
