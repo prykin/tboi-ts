@@ -15,6 +15,7 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
 - `src/flash`: the player. `display.ts` timelines and action order, `movieclip.ts` the script side of clips, `render.ts` WebGL2,
   `bitmap.ts` BitmapData, `sound.ts` WebAudio, `player.ts` main loop and input, `window.ts` window size and full screen,
   `storage.ts` saves, `avm1.ts` language semantics.
+- `src/gamepad.ts`: gamepad buttons to keys of the game. `src/lead.ts`: shows Isaac one frame ahead of the logic.
 
 ## Rules of the runtime
 
@@ -25,6 +26,8 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
 - Lines that look like bugs (`!x == 88`) are bugs of the original game and stay.
 - `_root` is scaled by the game (640×480 inside 800×600), so every coordinate conversion has to include its matrix.
 - The game has to recognize its Windows shell (`mdm`), otherwise it disables full screen and the window sizes.
+- The logic has 30 frames per second, pictures are drawn at the rate of the display. Blended positions (`tween`, `shownMatrix()`, `lead`)
+  are for the renderer only, scripts, bounds and hit tests use `m`. A frame may run ahead of its time after an input, never two of them.
 - Rooms create several bitmaps of 2560×1920. They are freed together with the clip that owns them.
 
 ## Checks

@@ -18,7 +18,20 @@ Requirements: Node 22.18 or newer, Docker (Colima is fine) for the extraction.
 `npm run build` makes a static version in `dist`.
 
 Controls are the original ones: WASD to move, arrows to shoot, E for a bomb, Space for an item, Q for a card or pill, P or Esc for pause.
-F switches full screen in the menu and in a pause.
+F switches full screen in the menu and in a pause. The corner of the page shows the pictures per second and the frames of the game logic.
+
+A gamepad with the standard mapping works in the game, with the layout of *Repentance* as far as this version has the functions:
+
+| Gamepad | Game |
+| --- | --- |
+| Left stick, D-pad | move, in eight directions like the keyboard |
+| Right stick, A B X Y | shoot |
+| LB / L1 | bomb |
+| LT / L2 | item |
+| RB / R1 | card or pill |
+| Start / Options | pause |
+
+It follows the options of the game for swapped hands and the French keyboard. The menus still need the keyboard or the mouse.
 
 ### Saves
 
@@ -41,6 +54,13 @@ progress from `serial.txt`.
 - **Code** is generated from the bytecode and not from the `.as` files of FFDec, because the latter are wrong in several places.
   `npm run verify` runs the bytecode and the TypeScript symbolically along the same paths, which are steered towards every branch, and
   compares every side effect.
+- **Frames.** The logic runs at the 30 frames per second of the original, the picture at the rate of the display. Between two frames of the
+  logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
+  sharp. Only the picture knows about this, scripts see the same positions as in Flash.
+- **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
+  is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The game moves
+  objects before it reads the keys, which costs another frame; `src/lead.ts` hides that by showing Isaac where the next frame will put him.
+  `(await import("/tools/latency.ts")).measure()` in the console of the dev server measures the result.
 - **Window.** The game runs with `allowscale=false` and picks its own scale for each window size and display mode. `src/flash/window.ts`
   keeps that size and shows it as large as the page allows.
 
