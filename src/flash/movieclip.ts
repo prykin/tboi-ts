@@ -1,6 +1,6 @@
 // Script side of display objects. Everything internal sits behind the non-enumerable `__`,
 // so that the game can use any variable name on a clip.
-import type {BitmapData} from "./bitmap";
+import {BitmapData} from "./bitmap";
 import type {ClipNode, Node} from "./display";
 import {BitmapNode, ClipNode as ClipNodeClass, rootNode, _root as root, createNode} from "./display";
 import {invert} from "./geom";
@@ -118,7 +118,11 @@ function mouse(node: Node): [number, number] {
 /** Clips are soft references: once removed, the variables are gone and the path is looked up again on every access. */
 export function kill(o: DisplayObject): void {
     const path = o.__.path();
-    for (const k of Object.keys(o)) delete (o as any)[k];
+    for (const k of Object.keys(o)) {
+        const v = (o as any)[k];
+        if (v instanceof BitmapData) v.release();
+        delete (o as any)[k];
+    }
     Object.setPrototypeOf(o, deadPrototype(path));
 }
 

@@ -46,8 +46,11 @@ export function toText(v: any): string {
 
 const start = performance.now();
 
+/** Replaceable, so that tests can run faster than real time. */
+export const clock = {now: (): number => performance.now() - start};
+
 export function getTimer(): number {
-    return Math.floor(performance.now() - start);
+    return Math.floor(clock.now());
 }
 
 /** True when the clip of the running script has left the stage: AVM1 stops the script in this case. */

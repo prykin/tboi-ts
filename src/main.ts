@@ -1,3 +1,4 @@
+import {clock} from "./flash/avm1";
 import {scripts} from "./flash/display";
 import {loadAssets} from "./flash/library";
 import {control, play, render, stats, step} from "./flash/player";
@@ -43,7 +44,7 @@ async function main(): Promise<void> {
     }
     message.remove();
     if (import.meta.env.DEV) Object.assign(window, {
-        flash: {display, stats, control, audio, step: (n = 1) => { for (let i = 0; i < n; i++) step(canvas); }, render: () => render(canvas)},
+        flash: {display, stats, control, audio, clock, step: () => step(canvas), render: () => render(canvas)},
     });
     play(canvas, audio);
 }

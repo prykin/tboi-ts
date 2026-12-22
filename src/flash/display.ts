@@ -162,6 +162,7 @@ export abstract class Node {
     destroy(): void {
         this.removed = true;
         if (this.object) kill(this.object);
+        this.parent = null;
     }
 }
 
@@ -336,6 +337,8 @@ export abstract class Container extends Node {
     override destroy(): void {
         for (const c of this.children) c.destroy();
         super.destroy();
+        // scripts may keep references to removed clips, these must not hold the whole subtree
+        this.children.length = 0;
     }
 }
 

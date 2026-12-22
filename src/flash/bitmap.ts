@@ -6,19 +6,24 @@ import type {Renderer} from "./render";
 import {renderer} from "./render";
 
 const MAX_SIZE = 2880;
+type Color = [number, number, number, number];
 type Gpu = {tex: WebGLTexture; fbo: WebGLFramebuffer; gl: WebGL2RenderingContext};
 
-const textures = new FinalizationRegistry<Gpu>(g => {
+const free = (g: Gpu) => {
     g.gl.deleteTexture(g.tex);
     g.gl.deleteFramebuffer(g.fbo);
-});
+};
+/** The garbage collector does not know how much video memory a texture takes, so this is only the fallback for release(). */
+const textures = new FinalizationRegistry<Gpu>(free);
 
 export class BitmapData {
     readonly width: number;
     readonly height: number;
     readonly transparent: boolean;
-    /** Premultiplied RGBA, valid unless the GPU copy is newer. */
+    /** Premultiplied RGBA; undefined while the bitmap is a single color or the GPU copy is newer. */
     private pixels: Uint8Array | undefined;
+    /** Color of the whole bitmap. Rooms create several 20 MB bitmaps, most of them stay empty for a while. */
+    private solid: Color | undefined;
     private gpu: Gpu | undefined;
     /** Rows of `pixels` that were changed after the last upload. */
     private stale = false;
@@ -30,8 +35,7 @@ export class BitmapData {
         this.width = valid ? w : 0;
         this.height = valid ? h : 0;
         this.transparent = !!transparent;
-        this.pixels = new Uint8Array(this.width * this.height * 4);
-        this.fillRect(this.rectangle, fill);
+        this.solid = this.color(fill);
     }
 
     get rectangle(): Rectangle {
@@ -45,8 +49,11 @@ export class BitmapData {
         if (!this.gpu) {
             const tex = r.texture(this.width, this.height, this.pixels);
             this.gpu = {tex, fbo: r.framebuffer(tex), gl: r.gl};
-            textures.register(this, this.gpu);
+            textures.register(this, this.gpu, this);
             this.stale = false;
+            if (this.solid) this.clearGpu(r);
+        } else if (this.solid && this.stale) {
+            this.clearGpu(r);
         } else if (this.stale) {
             const {gl} = r;
             gl.bindTexture(gl.TEXTURE_2D, this.gpu.tex);
@@ -56,6 +63,11 @@ export class BitmapData {
         return this.gpu;
     }
 
+    private clearGpu(r: Renderer): void {
+        r.fill(this.gpu!.fbo, this.width, this.height, [0, 0, this.width, this.height], this.solid!.map(v => v / 255));
+        this.stale = false;
+    }
+
     texture(r: Renderer): WebGLTexture | undefined {
         return this.toGpu(r)?.tex;
     }
@@ -63,15 +75,37 @@ export class BitmapData {
     /** The caller is going to draw, the copy in memory becomes invalid. */
     framebuffer(r: Renderer): WebGLFramebuffer | undefined {
         const g = this.toGpu(r);
-        this.pixels = undefined;
+        this.pixels = this.solid = undefined;
         return g?.fbo;
     }
 
     private memory(): Uint8Array {
+        if (this.solid) {
+            const c = this.solid;
+            this.pixels = new Uint8Array(this.width * this.height * 4);
+            this.solid = undefined;
+            if (c.some(v => v)) this.paint(this.pixels, 0, 0, this.width, this.height, c);
+        }
         return this.pixels ??= renderer.read(this.gpu!.fbo, this.width, this.height);
     }
 
-    private color(c: any): [number, number, number, number] {
+    /** Called when the clip that owns the bitmap is gone. */
+    release(): void {
+        if (this.gpu) {
+            textures.unregister(this);
+            free(this.gpu);
+        }
+        this.gpu = this.pixels = undefined;
+        this.solid = [0, 0, 0, 0];
+    }
+
+    private paint(d: Uint8Array, x0: number, y0: number, x1: number, y1: number, c: Color): void {
+        const words = new Uint32Array(d.buffer, d.byteOffset, this.width * this.height);
+        const word = c[0] | c[1] << 8 | c[2] << 16 | c[3] << 24;
+        for (let y = y0; y < y1; y++) words.fill(word, y * this.width + x0, y * this.width + x1);
+    }
+
+    private color(c: any): Color {
         const v = Number(c) >>> 0, a = this.transparent ? v >>> 24 : 255;
         const p = (x: number) => Math.round((x & 255) * a / 255);
         return [p(v >> 16), p(v >> 8), p(v), a];
@@ -105,14 +139,14 @@ export class BitmapData {
         const x1 = lim(Number(rect.x) + Number(rect.width), this.width), y1 = lim(Number(rect.y) + Number(rect.height), this.height);
         if (x1 <= x0 || y1 <= y0) return;
         const c = this.color(color);
-        if (!this.pixels) {
-            renderer.fill(this.gpu!.fbo, this.width, this.height, [x0, y0, x1, y1], c.map(v => v / 255));
-            return;
-        }
-        const words = new Uint32Array(this.pixels.buffer, this.pixels.byteOffset, this.width * this.height);
-        const word = c[0] | c[1] << 8 | c[2] << 16 | c[3] << 24;
-        for (let y = y0; y < y1; y++) words.fill(word, y * this.width + x0, y * this.width + x1);
-        this.stale = true;
+        if (!x0 && !y0 && x1 === this.width && y1 === this.height) {
+            this.solid = c;
+            this.pixels = undefined;
+            this.stale = true;
+        } else if (this.solid || this.pixels) {
+            this.paint(this.memory(), x0, y0, x1, y1, c);
+            this.stale = true;
+        } else renderer.fill(this.gpu!.fbo, this.width, this.height, [x0, y0, x1, y1], c.map(v => v / 255));
     }
 
     draw(source: any, matrix?: any, color?: any): void {
@@ -132,5 +166,7 @@ export class BitmapData {
             [x / source.width, y / source.height, (x + w) / source.width, (y + h) / source.height], !!merge && source.transparent);
     }
 
-    dispose(): void {}
+    dispose(): void {
+        this.release();
+    }
 }
