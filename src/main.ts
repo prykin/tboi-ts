@@ -9,6 +9,7 @@ import {buttons} from "./game/buttons";
 import {clips} from "./game/clips";
 import {game} from "./game/game";
 import {root} from "./game/root";
+import {pollGamepads} from "./gamepad";
 import {lead} from "./lead";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
@@ -50,6 +51,7 @@ async function main(): Promise<void> {
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {display, stats, control, audio, clock, step: () => step(canvas), render: (k?: number) => render(canvas, k)},
     });
+    control.poll = pollGamepads;
     control.ticked = lead;
     play(canvas, audio);
     setInterval(() => fps.textContent = control.paused ? "" : `${Math.round(stats.fps)} fps, logic ${Math.round(stats.ticks)}`, 500);
