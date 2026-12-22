@@ -1,4 +1,4 @@
-// Checks src/game/*.ts against the original bytecode, see tools/avm1/verify.ts.
+// Checks src/game/*.ts against the original bytecode, see tools/avm1/verify.ts. VERIFY_LEFT=1 lists the branches that were not taken.
 import {spawn} from "node:child_process";
 import {readFileSync} from "node:fs";
 import {stripTypeScriptTypes} from "node:module";
@@ -17,14 +17,14 @@ if (shard < 0) {
         p.stdout.on("data", d => text += d);
         p.on("close", () => done(text));
     })));
-    const sum = [0, 0, 0, 0, 0];
+    const sum = [0, 0, 0, 0, 0, 0, 0, 0];
     for (const t of results) {
         const at = t.lastIndexOf("TOTAL ");
         if (at < 0) throw new Error("A verification process failed");
         process.stdout.write(t.slice(0, at));
         t.slice(at + 6).trim().split(" ").forEach((n, i) => sum[i] += Number(n));
     }
-    console.log(`${sum[0]} bodies, ${sum[1]} paths, ${(sum[3] / sum[2] * 100).toFixed(2)}% of ${sum[2]} instructions executed, ${sum[4]} mismatches`);
+    console.log(`${sum[0]} bodies, ${sum[1]} paths, ${(sum[3] / sum[2] * 100).toFixed(2)}% of ${sum[2]} instructions and ${(sum[6] / sum[5] * 100).toFixed(2)}% of ${sum[5]} branch directions executed (${sum[7]} of them only in loose runs), ${sum[4]} mismatches`);
     process.exit(sum[4] ? 1 : 0);
 }
 
@@ -45,7 +45,7 @@ const prop = (o: any, k: string) => o?.properties.find((p: any) => key(p) === k)
 const files = {root: load("root.ts"), game: load("game.ts"), clips: load("clips.ts"), buttons: load("buttons.ts")};
 
 let turn = 0;
-let bodies = 0, runs = 0, instructions = 0, covered = 0, failures = 0;
+let bodies = 0, runs = 0, instructions = 0, covered = 0, failures = 0, edges = 0, edgesCovered = 0, loose = 0;
 
 function report(name: string, code: Ins[], fn: Fn | undefined, node: any, outer: Set<string>[]): void {
     if (turn++ % SHARDS !== shard) return;
@@ -54,6 +54,11 @@ function report(name: string, code: Ins[], fn: Fn | undefined, node: any, outer:
     runs += r.runs;
     instructions += r.instructions;
     covered += r.covered;
+    edges += r.edges;
+    edgesCovered += r.edgesCovered;
+    loose += r.loose;
+    if (process.env.VERIFY_LEFT && r.loose) console.log(`LOOSE ${name}: ${r.loose} directions`);
+    if (process.env.VERIFY_LEFT && r.left.length) console.log(`LEFT ${name} (${r.instructions - r.covered} instructions): ${r.left.join(", ")}`);
     if (r.error) {
         failures++;
         console.log(`FAIL ${name}: ${r.error}`);
@@ -109,4 +114,4 @@ current = "";
 for (const [id, list] of Object.entries<any[]>(actions.buttons)) list.forEach((b, i) =>
     check(`button ${id}/${i}`, disassemble(Buffer.from(b.code, "hex")), undefined, prop(prop(files.buttons, id).elements[i], "run"), []));
 
-console.log(`TOTAL ${bodies} ${runs} ${instructions} ${covered} ${failures}`);
+console.log(`TOTAL ${bodies} ${runs} ${instructions} ${covered} ${failures} ${edges} ${edgesCovered} ${loose}`);

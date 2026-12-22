@@ -34,12 +34,13 @@ const value = (v: Id): any => v === "=undefined" ? undefined : v === "=NaN" ? Na
 class Halt extends Error {}
 class Unknown extends Error {}
 
-interface Shared { terms: Terms; decisions: Map<Id, boolean>; boolean: Set<Id>; pure: Set<string> }
+interface Shared { terms: Terms; decisions: Map<Id, boolean>; boolean: Set<Id>; pure: Set<string>; steps: number; counts: Map<Id, number>; rnd: () => number }
 
 /** Common machine state: a symbolic heap where every write or call invalidates other reads. */
 class Machine {
     trace: string[] = [];
     steps = 0;
+    private draws = 0;
     private epoch: Id = "e";
     private known = new Map<string, Id>();
     readonly sh: Shared;
@@ -51,12 +52,12 @@ class Machine {
     }
 
     step(): void {
-        if (++this.steps > 12000) throw new Halt();
+        if (++this.steps > this.sh.steps) throw new Halt();
     }
 
     private log(s: string): void {
         this.trace.push(s);
-        if (this.trace.length > 4000) throw new Halt();
+        if (this.trace.length > this.sh.steps / 3) throw new Halt();
     }
 
     private dirty(why: string): void {
@@ -83,12 +84,22 @@ class Machine {
     }
 
     method(o: Id, p: Id, args: Id[]): Id {
-        if (o === "Math" || o === "Key") return this.sh.terms.make(`${o}.${p}(${args.join(", ")})@${p === "=\"random\"" || o === "Key" ? this.epoch : ""}`);
+        if (o === "Math" && p === "=\"random\"") return this.random("");
+        if (o === "Math" || o === "Key") return this.sh.terms.make(`${o}.${p}(${args.join(", ")})@${o === "Key" ? this.epoch : ""}`);
         return this.call(`${o}.[${p}]`, args);
     }
 
     ret(v: Id): void {
-        this.log("return " + v);
+        this.log(`return ${v} after ${this.draws} draws`);
+    }
+
+    /**
+     * The number of draws on a path is compared, their order is not: AVM1 evaluates arguments from the last to the first,
+     * which makes no difference for independent draws.
+     */
+    random(n: Id): Id {
+        this.draws++;
+        return this.sh.terms.make(`random ${n}`);
     }
 
     truth(v: Id): boolean {
@@ -134,7 +145,8 @@ class Machine {
     }
 
     keys(o: Id): Id[] {
-        const n = (o.length + Number(o.replace(/\D/g, "") || 0)) % 3;
+        let n = this.sh.counts.get(o);
+        if (n === undefined) this.sh.counts.set(o, n = Math.floor(this.sh.rnd() * 3));
         return Array.from({length: n}, (_, i) => this.sh.terms.make(`key ${o} ${i}`));
     }
 }
@@ -204,7 +216,7 @@ function runBytecode(m: Machine, code: Ins[], fn: Fn | undefined, outer: Set<str
                 st.push(m.sh.terms.make(`{${l.join(", ")}}`));
                 break;
             }
-            case "RandomNumber": st.push(m.sh.terms.make(`random ${pop()}`)); break;
+            case "RandomNumber": st.push(m.random(pop())); break;
             case "ToInteger": st.push(m.sh.terms.make(`int ${pop()}`)); break;
             case "GetTime": st.push("getTimer"); break;
             case "Increment": st.push(m.inc(pop(), 1)); break;
@@ -478,7 +490,7 @@ class Script {
                 if (c.type === "Identifier") {
                     const a = args();
                     if (c.name === "eq") return m.bin("==", a[0], a[1]);
-                    if (c.name === "random") return m.sh.terms.make(`random ${a[0]}`);
+                    if (c.name === "random") return m.random(a[0]);
                     if (c.name === "int") return m.sh.terms.make(`int ${a[0]}`);
                     if (c.name === "getTimer") return "getTimer";
                     if (c.name === "fscommand" || c.name === "removeMovieClip") return m.call(c.name, a);
@@ -495,31 +507,141 @@ class Script {
 
 // ------------------------------------------------------------------ driver
 
-export interface Report { runs: number; instructions: number; covered: number; error?: string }
+export interface Report { runs: number; instructions: number; covered: number; edges: number; edgesCovered: number; loose: number; left: string[]; error?: string }
 
-/** Compares one bytecode body with one function node of the generated module. */
-export function compare(code: Ins[], fn: Fn | undefined, node: N, outerBytecode: Set<string>[], pure: Set<string>, maxRuns = 20000): Report {
-    const cover = new Set<Ins>();
-    const edges = new Set<string>();
+/** One direction of one conditional jump. */
+interface Edge { i: number; to: boolean }
+
+/** Where a conditional jump leads to, and the later conditions that test the same value again and so are decided with it. */
+interface Jump { to: number; passed: Edge[] }
+
+const FAR = 0x3fffffff;
+
+/**
+ * Control flow graph for steering. `a || b` is compiled to `a, PushDuplicate, If L, Pop, b, L: If ...`, so the jump to L already decides
+ * the condition at L.
+ */
+class Flow {
+    readonly jumps: (Jump | undefined)[];
+    private readonly preds: number[][];
+    private readonly code: Ins[];
+
+    constructor(code: Ins[]) {
+        this.code = code;
+        const at = new Map(code.map((c, i) => [c.at, i]));
+        const target = (c: Ins) => at.get(c.to!) ?? code.length;
+        this.preds = code.map(() => []);
+        this.jumps = code.map((c, i) => {
+            if (c.op !== "If") return undefined;
+            // value of the duplicate left on the stack when the jump is taken
+            let top: boolean | undefined;
+            if (code[i - 1]?.op === "PushDuplicate") top = true;
+            else if (code[i - 1]?.op === "Not" && code[i - 2]?.op === "PushDuplicate") top = false;
+            const passed: Edge[] = [];
+            let to = target(c);
+            const stack = top === undefined ? [] : [top];
+            while (stack.length && to < code.length) {
+                const n = code[to];
+                if (n.op === "Not") stack.push(!stack.pop());
+                else if (n.op === "PushDuplicate") stack.push(stack[stack.length - 1]);
+                else if (n.op === "If") {
+                    const taken = stack.pop()!;
+                    passed.push({i: to, to: taken});
+                    if (taken) {
+                        to = target(n);
+                        continue;
+                    }
+                } else break;
+                to++;
+            }
+            return {to, passed};
+        });
+        code.forEach((c, i) => {
+            const to = c.op === "Jump" ? target(c) : this.jumps[i]?.to;
+            if (to !== undefined && to < code.length) this.preds[to].push(i);
+            if (c.op !== "Jump" && c.op !== "Return" && i + 1 < code.length) this.preds[i + 1].push(i);
+        });
+    }
+
+    /** Number of steps from every instruction to `e`. */
+    distances(e: Edge): Int32Array {
+        const d = new Int32Array(this.code.length).fill(FAR);
+        d[e.i] = 0;
+        const first = [e.i];
+        this.jumps.forEach((j, i) => {
+            if (i !== e.i && j?.passed.some(p => p.i === e.i && p.to === e.to)) {
+                d[i] = 1;
+                first.push(i);
+            }
+        });
+        for (let q = first; q.length;) {
+            const next: number[] = [];
+            for (const i of q) for (const p of this.preds[i]) if (d[p] === FAR) {
+                d[p] = d[i] + 1;
+                next.push(p);
+            }
+            q = next;
+        }
+        return d;
+    }
+
+    /** The better direction at the condition `i`, undefined if both are equal. */
+    towards(e: Edge, d: Int32Array, i: number): boolean | undefined {
+        const j = this.jumps[i]!;
+        const dt = j.passed.some(p => p.i === e.i && p.to === e.to) ? 0 : j.to < d.length ? d[j.to] : FAR;
+        const df = i + 1 < d.length ? d[i + 1] : FAR;
+        return dt === df ? undefined : dt < df;
+    }
+}
+
+/**
+ * Compares one bytecode body with one function node of the generated module.
+ *
+ * First along random paths, then every direction of every condition that was not taken yet is aimed at. In the last, "loose" pass equal
+ * conditions may have different outcomes, which reaches code that is dead in the original, such as the second of two equal `case` labels.
+ * There a difference proves nothing (`a && (b && c)` and `(a && b) && c` test `a` a different number of times), so only equal paths count.
+ */
+export function compare(code: Ins[], fn: Fn | undefined, node: N, outerBytecode: Set<string>[], pure: Set<string>): Report {
+    let cover = new Set<Ins>();
+    let edges = new Set<string>();
+    let looseEdges = 0, halts = 0;
     let seed = 12345;
     const rnd = () => (seed = seed * 1103515245 + 12345 & 0x7fffffff) / 0x7fffffff;
-    let runs = 0, stale = 0;
+    const index = new Map(code.map((c, i) => [c, i]));
     const branches = code.filter(c => c.op === "If").length;
-    const limit = Math.min(maxRuns, 4 + branches * 60);
-    while (runs < limit && stale < 80 + branches * 6 && (runs < 60 || edges.size < branches * 2)) {
+    let runs = 0;
+    const left = (): Edge[] => code.flatMap((c, i) => c.op === "If" ? [true, false].filter(to => !edges.has(i + (to ? "t" : "f"))).map(to => ({i, to})) : []);
+    const report = (error?: string): Report => ({
+        runs, instructions: code.length, covered: cover.size, edges: branches * 2, edgesCovered: edges.size, loose: looseEdges,
+        left: left().map(e => `${code[e.i].at} ${e.to ? "jump" : "fall through"}`), error,
+    });
+
+    /** `choose` picks the outcome of a condition that has no value yet, `blocked` learns that the wanted outcome was impossible. */
+    function run(terms: Terms, loose: boolean, bias: number, choose: (i: number) => boolean | undefined, blocked?: (id: Id, want: boolean, i: number) => void,
+                 wanted?: Map<Id, boolean>): string | undefined {
         runs++;
-        const before = edges.size;
-        const sh: Shared = {terms: new Terms(), decisions: new Map(), boolean: new Set(), pure};
-        const bias = [0.5, 0.03, 0.1, 0.9, 0.25, 0.01, 0.7][runs % 7];
+        const sh: Shared = {terms, decisions: new Map(), boolean: new Set(), pure, steps: blocked ? Math.max(20000, code.length * 6) : 12000, counts: new Map(), rnd};
+        /** In a loose run the n-th test of a condition is independent of the others. */
+        const naming = () => {
+            const seen = new Map<Id, number>();
+            return (id: Id, peek = false) => {
+                if (!loose) return id;
+                const n = (seen.get(id) ?? 0) + 1;
+                if (!peek) seen.set(id, n);
+                return `${id}/${n}`;
+            };
+        };
+        const nameA = naming(), nameB = naming();
         const a = new Machine(sh, id => {
-            let d = sh.decisions.get(id);
-            if (d === undefined) sh.decisions.set(id, d = rnd() < bias);
+            const k = nameA(id);
+            let d = sh.decisions.get(k);
+            if (d === undefined) sh.decisions.set(k, d = wanted?.get(k) ?? rnd() < bias);
             return d;
         });
         let haltA = false, haltB = false;
         try {
-            runBytecode(a, code, fn, outerBytecode, (i, v) => {
-                // prefer the branch that was not visited yet
+            runBytecode(a, code, fn, outerBytecode, (c, v) => {
+                const i = index.get(c)!;
                 let base = v, neg = false;
                 for (; ;) {
                     const t = base[0] === "#" ? sh.terms.text[Number(base.slice(1))] : "";
@@ -527,21 +649,25 @@ export function compare(code: Ins[], fn: Fn | undefined, node: N, outerBytecode:
                     base = t.slice(1);
                     neg = !neg;
                 }
-                if (!isConst(base) && !sh.decisions.has(base)) {
-                    const t = edges.has(i.at + "t"), f = edges.has(i.at + "f");
-                    if (t !== f && rnd() < 0.7) sh.decisions.set(base, t === neg);
+                const want = choose(i), k = nameA(base, true);
+                if (want !== undefined && isConst(v)) {
+                    if (!!value(v) !== want) blocked?.(v, want, i);
+                } else if (want !== undefined && !isConst(base)) {
+                    if (!sh.decisions.has(k) && !wanted?.has(k)) sh.decisions.set(k, want !== neg);
+                    else if ((sh.decisions.get(k) ?? wanted?.get(k)) !== (want !== neg)) blocked?.(k, want !== neg, i);
                 }
                 const r = a.truth(v);
-                edges.add(i.at + (r ? "t" : "f"));
+                edges.add(i + (r ? "t" : "f"));
                 return r;
             }, cover);
         } catch (e) {
             if (!(e instanceof Halt)) throw e;
             haltA = true;
+            halts++;
         }
         let error: string | undefined;
         const b = new Machine(sh, id => {
-            const d = sh.decisions.get(id);
+            const d = sh.decisions.get(nameB(id));
             if (d === undefined) {
                 if (haltA) throw new Halt();
                 throw new Unknown("decision on a value the bytecode never tested: " + sh.terms.show(id));
@@ -557,10 +683,63 @@ export function compare(code: Ins[], fn: Fn | undefined, node: N, outerBytecode:
         const n = haltA || haltB ? Math.min(a.trace.length, b.trace.length) : Math.max(a.trace.length, b.trace.length);
         for (let i = 0; i < n; i++) if (a.trace[i] !== b.trace[i]) {
             const show = (s: string | undefined) => (s ?? "<end>").replace(/#\d+/g, x => sh.terms.show(x, 5)).slice(0, 700);
-            return {runs, instructions: code.length, covered: cover.size, error: `step ${i}\n      bytecode: ${show(a.trace[i])}\n      script:   ${show(b.trace[i])}${error ? "\n      " + error : ""}`};
+            return `step ${i}\n      bytecode: ${show(a.trace[i])}\n      script:   ${show(b.trace[i])}${error ? "\n      " + error : ""}`;
         }
-        if (error) return {runs, instructions: code.length, covered: cover.size, error};
+        return error;
+    }
+
+    // random paths, preferring directions that were not taken yet
+    const limit = 4 + branches * 20;
+    for (let stale = 0; runs < limit && stale < 40 && (runs < 60 || edges.size < branches * 2);) {
+        const before = edges.size;
+        const error = run(new Terms(), false, [0.5, 0.03, 0.1, 0.9, 0.25, 0.01, 0.7][runs % 7], i => {
+            const t = edges.has(i + "t"), f = edges.has(i + "f");
+            return t !== f && rnd() < 0.7 ? f : undefined;
+        });
+        if (error) return report(error);
         stale = edges.size === before ? stale + 1 : 0;
     }
-    return {runs, instructions: code.length, covered: cover.size};
+
+    // aimed paths
+    const flow = new Flow(code);
+    for (const [loose, attempts] of [[false, 36], [false, 240], [true, 240]] as const) for (const first of left()) {
+        const done = () => edges.has(first.i + (first.to ? "t" : "f"));
+        let terms = new Terms(), wanted = new Map<Id, boolean>();
+        /** Distances to a condition that had a constant value: the way there has to vary, a loop before it may have to run first. */
+        let vary: Int32Array | undefined;
+        halts = 0; // paths that end in a long loop are slow and rarely help
+        for (let attempt = 0; attempt < attempts && halts < 24 && !done(); attempt++) {
+            if (attempt % 12 === 11) {
+                terms = new Terms();
+                wanted = new Map();
+            }
+            let target: Edge | undefined = first, d = flow.distances(first);
+            const learned: [Id, boolean][] = [];
+            const obey = attempt % 12 < 6 ? 1 : 0.95;
+            const before = {cover, edges};
+            if (loose) {
+                cover = new Set(cover);
+                edges = new Set(edges);
+            }
+            const error = run(terms, loose, 0.3, i => {
+                if (!target) return undefined;
+                if (i === target.i) {
+                    const to: boolean = target.to;
+                    // on the way back out, take whatever else is left
+                    target = left().find(e => e.i > i && !(e.i === first.i && e.to === first.to));
+                    if (target) d = flow.distances(target);
+                    return to;
+                }
+                return rnd() > (vary && vary[i] < 80 && attempt % 2 ? 0.6 : obey) ? undefined : flow.towards(target, d, i);
+            }, (id, want, i) => {
+                if (isConst(id)) vary = flow.distances({i, to: want});
+                else learned.push([id, want]);
+            }, wanted);
+            if (error && !loose) return report(error);
+            if (error) ({cover, edges} = before);
+            else if (loose) looseEdges += edges.size - before.edges.size;
+            for (const [id, want] of learned.slice(-1)) wanted.set(id, want);
+        }
+    }
+    return report();
 }
