@@ -205,6 +205,11 @@ try {
         return {pictures: 3600, positions: runs.reduce((n, r) => n + r.checked, 0), wrong: runs.map(r => r.wrong).filter(w => Object.keys(w).length), pace: runs.map(r => r.framesPerSecond)};
     });
     check("nothing jumps while the keys are hammered", shaken.positions > 20000 && !shaken.wrong.length && shaken.pace.every(p => Math.abs(p - 30) < 0.5), shaken);
+    const zoo = await page.evaluate(async () => {
+        await bot.level(1);
+        return {...bot.zoo([10, 11, 13, 14, 15, 18, 22, 24, 25, 26, 29, 30, 31, 34, 38, 39, 54, 55, 57, 60]), doors: (await bot.level(1), bot.doors(8))};
+    });
+    check("figures stay whole, Isaac walks through doors", zoo.checked > 20000 && !Object.keys(zoo.wrong).length && zoo.doors.passed > 3 && !zoo.doors.missing && !zoo.doors.jump, zoo);
     const faded = await page.evaluate(() => bot.fade());
     check("the screen fades softly", faded.before > 10 && faded.darkest < 1 && Math.abs(faded.after - faded.before) < 5 && faded.step < 8, faded);
     const report = await page.evaluate(() => {

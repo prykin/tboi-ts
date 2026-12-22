@@ -355,3 +355,166 @@ export function fade(): {before: number; darkest: number; after: number; step: n
     clock.now = now;
     return {before: shown[0], darkest: Math.min(...shown), after: shown.at(-1)!, step: Math.max(...shown.slice(1).map((v, i) => Math.abs(v - shown[i])))};
 }
+
+// ------------------------------------------------------------ figures
+
+type Rect = [number, number, number, number];
+interface Part { slot: string; parent: any; scripted: boolean; box: Rect }
+const product = (a: number[], b: number[]) => [
+    a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5],
+];
+
+/** The visible drawings of an object in pixels of the game, with their places in it. */
+function parts(n: any, m: number[], out: Part[] = [], slot = "", scripted = false): Part[] {
+    if (!n.visible) return out;
+    const w = product(m, n.shownMatrix());
+    for (const c of n.children ?? []) parts(c, w, out, `${slot}/${c.depth}`, slot !== "" && (scripted || n.scripted));
+    const b = n.def?.b;
+    if (n.children || !b) return out;
+    const x = [b[0], b[2]].flatMap(u => [b[1], b[3]].map(v => (w[0] * u + w[2] * v + w[4]) / 20)), y = [b[0], b[2]].flatMap(u => [b[1], b[3]].map(v => (w[1] * u + w[3] * v + w[5]) / 20));
+    out.push({slot, parent: n.parent, scripted: scripted || n.scripted, box: [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]});
+    return out;
+}
+
+const middle = (b: Rect, axis: number) => (b[axis] + b[axis + 2]) / 2;
+const around = (list: Part[]): Rect => [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...list.map(p => p.box[i]))) as Rect;
+
+/**
+ * Checks the figures in `pictures` pictures: their parts must stay together ("torn") and their middle on the way that the last frames of the
+ * movie have taken ("off"). `each` plays.
+ */
+function figures(pictures: number, hz: number, each: () => void, wrong: Record<string, {n: number; px: number}>): number {
+    const {display, stats, control, advance} = f(), {tween} = display, ticked = control.ticked, first = stats.frames;
+    const ways = new Map<any, {box: Rect; parts: Map<string, Part>}[]>(), still = [1, 0, 0, 1, 0, 0];
+    let checked = 0;
+    control.ticked = () => {
+        ticked();
+        for (const n of game()?.__.children ?? []) {
+            const list = parts(n, still), way = ways.get(n) ?? [];
+            if (!list.length) {
+                ways.delete(n);
+                continue;
+            }
+            const state = {box: around(list), parts: new Map(list.map(p => [p.slot, p]))};
+            if (n.lead) {
+                const [x, y] = [(n.lead[4] - n.m[4]) / 20, (n.lead[5] - n.m[5]) / 20], b = state.box;
+                way.push({...state, box: [b[0] + x, b[1] + y, b[2] + x, b[3] + y]});
+            }
+            way.push(state);
+            ways.set(n, way.slice(-10));
+        }
+    };
+    for (let i = 0; i < pictures && game()?.player; i++) {
+        each();
+        displayTime += 1000 / hz;
+        time += 1000 / hz;
+        (globalThis as any).loops = 0;
+        tween.k = advance(displayTime);
+        for (const n of stats.frames - first < 5 ? [] : game()?.__.children ?? []) {
+            tween.on = true;
+            const list = parts(n, still).slice(0, 14), way = ways.get(n);
+            tween.on = false;
+            // tears splash and grow, what is outside of the room is not a figure
+            if (!list.length || !way || n.object?.s === 2 || n.object?.s === undefined && !n.object?.nam && n.depth > 0 && around(list)[2] < 0) continue;
+            checked++;
+            const note = (what: string, px: number) => {
+                if (px < 1) return;
+                const e = wrong[`kind ${n.object?.s ?? n.object?.nam ?? n.id} ${what}`] ??= {n: 0, px: 0};
+                e.n++;
+                e.px = Math.max(e.px, Math.round(px * 10) / 10);
+            };
+            const outside = (v: number, known: number[]) => Math.max(Math.min(...known) - v, v - Math.max(...known), 0);
+            let torn = 0;
+            for (const a of list) for (const b of list) {
+                const past = way.filter(s => s.parts.has(a.slot) && s.parts.has(b.slot));
+                if (a === b || !past.length || past.length === 1 && (a.parent !== b.parent || a.scripted !== b.scripted)) continue;
+                for (const x of [0, 1]) torn = Math.max(torn, outside(middle(a.box, x) - middle(b.box, x), past.map(s => middle(s.parts.get(a.slot)!.box, x) - middle(s.parts.get(b.slot)!.box, x))));
+            }
+            note("torn", torn);
+            if (list.length < 14) note("off", Math.max(...[0, 1].map(x => outside(middle(around(list), x), way.map(s => middle(s.box, x))))));
+        }
+        tween.k = 1;
+    }
+    control.ticked = ticked;
+    return checked;
+}
+
+/**
+ * Puts every kind of enemy and a fire into a room and shoots at them. Returns the figures that were torn apart or out of place in the picture
+ * by 10 pixels or more; changes of a drawing look like up to 8.
+ */
+export function zoo(kinds: number[], pictures = 300, hz = 120): any {
+    const wrong: Record<string, {n: number; px: number}> = {};
+    let checked = 0, i = 0;
+    const fires: string[] = [];
+    for (const kind of kinds) {
+        const g = game(), p = g?.player, made: any[] = [];
+        if (!p) break;
+        for (const b of g.ball) if (b && b !== p && b.s > 1) b.done = true;
+        step(3);
+        script(() => {
+            for (const [x, y] of [[180, 200], [460, 200], [320, 350]]) made.push(g.create(x, y, 0, 0, 0, 0, kind));
+            const e = g.ingrid(420, 300);
+            g.savv = 9999;
+            g.levz[e] = 1.4;
+            g.turd("fireblock", e);
+            made.push(g["de" + e]);
+        });
+        const fire = made.pop();
+        step(12);
+        checked += figures(pictures, hz, () => {
+            p.hp = p.mhp;
+            for (const m of made) if (m?.hp !== undefined) m.hp = Math.max(m.hp, 20);
+            if (i++ % 40) return;
+            [p.xp, p.yp] = [300, 320];
+            for (const [code, on] of [[37, i % 160 > 80], [39, i % 160 <= 80], [65, i % 320 < 160], [68, i % 320 >= 160]] as const) key(code, on);
+        }, wrong);
+        fires.push(String(fire?._currentframe));
+        for (const code of [...held]) key(code, false);
+    }
+    return {checked, fires: fires.join(" "), wrong: Object.fromEntries(Object.entries(wrong).filter(([, e]) => e.px >= 10))};
+}
+
+/** Walks through `n` doors and returns the largest gap in Isaac's way on the screen while the rooms change, and how often he was missing. */
+export function doors(n: number, hz = 120): {passed: number; missing: number; jump: number} {
+    const {display, advance} = f(), {tween} = display, result = {passed: 0, missing: 0, jump: 0};
+    for (let i = 0; i < n; i++) {
+        for (let k = 0; k < 10 && !game()?.player; k++) step();
+        const g = game(), p = g?.player, room = root().lev;
+        if (!p) break;
+        for (const b of g.ball) if (b && b !== p && b.s > 9) b.done = true;
+        step(60);
+        const open = g.door.filter((d: any) => d._visible && !d.govo), d = open[i % open.length];
+        if (!d) continue;
+        const vertical = Math.abs(d._x - 320) < 100, side = vertical ? Math.sign(d._y - 280) : Math.sign(d._x - 320);
+        const code = vertical ? (side < 0 ? 87 : 83) : side < 0 ? 65 : 68;
+        [p.xp, p.yp, p.xbew, p.ybew] = [vertical ? 320 : d._x - side * 60, vertical ? d._y - side * 60 : 280, 0, 0];
+        key(code, true);
+        let last: number[] | undefined, slid = 0;
+        for (let k = 0; k < hz * 1.5; k++) {
+            displayTime += 1000 / hz;
+            time += 1000 / hz;
+            (globalThis as any).loops = 0;
+            tween.k = advance(displayTime);
+            const now = game()?.player?.__;
+            tween.on = true;
+            const list = now?.parent ? parts(now, now.parent.shownMatrix()) : [], m = now?.parent && product(now.parent.shownMatrix(), now.shownMatrix());
+            tween.on = false;
+            tween.k = 1;
+            if (root().lev === room && slid === 0) {
+                last = m && [m[4], m[5]];
+                continue;
+            }
+            slid++;
+            if (!list.length) result.missing++;
+            // the rooms move by less than a third of their size in a frame
+            if (m && last) result.jump = Math.max(result.jump, Math.hypot(m[4] - last[0], m[5] - last[1]) / 20 - 200 * 30 / hz);
+            last = m && [m[4], m[5]];
+        }
+        key(code, false);
+        if (slid) result.passed++;
+    }
+    result.jump = Math.round(Math.max(0, result.jump));
+    return result;
+}
