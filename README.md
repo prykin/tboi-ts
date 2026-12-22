@@ -18,7 +18,14 @@ Requirements: Node 22.18 or newer, Docker (Colima is fine) for the extraction.
 `npm run build` makes a static version in `dist`.
 
 Controls are the original ones: WASD to move, arrows to shoot, E for a bomb, Space for an item, Q for a card or pill, P or Esc for pause.
-Progress is kept in `localStorage`.
+F switches full screen in the menu and in a pause.
+
+### Saves
+
+The Steam version keeps its progress in a Flash shared object and in `serial.txt`. Here both are entries of the browser's `localStorage`
+(no cookies): `tboi:so:/so` and `tboi:file:serial.txt`. They belong to the browser and to the address of the page, so another port or
+another browser starts from zero, and clearing the site data deletes them. As in the original, a game without a shared object takes the
+progress from `serial.txt`.
 
 ## How it works
 
@@ -32,7 +39,10 @@ Progress is kept in `localStorage`.
 - **Shapes** are triangulated once instead of being exported to SVG. The game has thousands of small vector frames, and drawing them as
   triangles with multisampling gives the same edges as Flash without rasterizing SVG at runtime. Bitmaps are PNG, sounds are the original MP3 data.
 - **Code** is generated from the bytecode and not from the `.as` files of FFDec, because the latter are wrong in several places.
-  `npm run verify` runs the bytecode and the TypeScript symbolically along the same paths and compares every side effect.
+  `npm run verify` runs the bytecode and the TypeScript symbolically along the same paths, which are steered towards every branch, and
+  compares every side effect.
+- **Window.** The game runs with `allowscale=false` and picks its own scale for each window size and display mode. `src/flash/window.ts`
+  keeps that size and shows it as large as the page allows.
 
 ## Checking against the original
 
@@ -48,9 +58,14 @@ Progress is kept in `localStorage`.
   ```
 
   `LOOP_GUARD=1 npm run dev` turns endless loops in the game code into errors, otherwise they hang the page.
+- `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: start by a click, sound, saves, full screen, the bot.
+  Screenshots are written to `extracted/browsers`.
 
 ## Known differences
 
-- Steam achievements and the `mdm` (Zinc) window functions have no effect, full screen uses the browser API.
+- Steam achievements have no effect.
+- Browsers leave full screen with Esc. Chrome and Edge let the game have Esc for its pause, there it has to be held to leave.
+- The floor, walls and blood are bitmaps of four times the size of the room instead of the size of the window, so that they stay sharp in a
+  large window. The game does the same when it runs outside of its Steam shell.
 - `_quality` is stored but does not change the rendering, it is always antialiased.
 - Browsers do not play sound before the first click or key press, so the game waits for it.

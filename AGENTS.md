@@ -13,7 +13,8 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
 - `src/game`: **generated**, do not edit by hand while `npm run convert` is still in use. `game.ts` is sprite 6765 with all the gameplay,
   `root.ts` the main timeline, `clips.ts` and `buttons.ts` the rest.
 - `src/flash`: the player. `display.ts` timelines and action order, `movieclip.ts` the script side of clips, `render.ts` WebGL2,
-  `bitmap.ts` BitmapData, `sound.ts` WebAudio, `player.ts` main loop and input, `avm1.ts` language semantics.
+  `bitmap.ts` BitmapData, `sound.ts` WebAudio, `player.ts` main loop and input, `window.ts` window size and full screen,
+  `storage.ts` saves, `avm1.ts` language semantics.
 
 ## Rules of the runtime
 
@@ -23,8 +24,10 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
   See the comments in `tools/avm1/emit.ts` before simplifying them.
 - Lines that look like bugs (`!x == 88`) are bugs of the original game and stay.
 - `_root` is scaled by the game (640×480 inside 800×600), so every coordinate conversion has to include its matrix.
+- The game has to recognize its Windows shell (`mdm`), otherwise it disables full screen and the window sizes.
 - Rooms create several bitmaps of 2560×1920. They are freed together with the clip that owns them.
 
 ## Checks
 
-`npm run typecheck`, `npm run verify` (0 mismatches), `npm run build`, then the bot and the Ruffle page described in `README.md`.
+`npm run typecheck`, `npm run verify` (0 mismatches), `npm run build`, `npm run browsers` (Docker), then the bot and the Ruffle page described
+in `README.md`. Test on another origin than the one with your own saves, for example http://test.localhost:5173.
