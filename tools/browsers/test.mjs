@@ -1,0 +1,165 @@
+// Plays the real build in one browser engine: start by a click, keyboard, sound, saves, full screen and a tour with the bot.
+import {createServer} from "node:http";
+import {existsSync, readFileSync, writeFileSync} from "node:fs";
+import {extname} from "node:path";
+import * as engines from "playwright";
+
+const name = process.argv[2], mute = name.endsWith("-mute");
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".mp3": "audio/mpeg", ".bin": "application/octet-stream"};
+createServer((q, r) => {
+    const path = new URL(q.url, "http://x").pathname.replace(/\.\./g, "");
+    const file = path.startsWith("/assets/") && existsSync("/app-assets" + path.slice(7)) ? "/app-assets" + path.slice(7) : "/app" + (path === "/" ? "/index.html" : path);
+    if (!existsSync(file)) return void r.writeHead(path === "/favicon.ico" ? 204 : 404).end();
+    r.writeHead(200, {"content-type": TYPES[extname(file)] ?? "text/plain"}).end(readFileSync(file));
+}).listen(4173);
+
+let failed = 0;
+const check = (what, ok, detail = "") => {
+    if (!ok) failed++;
+    console.log(`${name.padEnd(12)} ${ok ? "ok  " : "FAIL"} ${what}${detail === "" ? "" : ": " + (typeof detail === "string" ? detail : JSON.stringify(detail))}`);
+};
+
+const browser = await engines[name.replace("-mute", "")].launch({headless: false});
+const context = await browser.newContext({viewport: null});
+const page = await context.newPage();
+const problems = [];
+// Chromium complains about reading the canvas for screenshots, Firefox about downloads that a reload interrupts
+page.on("console", m => ["error", "warning"].includes(m.type()) && !/ReadPixels|Navigated away/.test(m.text()) && problems.push(`${m.text().slice(0, 300)} ${m.location().url}`));
+page.on("pageerror", e => problems.push(String(e.stack ?? e).slice(0, 300)));
+const ready = () => page.waitForFunction(() => window.flash?.display._root?.so, undefined, {timeout: 60000});
+const until = (f, arg, timeout = 20000) => page.waitForFunction(f, arg, {timeout}).then(() => true, () => false);
+
+/** Holds F until the game has seen it, the software rendering here takes long for a frame. */
+async function pressF() {
+    const full = await page.evaluate(() => !!flash.display._root.so.data.full);
+    await page.keyboard.down("KeyF");
+    await until(old => !!flash.display._root.so.data.full !== old, full);
+    await page.keyboard.up("KeyF");
+    await page.waitForTimeout(400);
+}
+
+/** Skips frames without drawing them. */
+const skip = n => page.evaluate(n => {
+    for (let i = 0; i < n; i++) flash.step();
+}, n);
+
+async function open() {
+    await page.goto("http://localhost:4173/");
+    const gate = await until(() => window.flash || document.querySelector("#message")?.textContent === "Click to start", undefined, 60000);
+    const waits = await page.evaluate(() => !window.flash);
+    if (waits) await page.mouse.click(300, 300);
+    await ready();
+    return gate && waits;
+}
+const shot = async file => writeFileSync(`/out/${name}-${file}.png`, Buffer.from((await page.evaluate(() => {
+    flash.render();
+    return document.querySelector("#stage").toDataURL("image/png");
+})).split(",")[1], "base64"));
+
+async function windowAndSaves() {
+    const state = () => page.evaluate(() => ({
+        element: !!document.fullscreenElement, full: !!flash.display._root.so.data.full, scale: flash.display._root._xscale,
+        page: [innerWidth, innerHeight], screen: [screen.width, screen.height],
+    }));
+    await pressF();
+    const entered = await until(() => document.fullscreenElement && flash.display._root.so.data.full);
+    check("F enters full screen", entered, await state());
+    await page.waitForTimeout(500);
+    await shot("full");
+    await pressF();
+    check("F leaves it", await until(() => !document.fullscreenElement && !flash.display._root.so.data.full), await state());
+    await pressF();
+    await until(() => document.fullscreenElement);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => document.exitFullscreen());
+    await until(() => !document.fullscreenElement);
+    await skip(110); // the game ignores a lost focus for its first 100 frames
+    check("the game follows when the browser leaves it", await until(() => !flash.display._root.so.data.full, undefined, 60000), await state());
+
+    // a start in full screen has to wait for an input
+    await page.evaluate(() => flash.display._root.so.data.full = true);
+    await page.reload();
+    await until(() => window.flash || document.querySelector("#message")?.textContent === "Click to start", undefined, 60000);
+    if (await page.evaluate(() => !window.flash)) await page.mouse.click(300, 300);
+    await ready();
+    await page.waitForTimeout(500);
+    await page.mouse.click(300, 300);
+    check("a saved full screen comes back", await until(() => document.fullscreenElement), await state());
+    await page.evaluate(() => {
+        flash.display._root.so.data.full = false;
+        flash.display.queueAction(flash.display.rootNode, $ => $.fullf());
+    });
+    await until(() => !document.fullscreenElement);
+
+    // progress; aloc() is what the game calls on a pause and on entering a room to prepare serial.txt
+    await page.evaluate(() => {
+        const d = flash.display._root.so.data;
+        d.wins = 3;
+        d.deads = 12;
+        d.lock[74] = true;
+        flash.display.queueAction(flash.display.rootNode, $ => $.aloc());
+    });
+    const progress = () => page.evaluate(() => {
+        const d = flash.display._root.so.data;
+        return {wins: d.wins, deads: d.deads, unlocked: d.lock.filter(Boolean).length, cookies: document.cookie};
+    });
+    await skip(110); // it writes serial.txt every 100 frames
+    const before = await progress();
+    await open();
+    const after = await progress();
+    check("progress survives a reload", after.wins === 3 && after.deads === 12 && before.unlocked === after.unlocked && !after.cookies, after);
+    if (existsSync("/original/serial.txt")) {
+        const serial = readFileSync("/original/serial.txt", "utf8");
+        await page.goto("http://localhost:4173/assets/library.json");
+        await page.evaluate(s => {
+            localStorage.clear();
+            localStorage.setItem("tboi:file:serial.txt", s);
+        }, serial);
+        await open();
+        const r = await progress(), f = serial.split(",");
+        check("serial.txt of the Steam version is restored", r.wins === Number(f[4]) && r.deads === Number(f[10]) && r.unlocked > 0, r);
+        await page.goto("http://localhost:4173/assets/library.json");
+        await page.evaluate(() => localStorage.clear());
+        await open();
+    }
+}
+
+try {
+    console.log(`${name.padEnd(12)} ${browser.version()}`);
+    const waited = await open();
+    check("starts", true, waited ? "after a click" : "sound was allowed at once");
+    if (mute) check("starts without a sound device", true, await page.evaluate(() => flash.audio.state));
+    else check("sound runs", await until(() => flash.audio.state === "running" && flash.audio.currentTime > 0), await page.evaluate(() => flash.audio.state));
+    await page.waitForTimeout(2500);
+    const speed = await page.evaluate(() => ({fps: Math.round(flash.stats.fps), script: +flash.stats.script.toFixed(2), render: +flash.stats.render.toFixed(1)}));
+    check("plays the intro", speed.fps > 0, speed);
+
+    // real key presses up to the menu
+    for (let i = 0; i < 12 && !await page.evaluate(() => /men/.test(Object.keys(flash.display._root).join()) && flash.display._root.men); i++) {
+        await page.keyboard.press("Space", {delay: 250});
+        await page.waitForTimeout(600);
+    }
+    check("Space leads to the menu", await until(() => flash.display._root.men), await page.evaluate(() => flash.display._root._currentframe));
+
+    if (!mute) await windowAndSaves();
+
+    // the bot
+    await page.evaluate(async () => {
+        window.bot = await import("/bot.js");
+        await bot.start(7);
+    });
+    await shot("room");
+    const report = await page.evaluate(() => {
+        bot.seed(11);
+        return bot.tour([1, 4, 8], {frames: 60, items: 3, shot: () => flash.render()});
+    });
+    await shot("last");
+    check("tour with the bot", report.every(x => !x.failed) && !(await page.evaluate(() => bot.errors.length)), report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms, slowest frame ${x.worst} ms`).join("; "));
+    check("no errors in the console", !problems.length, problems.slice(0, 5));
+} catch (e) {
+    check("test", false, String(e.stack ?? e).slice(0, 600));
+    await page.screenshot({path: `/out/${name}-failed.png`}).catch(() => {});
+    console.log(name, await page.evaluate(() => document.querySelector("#message")?.textContent ?? "").catch(() => ""), problems.slice(0, 5));
+}
+await browser.close();
+process.exit(failed ? 1 : 0);

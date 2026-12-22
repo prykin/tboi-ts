@@ -14,10 +14,16 @@ const loopGuard: Plugin = {
     },
 };
 
-export default defineConfig({
+export default defineConfig(({mode}) => ({
     base: "./",
     plugins: process.env.LOOP_GUARD ? [loopGuard] : [],
-    build: {target: "es2022", chunkSizeWarningLimit: 4000},
+    // `--mode smoke` is the build for tools/browsers: with the bot, without a copy of the assets
+    build: mode === "smoke"
+        ? {
+            target: "es2022", outDir: "extracted/smoke", emptyOutDir: true, copyPublicDir: false, chunkSizeWarningLimit: 4000,
+            rolldownOptions: {input: {index: "index.html", bot: "tools/bot.ts"}, preserveEntrySignatures: "strict", output: {entryFileNames: "[name].js"}},
+        }
+        : {target: "es2022", chunkSizeWarningLimit: 4000},
     // the source material is large and never imported
     server: {port: 5173, watch: {ignored: ["**/original/**", "**/extracted/**", "**/public/assets/**"]}},
-});
+}));

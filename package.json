@@ -18,7 +18,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "verify": "node tools/verify.ts"
+    "verify": "node tools/verify.ts",
+    "browsers:build": "docker build -t tboi-browsers tools/browsers",
+    "browsers": "npm run browsers:build && tools/browsers/run.sh"
   },
   "author": "Dmitry Prykin",
   "license": "MIT",
