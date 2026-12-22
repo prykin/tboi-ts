@@ -26,7 +26,44 @@ function next(x: number, v: number, axis: 0 | 1, other: number): number {
     return Math.min(hi, Math.max(lo, x + v));
 }
 
+/** Isaac and his room in the last frame, to know where the picture has left him when the room changes. */
+let last: {room: Node; isaac: Node} | undefined;
+/** A walk to the next room: where Isaac was on the screen, how far the new room was away and how far he was from his place in it. */
+let passage: {room: Node; at: [number, number]; away: [number, number]; gap: [number, number] | undefined} | undefined;
+
+/**
+ * The game takes Isaac away at one door and puts him to the opposite one while the rooms slide, he is missing for a frame and comes in
+ * from the edge of the screen. In the picture he walks through the wall between the two doors as long as the rooms move.
+ */
+function pass(room: Node, isaac: Node): void {
+    if (last && last.room !== room) {
+        const [r, i] = [last.room.before?.m, last.isaac.before?.m], away: [number, number] = [room.m[4], room.m[5]];
+        passage = r && i && Math.hypot(...away) > 300 * 20 ? {room, at: [r[4] + i[4], r[5] + i[5]], away, gap: undefined} : undefined;
+    }
+    last = {room, isaac};
+    if (passage?.room !== room) return;
+    const {at, away} = passage, m = isaac.m, left = Math.hypot(room.m[4], room.m[5]) / Math.hypot(...away);
+    // in the first frame he has no place yet
+    const placed = m[4] !== 0 || m[5] !== 0;
+    if (placed) passage.gap ??= [at[0] - away[0] - m[4], at[1] - away[1] - m[5]];
+    const gap = passage.gap;
+    if (left === 0 || gap && Math.hypot(...gap) > 250 * 20) {
+        passage = undefined;
+        return;
+    }
+    const to = isaac.lead ?? m;
+    isaac.lead = gap ? [m[0], m[1], m[2], m[3], to[4] + gap[0] * left, to[5] + gap[1] * left] : [m[0], m[1], m[2], m[3], at[0] - away[0], at[1] - away[1]];
+    isaac.from = isaac.before;
+}
+
 export function lead(): void {
+    ahead();
+    const isaac: Node | undefined = _root.a?.player?.__;
+    if (isaac?.parent) pass(isaac.parent, isaac);
+    else last = undefined;
+}
+
+function ahead(): void {
     const room = _root.a, player = room?.player, node: Node | undefined = player?.__;
     if (!node?.parent || !room.unpause || !Number.isFinite(player.xbew + player.ybew)) {
         promised = undefined;

@@ -85,6 +85,9 @@ function mixMatrix(a: Mat, b: Mat, k: number, jump: number): Mat {
     return y ? [x[0], x[1], y[0], y[1], e, f] : [b[0], b[1], b[2], b[3], e, f];
 }
 
+/** Whether something is not the same thing in motion any more: mirrored, turned round or of another size. */
+const turned = (a: Mat, b: Mat): boolean => !mixAxis(a[0], a[1], b[0], b[1], 0.5) || !mixAxis(a[2], a[3], b[2], b[3], 0.5);
+
 /** Fades are blended, flashes and blinking stay as sharp as they are. */
 function mixColor(a: Cx, b: Cx, k: number): Cx {
     for (let i = 0; i < 8; i++) if (Math.abs(b[i] - a[i]) > 0.25) return b;
@@ -110,7 +113,11 @@ export abstract class Node {
     object: DisplayObject | undefined;
     private decomposed: {r: number; skew: number; sx: number; sy: number} | undefined;
     /** What the picture showed when the current frame of the movie began, undefined if the object was not there or has jumped. */
-    private from: {m: Mat; cx: Cx; scripted: boolean} | undefined;
+    from: {m: Mat; cx: Cx; scripted: boolean} | undefined;
+    /** The same, but kept when the object has jumped. */
+    before: {m: Mat; cx: Cx; scripted: boolean} | undefined;
+    /** Own bounds of the shape that was here before, if the timeline has changed it in the current frame. */
+    replaced: Box | undefined;
     /** Where the picture moves during the current frame when that is not `m`. */
     lead: Mat | undefined;
 
@@ -136,8 +143,24 @@ export abstract class Node {
 
     /** Called with `tween.on` before the movie goes to its next frame. */
     remember(): void {
-        this.from = this.visible ? {m: this.shownMatrix(), cx: this.shownColor(), scripted: this.scripted} : undefined;
-        this.lead = undefined;
+        this.from = this.before = this.visible ? {m: this.shownMatrix(), cx: this.shownColor(), scripted: this.scripted} : undefined;
+        this.lead = this.replaced = undefined;
+    }
+
+    /**
+     * Makes the picture go on from an object that was at `m` with the own bounds `box`. Drawings of the same thing are often placed by
+     * different corners, so either the corner or the middle has moved, whichever has moved less. Returns false if it is something else.
+     */
+    follow(m: Mat, box: Box, cx: Cx): boolean {
+        if (turned(m, this.m)) return false;
+        const t = this.m, own = this.bounds(), middle = (n: Mat, b: Box, i: 0 | 1) => (n[i] * (b[0] + b[2]) + n[2 + i] * (b[1] + b[3])) / 2 + n[4 + i];
+        const size = Math.hypot(own[2] - own[0], own[3] - own[1]), old = Math.hypot(box[2] - box[0], box[3] - box[1]);
+        if (!(size < 2 * old && old < 2 * size)) return false;
+        const corners = [m[4] - t[4], m[5] - t[5]], middles = [middle(m, box, 0) - middle(t, own, 0), middle(m, box, 1) - middle(t, own, 1)];
+        const [x, y] = Math.hypot(corners[0], corners[1]) <= Math.hypot(middles[0], middles[1]) ? corners : middles;
+        if (Math.hypot(x, y) > size * Math.hypot(t[0], t[1]) / 2) return false;
+        this.from = {m: [t[0], t[1], t[2], t[3], t[4] + x, t[5] + y], cx, scripted: this.scripted};
+        return true;
     }
 
     /**
@@ -147,11 +170,6 @@ export abstract class Node {
     settle(): void {
         const {from, m} = this, limit = this.parent?.parent ? JUMP : ROOM_JUMP;
         if (!from || from.scripted !== this.scripted || Math.abs(m[4] - from.m[4]) > limit || Math.abs(m[5] - from.m[5]) > limit) this.cut();
-    }
-
-    /** Whether the picture shows a way to the current place. */
-    get moving(): boolean {
-        return this.from !== undefined;
     }
 
     /** The picture must not blend this change, for example because the shape has changed too. */
@@ -354,9 +372,30 @@ export class BitmapNode extends Node {
     }
 }
 
+/** How far the parts of a figure may be from where they were at the end of the last frame, in twips. */
+const SLIP = 3 * 20;
+
+function outline(n: Node, m: Mat, out: Box): void {
+    if (!n.visible) return;
+    if (n instanceof Container) for (const c of n.children) outline(c, mul(m, c.shownMatrix()), out);
+    else n.addBounds(out, m);
+}
+
+function middleOf(n: Node): [number, number] {
+    const b = emptyBox();
+    outline(n, n.shownMatrix(), b);
+    return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+}
+
 export abstract class Container extends Node {
     /** Sorted by depth. */
     readonly children: Node[] = [];
+    /** What the timeline has taken away in the current frame, by depth. */
+    private gone: Map<number, {m: Mat; box: Box; cx: Cx}> | undefined;
+    /** Middle of what the picture showed of an object of the game when the current frame began, in coordinates of the parent. */
+    private middle: [number, number] | undefined;
+    /** The timeline has jumped in the current frame. */
+    protected jumped = false;
 
     private position(depth: number): number {
         let lo = 0, hi = this.children.length;
@@ -383,6 +422,7 @@ export abstract class Container extends Node {
     remove(n: Node): void {
         const i = this.children.indexOf(n);
         if (i < 0) return;
+        if (n.depth < 0 && n.from) (this.gone ??= new Map()).set(n.depth, {m: n.from.m, box: n.replaced ?? n.bounds(), cx: n.from.cx});
         this.children.splice(i, 1);
         this.unbind(n);
         n.destroy();
@@ -405,13 +445,52 @@ export abstract class Container extends Node {
 
     override remember(): void {
         super.remember();
+        this.gone = undefined;
+        this.jumped = false;
+        this.middle = this.placedByScript && this.from ? middleOf(this) : undefined;
         for (const c of this.children) c.remember();
     }
 
     override settle(): void {
         super.settle();
-        if (this.moving) for (const c of this.children) c.settle();
-        else this.cut();
+        if (!this.from) return this.cut();
+        if (turned(this.from.m, this.m)) {
+            for (const c of this.children) c.cut();
+            return;
+        }
+        this.pose();
+        for (const c of this.children) c.settle();
+        if (!this.middle) return;
+        // the parts have to begin where the picture has left them, otherwise only the figure as a whole is on its way
+        [tween.on, tween.k] = [true, 0];
+        const [x, y] = middleOf(this);
+        [tween.on, tween.k] = [false, 1];
+        if (!(Math.abs(x - this.middle[0]) <= SLIP && Math.abs(y - this.middle[1]) <= SLIP)) for (const c of this.children) c.cut();
+    }
+
+    /**
+     * The parts that the timeline has placed make up a figure, and the picture must not tear it apart: either all of them are on their way
+     * or none is. When a drawing is replaced by the next one of the same thing, the new one goes on from the place of the old one.
+     */
+    private pose(): void {
+        const parts = this.children.filter(c => c.depth < 0 && !c.scripted && c.visible), fresh: Node[] = [];
+        const same = !this.jumped && parts.every(c => {
+            if (c.from) return c.replaced ? c.follow(c.from.m, c.replaced, c.from.cx) : c.from.m === c.m || !turned(c.from.m, c.m);
+            const old = this.gone?.get(c.depth);
+            if (old) return c.follow(old.m, old.box, old.cx);
+            fresh.push(c);
+            return true;
+        });
+        if (same && fresh.length === 0) return;
+        // new parts come along with the others if those all move a little and the same way
+        const ways = same ? parts.filter(c => c.from).map(c => [c.from!.m[4] - c.m[4], c.from!.m[5] - c.m[5]]) : [];
+        const range = (i: number) => ways.length ? [Math.min(...ways.map(w => w[i])), Math.max(...ways.map(w => w[i]))] : [0, 0];
+        const [x0, x1] = range(0), [y0, y1] = range(1);
+        if (same && x1 - x0 <= 60 && y1 - y0 <= 60 && Math.hypot(x0, y0) <= 160) {
+            if (x0 || x1 || y0 || y1) for (const c of fresh) {
+                c.from = {m: [c.m[0], c.m[1], c.m[2], c.m[3], c.m[4] + (x0 + x1) / 2, c.m[5] + (y0 + y1) / 2], cx: c.cx, scripted: false};
+            }
+        } else for (const c of parts) c.from = undefined;
     }
 
     override cut(): void {
@@ -567,8 +646,8 @@ export class ClipNode extends Container {
         const depth = c.d - DEPTH_BIAS, old = this.at(depth);
         if (c.v && old) {
             if (c.c !== undefined && "charId" in old) {
+                old.replaced ??= old.bounds();
                 (old as ShapeNode).charId = c.c;
-                old.cut();
             }
             old.place(c);
         } else if (c.c !== undefined && !old) this.instantiate(c.c, depth, c);
@@ -583,6 +662,7 @@ export class ClipNode extends Container {
 
     private run(target: number): void {
         const before = this.frame, rewind = target <= before, frame = Math.min(target, this.def.n);
+        if (target !== before + 1) this.jumped = true;
         stopStream(this);
         let todo: {depth: number; p: Placement; modify: boolean}[];
         if (rewind) {
@@ -615,8 +695,10 @@ export class ClipNode extends Container {
         const apply = ({depth, p}: {depth: number; p: Placement}) => {
             const old = this.at(depth);
             if (old) {
-                if (p.c !== undefined && "charId" in old) (old as ShapeNode).charId = p.c;
-                if (target !== before + 1 && !old.scripted) old.cut();
+                if (p.c !== undefined && "charId" in old && p.c !== old.charId) {
+                    old.replaced ??= old.bounds();
+                    (old as ShapeNode).charId = p.c;
+                }
                 old.place(rewind ? {m: p.m, x: p.x ?? IDENTITY_CX, r: p.r, f: p.f ?? [], b: p.b ?? 0} : p);
             } else if (p.c !== undefined) this.instantiate(p.c, depth, p);
         };
