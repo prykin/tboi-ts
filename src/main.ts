@@ -9,9 +9,11 @@ import {buttons} from "./game/buttons";
 import {clips} from "./game/clips";
 import {game} from "./game/game";
 import {root} from "./game/root";
+import {lead} from "./lead";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
 const message = document.querySelector<HTMLElement>("#message")!;
+const fps = document.querySelector<HTMLElement>("#fps")!;
 
 /** Browsers do not allow sound before the first click or key press. */
 function firstGesture(): Promise<void> {
@@ -46,9 +48,11 @@ async function main(): Promise<void> {
     }
     message.remove();
     if (import.meta.env.MODE !== "production") Object.assign(window, {
-        flash: {display, stats, control, audio, clock, step: () => step(canvas), render: () => render(canvas)},
+        flash: {display, stats, control, audio, clock, step: () => step(canvas), render: (k?: number) => render(canvas, k)},
     });
+    control.ticked = lead;
     play(canvas, audio);
+    setInterval(() => fps.textContent = control.paused ? "" : `${Math.round(stats.fps)} fps, logic ${Math.round(stats.ticks)}`, 500);
     // Draws the floor, walls and blood at four times the size. The game does this itself outside of its Windows shell; inside it the
     // bitmaps match a window of 800×600 and would be blurred in a larger one. Nothing else depends on this flag.
     display._root.nozinc = true;

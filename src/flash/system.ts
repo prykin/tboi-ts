@@ -3,19 +3,49 @@ import {MovieClip} from "./movieclip";
 import {load, remove, save} from "./storage";
 import {form, setFullScreen, setMode} from "./window";
 
+/** Keys as the scripts see them, this changes only between two frames of the movie. */
 const down = new Set<number>();
+
+/** The devices that hold a key right now. */
+const holders = new Map<number, Set<string>>();
+
+/** Presses and releases that the scripts have not seen yet, in the order in which they happened. */
+let pending: {code: number; pressed: boolean}[] = [];
 
 export const Key = {
     isDown: (code: any): boolean => down.has(Number(code)),
 };
 
-export function setKey(code: number, pressed: boolean): void {
-    if (pressed) down.add(code); else down.delete(code);
+export function setKey(code: number, pressed: boolean, device = "keyboard"): void {
+    let h = holders.get(code);
+    if (!h) holders.set(code, h = new Set());
+    const before = h.size > 0;
+    if (pressed) h.add(device); else h.delete(device);
+    if (before !== h.size > 0) pending.push({code, pressed});
 }
 
 export function releaseKeys(): void {
-    down.clear();
+    for (const [code, h] of holders) if (h.size) {
+        h.clear();
+        pending.push({code, pressed: false});
+    }
 }
+
+/**
+ * Hands the input over to the scripts, called before every frame of the movie. A key changes at most once per frame, so that a press
+ * is seen even when the key was released before the frame began, and so is a short release between two presses.
+ */
+export function takeKeys(): void {
+    const changed = new Set<number>();
+    pending = pending.filter(({code, pressed}) => {
+        if (changed.has(code)) return true;
+        changed.add(code);
+        if (pressed) down.add(code); else down.delete(code);
+        return false;
+    });
+}
+
+export const keysWaiting = (): boolean => pending.length > 0;
 
 const mouseListeners: any[] = [];
 

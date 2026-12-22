@@ -55,6 +55,42 @@ const callEnterFrame = ($: Clip) => {
 
 let instances = 0;
 
+/**
+ * The movie runs at 30 frames per second, the screen shows more pictures than that. Between two frames of the movie every object moves
+ * from the place where the last picture had it to its place in the current frame. Only the renderer sees this, for scripts, bounds and
+ * hit tests an object is always where the movie has put it.
+ */
+export const tween = {
+    /** On while a picture is drawn. */
+    on: false,
+    /** Progress from the previous frame of the movie (0) to the current one (1). */
+    k: 1,
+};
+
+/** Larger moves in one frame are jumps, in twips. The children of `_root` are whole rooms that slide over the screen. */
+const JUMP = 80 * 20, ROOM_JUMP = 200 * 20;
+
+/** Blends one axis of two matrices, keeping its length while it turns; undefined if it flips, turns or grows too much for a movement. */
+function mixAxis(x0: number, y0: number, x1: number, y1: number, k: number): [number, number] | undefined {
+    if (x0 === x1 && y0 === y1) return [x1, y1];
+    const l0 = Math.hypot(x0, y0), l1 = Math.hypot(x1, y1);
+    if (!(l0 < 2.5 * l1 && l1 < 2.5 * l0) || x0 * x1 + y0 * y1 < 0.25 * l0 * l1) return undefined;
+    const x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k, f = (l0 + (l1 - l0) * k) / Math.hypot(x, y);
+    return [x * f, y * f];
+}
+
+function mixMatrix(a: Mat, b: Mat, k: number, jump: number): Mat {
+    if (Math.abs(b[4] - a[4]) > jump || Math.abs(b[5] - a[5]) > jump) return b;
+    const x = mixAxis(a[0], a[1], b[0], b[1], k), y = x && mixAxis(a[2], a[3], b[2], b[3], k), e = a[4] + (b[4] - a[4]) * k, f = a[5] + (b[5] - a[5]) * k;
+    return y ? [x[0], x[1], y[0], y[1], e, f] : [b[0], b[1], b[2], b[3], e, f];
+}
+
+/** Fades are blended, flashes and blinking stay as sharp as they are. */
+function mixColor(a: Cx, b: Cx, k: number): Cx {
+    for (let i = 0; i < 8; i++) if (Math.abs(b[i] - a[i]) > 0.25) return b;
+    return a.map((v, i) => v + (b[i] - v) * k);
+}
+
 export abstract class Node {
     parent: Container | null = null;
     depth = 0;
@@ -73,6 +109,10 @@ export abstract class Node {
     /** Script side of the object. */
     object: DisplayObject | undefined;
     private decomposed: {r: number; skew: number; sx: number; sy: number} | undefined;
+    /** What the picture showed when the current frame of the movie began, undefined if the object was not there or has jumped. */
+    private from: {m: Mat; cx: Cx} | undefined;
+    /** Where the picture moves during the current frame when that is not `m`. */
+    lead: Mat | undefined;
 
     protected constructor(id: number) {
         this.id = id;
@@ -81,6 +121,29 @@ export abstract class Node {
     /** Bounds of the content in own coordinates, twips. */
     abstract addBounds(out: Box, m: Mat): void;
     abstract hit(x: number, y: number): boolean;
+
+    /** Matrix for the picture. */
+    shownMatrix(): Mat {
+        if (!tween.on) return this.m;
+        const to = this.lead ?? this.m, {from} = this;
+        return !from || from.m === to || tween.k >= 1 ? to : mixMatrix(from.m, to, tween.k, this.parent?.parent ? JUMP : ROOM_JUMP);
+    }
+
+    shownColor(): Cx {
+        const {from, cx} = this;
+        return !tween.on || !from || from.cx === cx || tween.k >= 1 ? cx : mixColor(from.cx, cx, tween.k);
+    }
+
+    /** Called with `tween.on` before the movie goes to its next frame. */
+    remember(): void {
+        this.from = this.visible ? {m: this.shownMatrix(), cx: this.shownColor()} : undefined;
+        this.lead = undefined;
+    }
+
+    /** The picture must not blend this change, for example because the shape has changed too. */
+    cut(): void {
+        this.from = undefined;
+    }
 
     setMatrix(m: Mat): void {
         this.m = m;
@@ -323,7 +386,12 @@ export abstract class Container extends Node {
     unbind(_n: Node): void {}
 
     addBounds(out: Box, m: Mat): void {
-        for (const c of this.children) c.addBounds(out, mul(m, c.m));
+        for (const c of this.children) c.addBounds(out, mul(m, c.shownMatrix()));
+    }
+
+    override remember(): void {
+        super.remember();
+        for (const c of this.children) c.remember();
     }
 
     hit(x: number, y: number): boolean {
@@ -473,7 +541,10 @@ export class ClipNode extends Container {
     private placeTag(c: Extract<Cmd, {k?: undefined}>): void {
         const depth = c.d - DEPTH_BIAS, old = this.at(depth);
         if (c.v && old) {
-            if (c.c !== undefined && "charId" in old) (old as ShapeNode).charId = c.c;
+            if (c.c !== undefined && "charId" in old) {
+                (old as ShapeNode).charId = c.c;
+                old.cut();
+            }
             old.place(c);
         } else if (c.c !== undefined && !old) this.instantiate(c.c, depth, c);
     }
@@ -520,6 +591,7 @@ export class ClipNode extends Container {
             const old = this.at(depth);
             if (old) {
                 if (p.c !== undefined && "charId" in old) (old as ShapeNode).charId = p.c;
+                if (target !== before + 1 && !old.scripted) old.cut();
                 old.place(rewind ? {m: p.m, x: p.x ?? IDENTITY_CX, r: p.r, f: p.f ?? [], b: p.b ?? 0} : p);
             } else if (p.c !== undefined) this.instantiate(p.c, depth, p);
         };
@@ -637,6 +709,9 @@ export function createRoot(): void {
 
 /** One player tick: all clips advance from the newest to the oldest, then the queued scripts run. */
 export function tick(): void {
+    tween.on = true;
+    for (const c of rootNode.children) c.remember();
+    tween.on = false;
     const list = running = running.filter(c => !c.removed);
     for (let i = list.length - 1; i >= 0; i--) if (!list[i].removed) list[i].runFrame();
     runActions();

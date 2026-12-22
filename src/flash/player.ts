@@ -1,12 +1,12 @@
-// The player: fixed frame rate, stage scaling, mouse and keyboard.
-import {ButtonNode, Container, createRoot, DOWN, OVER, queueAction, rootNode, runActions, tick, UP} from "./display";
+// The player: fixed frame rate of the movie, pictures at the rate of the display, stage scaling, mouse and keyboard.
+import {ButtonNode, Container, createRoot, DOWN, OVER, queueAction, rootNode, runActions, tick, tween, UP} from "./display";
 import type {Node} from "./display";
 import {invert} from "./geom";
 import type {Mat} from "./geom";
 import {input} from "./input";
 import {assets} from "./library";
 import {renderer} from "./render";
-import {broadcastMouse, flushSharedObjects, mdm, releaseKeys, setKey} from "./system";
+import {broadcastMouse, flushSharedObjects, keysWaiting, mdm, releaseKeys, setKey, takeKeys} from "./system";
 import {leftFullScreen, watchFullScreen, windowSize} from "./window";
 
 /** Maps stage twips to canvas pixels. */
@@ -31,6 +31,8 @@ function fit(canvas: HTMLCanvasElement): void {
 
 let hovered: ButtonNode | undefined;
 let pressed: ButtonNode | undefined;
+/** A mouse button has changed since the last frame of the movie. */
+let clicked = false;
 
 /** Topmost button inside `n` under a point given in the coordinates of its parent. */
 function buttonAt(n: Node, x: number, y: number): ButtonNode | undefined {
@@ -91,6 +93,7 @@ function mouse(canvas: HTMLCanvasElement, down?: boolean): void {
             }
         }
         broadcastMouse(down ? "onMouseDown" : "onMouseUp");
+        clicked = true;
     }
     runActions();
 }
@@ -155,22 +158,36 @@ function listen(canvas: HTMLCanvasElement): void {
 
 // ---------------------------------------------------------------- main loop
 
-export const stats = {fps: 0, script: 0, render: 0};
-export const control = {paused: false};
+/** Pictures and frames of the movie per second, milliseconds spent on the last of each, progress to the current frame in the last picture. */
+export const stats = {fps: 0, ticks: 0, script: 0, render: 0, shown: 1};
+export const control = {
+    paused: false,
+    /** Called in front of every picture, for devices that have to be asked for their state. */
+    poll: undefined as (() => void) | undefined,
+    /** Called after every frame of the movie. */
+    ticked: undefined as (() => void) | undefined,
+};
 
+/** One frame of the movie. */
 export function step(canvas: HTMLCanvasElement): void {
     const t0 = performance.now();
     if (leftFullScreen()) queueAction(rootNode, () => mdm.Application.onAppChangeFocus?.({focus: "false"}));
+    takeKeys();
+    clicked = false;
     tick();
     updateHover(canvas);
     runActions();
+    control.ticked?.();
     stats.script = performance.now() - t0;
 }
 
-export function render(canvas: HTMLCanvasElement): void {
+/** Draws the picture, `k` is the progress from the previous frame of the movie to the current one. */
+export function render(canvas: HTMLCanvasElement, k = 1): void {
     const t0 = performance.now();
     fit(canvas);
+    tween.k = stats.shown = k;
     renderer.frame(rootNode, view, assets.library.stage.background, shown);
+    tween.k = 1;
     stats.render = performance.now() - t0;
 }
 
@@ -178,23 +195,40 @@ export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
     createRoot();
     listen(canvas);
     const interval = 1000 / assets.library.stage.fps;
-    let last = performance.now(), due = 0, count = 0, since = last;
+    // The movie has a frame every `interval`, the next one at `due`. The picture shows the way to the current frame between `from` and `to`.
+    let due = 0, from = 0, to = 0, last = 0, pictures = 0, ticks = 0, since = 0;
+    const progress = (now: number) => to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : 1;
+    const advance = (now: number) => {
+        // the picture goes on from where it is; for a frame ahead of its time that is the last picture
+        from = Math.min(now < due ? last : now, due);
+        tween.k = progress(from);
+        due += interval;
+        to = due;
+        step(canvas);
+        tween.k = 1;
+        ticks++;
+    };
     const loop = (now: number) => {
         requestAnimationFrame(loop);
-        const elapsed = Math.max(0, now - last);
+        if (control.paused) {
+            due = 0;
+            return;
+        }
+        control.poll?.();
+        if (!due) due = from = to = last = now;
+        // a slow machine shows fewer pictures; one that is far too slow slows the movie down, like the Flash player
+        due = Math.max(due, now - 2 * interval);
+        while (now >= due) advance(now);
+        // Input does not wait for the next frame of the movie: that frame is taken ahead of its time. The one after it stays where it was,
+        // so the movie never runs faster than its frame rate.
+        if ((keysWaiting() || clicked) && due - now < interval) advance(now);
+        render(canvas, progress(now));
         last = now;
-        if (control.paused) return;
-        // like the Flash player, a slow machine slows the movie down instead of skipping frames
-        due = Math.min(due + elapsed, 2 * interval);
-        // the display refresh is not an exact multiple of the frame rate
-        if (due < interval - 2) return;
-        due -= interval;
-        step(canvas);
-        render(canvas);
-        count++;
-        if (now - since >= 1000) {
-            stats.fps = count * 1000 / (now - since);
-            count = 0;
+        pictures++;
+        if (now - since >= 500) {
+            stats.fps = pictures * 1000 / (now - since);
+            stats.ticks = ticks * 1000 / (now - since);
+            pictures = ticks = 0;
             since = now;
         }
     };
@@ -205,7 +239,6 @@ export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
             flushSharedObjects();
             void audio.suspend();
         } else {
-            last = performance.now();
             void audio.resume();
         }
     });

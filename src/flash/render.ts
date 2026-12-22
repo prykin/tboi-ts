@@ -4,7 +4,7 @@ import type {BitmapData} from "./bitmap";
 import type {Box, Cx, Mat} from "./geom";
 import {IDENTITY_CX, invert, mul, mulCx} from "./geom";
 import type {Node} from "./display";
-import {BitmapNode, Container, EditNode, ShapeNode, TextNode} from "./display";
+import {BitmapNode, Container, EditNode, ShapeNode, TextNode, tween} from "./display";
 import type {Filter, Mesh, PaintDef} from "./library";
 import {assets} from "./library";
 
@@ -306,7 +306,7 @@ export class Renderer {
     /** `m` maps the parent's twips to target pixels. */
     node(n: Node, parent: Mat, parentCx: Cx): void {
         if (!n.visible) return;
-        this.content(n, mul(parent, n.m), mulCx(parentCx, n.cx));
+        this.content(n, mul(parent, n.shownMatrix()), mulCx(parentCx, n.shownColor()));
     }
 
     private content(n: Node, m: Mat, cx: Cx): void {
@@ -418,7 +418,9 @@ export class Renderer {
         this.scale = Math.hypot(view[0], view[1]) * 20;
         this.target(s.msaa, w, h, () => {
             this.clear(0, 0, w, h, [background[0] / 255, background[1] / 255, background[2] / 255, 1]);
+            tween.on = true;
             this.node(rootNode, view, IDENTITY_CX);
+            tween.on = false;
         });
         this.resolve(s, w, h);
         this.target(null, w, h, () => {
