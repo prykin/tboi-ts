@@ -195,6 +195,16 @@ try {
     });
     await shot("room");
     await controls();
+    const shaken = await page.evaluate(async () => {
+        bot.seed(5);
+        const runs = [];
+        for (const hz of [60, 120, 144]) {
+            await bot.level(2 + runs.length * 2);
+            runs.push(await bot.shake(1200, hz));
+        }
+        return {pictures: 3600, positions: runs.reduce((n, r) => n + r.checked, 0), wrong: runs.map(r => r.wrong).filter(w => Object.keys(w).length), pace: runs.map(r => r.framesPerSecond)};
+    });
+    check("nothing jumps while the keys are hammered", shaken.positions > 20000 && !shaken.wrong.length && shaken.pace.every(p => Math.abs(p - 30) < 0.5), shaken);
     const report = await page.evaluate(() => {
         bot.seed(11);
         return bot.tour([1, 4, 8], {frames: 60, items: 3, shot: () => flash.render()});

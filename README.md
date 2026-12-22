@@ -56,7 +56,8 @@ progress from `serial.txt`.
   compares every side effect.
 - **Frames.** The logic runs at the 30 frames per second of the original, the picture at the rate of the display. Between two frames of the
   logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
-  sharp. Only the picture knows about this, scripts see the same positions as in Flash.
+  sharp. Only the picture knows about this, scripts see the same positions as in Flash. Safari draws every page at 60 pictures per second
+  unless *Prefer Page Rendering Updates near 60fps* is switched off in its menu Develop > Feature Flags.
 - **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
   is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The game moves
   objects before it reads the keys, which costs another frame; `src/lead.ts` hides that by showing Isaac where the next frame will put him.
@@ -76,6 +77,8 @@ progress from `serial.txt`.
   await bot.tour([1, 2, 9, 11]);            // every room of these chapters
   bot.errors;
   ```
+
+  `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.
 
   `LOOP_GUARD=1 npm run dev` turns endless loops in the game code into errors, otherwise they hang the page.
 - `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: start by a click, sound, saves, full screen, the bot.

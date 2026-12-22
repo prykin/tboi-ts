@@ -232,3 +232,88 @@ export async function tour(chapters: number[], options: {frames?: number; altern
     }
     return report;
 }
+
+/** Time of the made up display, it must not go back. */
+let displayTime = 1e6;
+
+/**
+ * Walks and shoots left and right as fast as fingers can and checks every picture: each object has to be where the last frames of the
+ * movie took it ("strayed"), and on the way from its place in the picture before to its new place ("jumped"). The time is made up, so
+ * neither the speed of the machine nor its display matters.
+ */
+export async function shake(pictures = 1200, hz = 120): Promise<any> {
+    const {display, stats, control, advance} = f(), {tween} = display;
+    const rooms = Object.keys(root().levz).map(Number).filter(n => n > 0 && root().levz[n]);
+    for (const r of rooms) {
+        enter(r);
+        step(30);
+        if ((game()?.ball ?? []).filter(isEnemy).length > 2) break;
+    }
+    const enemies = game().ball.filter(isEnemy).length;
+    // The last true positions of every object of the room, in twips. Frames ahead of their time cut the way of the picture short, so after
+    // several of them in a row it can still be on its way to a place where the object has been for a while.
+    const ways = new Map<any, [number, number][]>(), wrong: Record<string, {n: number; px: number; first: string}> = {};
+    /** Distance of the objects from Isaac and for how many frames it has been the same. */
+    const apart = new Map<any, {x: number; y: number; frames: number}>();
+    let shown = new Map<any, {at: number[]; to: number[]}>();
+    let side = 0, checked = 0, change = 0;
+    const first = stats.frames, ticked = control.ticked;
+    control.ticked = () => {
+        ticked();
+        const g = game();
+        for (const n of g?.__.children ?? []) {
+            const w = ways.get(n) ?? [], isaac = n === g.player?.__;
+            w.push([n.m[4], n.m[5]]);
+            // the picture may take Isaac one frame ahead, and with him what he carries or pushes
+            const to = g.player?.__.m ?? n.m, x = n.m[4] - to[4], y = n.m[5] - to[5], o = apart.get(n);
+            const together = o && Math.abs(o.x - x) <= 2 && Math.abs(o.y - y) <= 2 ? o.frames + 1 : 0;
+            apart.set(n, {x, y, frames: together});
+            if (n.lead && together > 1) w.push([n.lead[4], n.lead[5]]);
+            ways.set(n, w.slice(isaac || together > 1 ? -16 : -8));
+        }
+    };
+    for (let i = 0; i < pictures; i++) {
+        const g = game(), p = g?.player;
+        if (!p || root()._currentframe !== 2) break;
+        p.hp = p.mhp;
+        if (i === change) {
+            side = 1 - side;
+            for (const [k, on] of [[65, !side], [68, side], [37, !side], [39, side]] as const) key(k, !!on);
+            change = i + 4 + Math.floor(Math.random() * 10);
+        }
+        displayTime += 1000 / hz;
+        time += 1000 / hz;
+        (globalThis as any).loops = 0;
+        const k = advance(displayTime), objects: any[] = g.__.children;
+        tween.on = true;
+        tween.k = k;
+        const picture: typeof shown = new Map();
+        for (const n of objects) {
+            const w = ways.get(n), old = shown.get(n), to = n.lead ?? n.m, m = n.shownMatrix();
+            // the first pictures show the way from places that are not known here
+            if (!w || !n.visible || stats.frames - first < 4) continue;
+            picture.set(n, {at: [m[4], m[5]], to: [to[4], to[5]]});
+            checked++;
+            const outside = (points: number[][]) => Math.max(...[0, 1].map(a => {
+                const values = points.map(q => q[a]);
+                return Math.max(Math.min(...values) - m[4 + a], m[4 + a] - Math.max(...values), 0);
+            })) / 20;
+            const who = n === p.__ ? "Isaac" : n.object?.s === 2 ? "tears" : isEnemy(n.object) ? "enemies" : "others";
+            const text = (q: any) => `${(q[4] / 20).toFixed(1)},${(q[5] / 20).toFixed(1)}`;
+            const note = (what: string, px: number) => {
+                if (px < 0.25) return;
+                const e = wrong[`${who} ${what}`] ??= {n: 0, px: 0, first: `kind ${n.object?.s}, picture ${i}, shown ${text(m)}, was ${w.map(q => text([0, 0, 0, 0, ...q])).join(" ")}, lead ${n.lead ? text(n.lead) : "-"}`};
+                e.n++;
+                e.px = Math.max(e.px, Math.round(px * 10) / 10);
+            };
+            note("strayed", outside(w));
+            if (old) note("jumped", outside([old.at, old.to, [to[4], to[5]]]));
+        }
+        shown = picture;
+        tween.on = false;
+        tween.k = 1;
+    }
+    control.ticked = ticked;
+    for (const k of [...held]) key(k, false);
+    return {enemies, checked, wrong, framesPerSecond: +((stats.frames - first) / (pictures / hz)).toFixed(1)};
+}
