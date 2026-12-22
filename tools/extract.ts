@@ -39,6 +39,8 @@ for (let i = 0; i < Math.max(2, cpus().length - 3); i++) {
 }
 function mesh(key: string, layers: Layer[], tol?: number): void {
     pending++;
+    // reserves the place: the output must not depend on which worker finishes first
+    if (!meshes.has(key)) meshes.set(key, undefined!);
     workers[nextWorker++ % workers.length].postMessage({key, layers, tol});
 }
 

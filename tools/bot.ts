@@ -40,16 +40,28 @@ export function takeOver(s?: number): void {
 export function step(n = 1): void {
     for (let i = 0; i < n; i++) {
         time += 1000 / 30;
+        // see the loop guard in vite.config.ts
+        (globalThis as any).loops = 0;
         f().step();
     }
 }
+
+/** Lets the browser breathe; timers would be throttled in background tabs. */
+const breathe = () => new Promise<void>(r => {
+    const c = new MessageChannel();
+    c.port1.onmessage = () => {
+        c.port1.close();
+        r();
+    };
+    c.port2.postMessage(0);
+});
 
 export async function press(code: number, frames = 3, after = 8): Promise<void> {
     key(code, true);
     step(frames);
     key(code, false);
     step(after);
-    await new Promise(r => setTimeout(r));
+    await breathe();
 }
 
 /** From any screen to the first room. */
@@ -147,7 +159,7 @@ export async function play(frames: number, options: {god?: boolean; shot?: (n: n
         total += ms;
         if (ms > slowest) slowest = ms;
         if (options.shot && i % 100 === 0) options.shot(i);
-        if (i % 60 === 0) await new Promise(r => setTimeout(r));
+        if (i % 60 === 0) await breathe();
     }
     for (const k of [...held]) key(k, false);
     return {
@@ -167,8 +179,9 @@ function script(run: () => void): void {
 export async function level(chapter: number, alternative = false): Promise<void> {
     script(() => {
         root().chaps = chapter - 1;
-        root().altchap = alternative;
-        game().newstart(false);
+        // the Cathedral instead of Sheol
+        root().heaven = alternative ? 2 : 0;
+        game()?.newstart(false);
     });
     for (let i = 0; i < 60 && (root()._currentframe !== 2 || !game()?.player); i++) await press(32, 3, 20);
     step(40);
@@ -176,8 +189,8 @@ export async function level(chapter: number, alternative = false): Promise<void>
 
 export function enter(room: number): void {
     script(() => {
-        game().invp();
-        game().moveon();
+        game()?.invp();
+        game()?.moveon();
         root().lev = room;
         root().gotoAndStop("reset");
     });
@@ -197,7 +210,11 @@ export async function tour(chapters: number[], options: {frames?: number; altern
         for (let i = 0; i < (options.items ?? 3); i++) {
             const n = 1 + Math.floor(Math.random() * 190);
             items.push(n);
-            script(() => game()?.itemz ? game().itemz(n) : game().ups[n] = 1);
+            script(() => {
+                if (game()) game().ups[n] = root().ups[n] = 1;
+                // the game takes items out of its pools too, and loops forever once a pool has only owned ones
+                for (const k of Object.keys(root())) if (/^ittt\d*$/.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== n);
+            });
         }
         const rooms = Object.keys(root().levz ?? []).map(Number).filter(n => n > 0 && root().levz[n]);
         const before = errors.length;

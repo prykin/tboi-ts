@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    {"name": "tboi", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173}
+    {"name": "tboi", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173},
+    {"name": "tboi-guard", "runtimeExecutable": "env", "runtimeArgs": ["LOOP_GUARD=1", "npm", "run", "dev", "--", "--port", "5174", "--strictPort"], "port": 5174}
   ]
 }
