@@ -67,8 +67,11 @@ export const tween = {
     k: 1,
 };
 
-/** An object that the picture shows in front of a sibling of its parent. */
-export const raised: {node: Node | undefined; above: Node | undefined} = {node: undefined, above: undefined};
+/**
+ * Isaac in a door. The picture shows only the part of him in `area` (twips of the room), the rest is under the lintel. While the rooms
+ * change it shows `copy` in front of `room` and not him.
+ */
+export const doorway: {isaac?: Node; area?: Box; copy?: Node; room?: Node} = {};
 
 /** Larger moves in one frame are jumps, in twips. The children of `_root` are whole rooms that slide over the screen. */
 const JUMP = 80 * 20, ROOM_JUMP = 200 * 20;
@@ -826,6 +829,29 @@ export function createRoot(): void {
     rootNode = new ClipNode(0, assets.library.root);
     _root = rootNode.object as Clip;
     running.push(rootNode);
+}
+
+/** The same picture as `n` shows now, without a script side. */
+export function copyOf(n: Node): Node {
+    const c: Node = Object.assign(Object.create(Object.getPrototypeOf(n)), n, {parent: null, object: undefined, from: undefined, before: undefined, lead: undefined});
+    return c instanceof Container ? Object.assign(c, {children: c.children.map(k => Object.assign(copyOf(k), {parent: c}))}) : c;
+}
+
+/** Shows the next frame of the timelines in a copy, except of those with scripts, which could stop them. */
+export function playCopy(n: Node): void {
+    if (!(n instanceof Container)) return;
+    if (n instanceof ClipNode && n.playing && n.def.n > 1 && !scripts.clips.has(n.id)) {
+        n.frame = n.frame % n.def.n + 1;
+        const children = [...snapshot(n.def, n.frame)].sort((a, b) => a[0] - b[0]).flatMap(([d, p]) => {
+            const c = n.at(d - DEPTH_BIAS) ?? createNode(p.c);
+            if (!c) return [];
+            if (c instanceof ShapeNode) c.charId = p.c;
+            c.place({m: p.m, x: p.x ?? IDENTITY_CX, r: p.r, f: p.f ?? [], b: p.b ?? 0});
+            return [Object.assign(c, {depth: d - DEPTH_BIAS, parent: n})];
+        });
+        n.children.splice(0, Infinity, ...children);
+    }
+    n.children.forEach(playCopy);
 }
 
 /** One player tick: all clips advance from the newest to the oldest, then the queued scripts run. */

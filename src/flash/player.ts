@@ -12,20 +12,20 @@ import {leftFullScreen, watchFullScreen, windowSize} from "./window";
 
 /** Maps stage twips to canvas pixels. */
 let view: Mat = [0.05, 0, 0, 0.05, 0, 0];
-/** The area of the canvas covered by the window of the game: x, y, width, height. */
-let shown: [number, number, number, number] = [0, 0, 0, 0];
+/** Place of the canvas on the page. */
+let placed: string[] = [];
 
+/** The canvas is as large as the window of the game on the page. Black bars beside it would cost time with each picture. */
 function fit(canvas: HTMLCanvasElement): void {
-    const {width, height} = assets.library.stage, dpr = window.devicePixelRatio || 1;
-    const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+    const {width, height} = assets.library.stage, dpr = window.devicePixelRatio || 1, [ww, wh] = windowSize();
+    const pw = Math.round(window.innerWidth * dpr), ph = Math.round(window.innerHeight * dpr), s = Math.max(1 / ww, Math.min(pw / ww, ph / wh));
+    const x = Math.round((pw - ww * s) / 2), y = Math.round((ph - wh * s) / 2), w = Math.max(1, pw - 2 * x), h = Math.max(1, ph - 2 * y);
+    const now = [x, y, w, h].map(v => `${v / dpr}px`);
+    if (now.some((v, i) => v !== placed[i])) {
+        [canvas.style.left, canvas.style.top, canvas.style.width, canvas.style.height] = placed = now;
+        [canvas.width, canvas.height] = [w, h];
     }
-    const [ww, wh] = windowSize(), s = Math.min(w / ww, h / wh);
-    view = [s / 20, 0, 0, s / 20, Math.round((w - width * s) / 2), Math.round((h - height * s) / 2)];
-    const x = Math.round((w - ww * s) / 2), y = Math.round((h - wh * s) / 2);
-    shown = [x, y, w - 2 * x, h - 2 * y];
+    view = [s / 20, 0, 0, s / 20, Math.round((pw - width * s) / 2) - x, Math.round((ph - height * s) / 2) - y];
 }
 
 // ---------------------------------------------------------------- buttons
@@ -191,7 +191,7 @@ export function render(canvas: HTMLCanvasElement, k = 1): void {
     const t0 = performance.now();
     fit(canvas);
     tween.k = stats.shown = k;
-    renderer.frame(rootNode, view, assets.library.stage.background, shown, control.fade?.());
+    renderer.frame(rootNode, view, assets.library.stage.background, control.fade?.());
     tween.k = 1;
     stats.render = performance.now() - t0;
 }

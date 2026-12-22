@@ -564,11 +564,20 @@ export async function things(hz = 120, seen?: (name: string, picture: number, th
     return {checked, shown: names.length, wrong: serious(wrong)};
 }
 
-/** Walks through `n` doors and returns the largest gap in Isaac's way on the screen while the rooms change, and how often he was missing. */
-export function doors(n: number, hz = 120): {passed: number; missing: number; jump: number} {
-    const {display, advance} = f(), {tween} = display, result = {passed: 0, missing: 0, jump: 0};
+/**
+ * Walks through `n` doors. In each picture Isaac has to go on his way through a door or its wall at the pace of a walk (`jump`: by how many
+ * pixels he was too fast), he must not be `missing` nor drawn `over` a lintel.
+ */
+export function doors(n: number, hz = 120): {passed: number; missing: number; jump: number; over: number} {
+    const {display, advance} = f(), {tween, doorway} = display, result = {passed: 0, missing: 0, jump: 0, over: 0};
     for (let i = 0; i < n; i++) {
-        for (let k = 0; k < 300 && !game()?.player; k++) step();
+        // also through the pictures between two levels
+        for (let k = 0; k < 40 && (root()._currentframe !== 2 || !game()?.player || game().plxxx > 0); k++) {
+            key(32, true);
+            step(3);
+            key(32, false);
+            step(20);
+        }
         const g = game(), p = g?.player, room = root().lev;
         if (!p) break;
         for (const b of g.ball) if (b && b !== p && b.s > 9) b.done = true;
@@ -579,35 +588,32 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
         const code = vertical ? (side < 0 ? 87 : 83) : side < 0 ? 65 : 68;
         [p.xp, p.yp, p.xbew, p.ybew] = [vertical ? 320 : d._x - side * 60, vertical ? d._y - side * 60 : 280, 0, 0];
         key(code, true);
-        let last: number[] | undefined, slid = 0;
+        let last: {home: any; at: number[]} | undefined, entered = false;
         for (let k = 0; k < hz * 1.5; k++) {
             displayTime += 1000 / hz;
             time += 1000 / hz;
             (globalThis as any).loops = 0;
             tween.k = advance(displayTime);
-            const now = game()?.player?.__;
-            tween.on = true;
-            const list = now?.parent ? parts(now, now.parent.shownMatrix()) : [], m = now?.parent && product(now.parent.shownMatrix(), now.shownMatrix());
-            tween.on = false;
-            tween.k = 1;
-            if (root().lev === room && slid === 0) {
-                last = m && [m[4], m[5]];
-                continue;
-            }
             // the introduction of a boss
             if (root()._currentframe !== 2) break;
-            slid++;
-            const old = root().olda?.__, left = old?.m[4] / 20, top = old?.m[5] / 20;
-            const covered = old?.visible && m && m[4] / 20 > left && m[4] / 20 < left + 640 && m[5] / 20 > top && m[5] / 20 < top + 480;
-            if (!list.length || covered && display.raised?.node !== now) result.missing++;
-            // the rooms move by less than a third of their size in a frame
-            if (m && last) result.jump = Math.max(result.jump, Math.hypot(m[4] - last[0], m[5] - last[1]) / 20 - 200 * 30 / hz);
-            last = m && [m[4], m[5]];
+            // the game hides him when he falls through a trap door to the next level
+            if (game()?.plxxx > 0) break;
+            entered ||= root().lev !== room;
+            const isaac = game()?.player?.__, node = doorway.copy ?? isaac, home = doorway.copy ? doorway.room : isaac?.parent;
+            tween.on = true;
+            const m = home?.visible && node?.visible && node.shownMatrix();
+            tween.on = false;
+            tween.k = 1;
+            if (!m) result.missing++;
+            const at = m ? [m[4] / 20, m[5] / 20] : undefined;
+            if (at && (at[0] < 60 || at[0] > 580 || at[1] < 140 || at[1] > 420) && !doorway.area) result.over++;
+            if (at && entered && last?.home === home) result.jump = Math.max(result.jump, Math.hypot(at[0] - last!.at[0], at[1] - last!.at[1]) - 9 * 30 / hz);
+            last = at && {home, at};
         }
         key(code, false);
-        if (slid) result.passed++;
+        if (entered) result.passed++;
     }
-    result.jump = Math.round(Math.max(0, result.jump));
+    result.jump = Math.round(Math.max(0, result.jump) * 10) / 10;
     return result;
 }
 

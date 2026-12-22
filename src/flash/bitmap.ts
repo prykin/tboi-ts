@@ -53,6 +53,8 @@ export class BitmapData {
     /** Counts the changes; the last ones with their places in the unit square. */
     version = 0;
     private touched: {version: number; box: Box}[] = [];
+    /** Where in the unit square there may be something. */
+    used: Box = [0, 0, 1, 1];
 
     constructor(width: any, height: any, transparent: any = true, fill: any = 0xffffffff) {
         const w = Math.trunc(Number(width)), h = Math.trunc(Number(height));
@@ -65,6 +67,7 @@ export class BitmapData {
         this.texHeight = Math.ceil(this.height * this.res);
         this.transparent = !!transparent;
         this.solid = this.color(fill);
+        if (this.empty) this.used = [1, 1, 0, 0];
     }
 
     get rectangle(): Rectangle {
@@ -79,8 +82,14 @@ export class BitmapData {
     /** Something was drawn, in pixels of the texture; without a box everything may have changed. */
     touch(b?: Box): void {
         this.version++;
-        if (!b) this.touched = [];
-        else this.touched.push({version: this.version, box: [b[0] / this.texWidth, b[1] / this.texHeight, b[2] / this.texWidth, b[3] / this.texHeight]});
+        if (!b) {
+            this.touched = [];
+            this.used = this.empty ? [1, 1, 0, 0] : [0, 0, 1, 1];
+            return;
+        }
+        const box: Box = [b[0] / this.texWidth, b[1] / this.texHeight, b[2] / this.texWidth, b[3] / this.texHeight], u = this.used;
+        this.used = [Math.min(u[0], box[0]), Math.min(u[1], box[1]), Math.max(u[2], box[2]), Math.max(u[3], box[3])];
+        this.touched.push({version: this.version, box});
         if (this.touched.length > 32) this.touched.shift();
     }
 
@@ -198,6 +207,7 @@ export class BitmapData {
             this.solid = c;
             this.pixels = undefined;
             this.stale = true;
+            if (this.empty) this.used = [1, 1, 0, 0];
         } else if (this.solid || this.pixels) {
             this.paint(this.memory(), x0, y0, x1, y1, c);
             this.stale = true;

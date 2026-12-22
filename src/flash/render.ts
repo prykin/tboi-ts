@@ -7,7 +7,7 @@ import type {BitmapData} from "./bitmap";
 import type {Box, Cx, Mat} from "./geom";
 import {emptyBox, IDENTITY_CX, invert, mul, mulCx} from "./geom";
 import type {Node} from "./display";
-import {BitmapNode, Container, EditNode, ShapeNode, TextNode, raised, tween} from "./display";
+import {BitmapNode, Container, EditNode, ShapeNode, TextNode, doorway, tween} from "./display";
 import type {Filter, Mesh, PaintDef} from "./library";
 import {assets} from "./library";
 
@@ -72,8 +72,10 @@ void main() {
 
 interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
 interface Surface { w: number; h: number; tex: WebGLTexture; fbo: WebGLFramebuffer }
-/** A multisampled target of a fixed size and the texture it is resolved to. */
-interface Tile extends Surface { msaa: WebGLFramebuffer }
+/** A piece of a picture and its place in the tile it is drawn into. */
+interface Piece { r: Box; x: number; y: number }
+/** A multisampled target of a fixed size and the textures it is resolved to. */
+interface Tile { msaa: WebGLFramebuffer; sheets: Surface[] }
 
 /** A fade of the whole screen: `level` of the new picture, `old` of the one before the cut; `keep` marks the first picture after the cut. */
 export interface Fade { node: Node; level: number; old: number; white: number; keep: boolean }
@@ -93,6 +95,8 @@ interface Op {
     cx: Cx;
     /** Bounds in target pixels. */
     box: Box;
+    /** The only part of the target where it is to be seen. */
+    cut: Box | undefined;
 }
 
 /** The texture of an object with filters and what it was made of. */
@@ -103,10 +107,14 @@ interface Page { vao: WebGLVertexArrayObject; vertices: WebGLBuffer; indices: We
 interface Geometry { vao: WebGLVertexArrayObject; type: number; size: number; first: number }
 
 const WHOLE: ArrayLike<number> = [0, 0, 1, 1];
-/** Sizes of the multisampled targets. Larger areas are drawn in several pieces, a target for the whole screen would take 100 MB and more. */
-const TILES = [256, 1024];
+/** Sizes of the multisampled targets. A target for the whole screen would take 100 MB and more, large areas are drawn in several pieces. */
+const TILES = [256, 512, 1024], LARGEST = TILES[TILES.length - 1];
+/** Textures with pieces that are filled before they are used. */
+const SHEETS = 2;
 /** Vertices and indices in one page of the geometry, and how many pages there may be. */
 const PAGE: [number, number] = [65536, 262144], PAGES = 40;
+/** Most areas to draw in one picture. */
+const MOST = 20;
 /** Pictures after which an unused blurred object is dropped. */
 const FORGET = 240;
 
@@ -115,7 +123,8 @@ const same = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => {
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
 };
-const sameOp = (a: Op, b: Op): boolean => a.mesh === b.mesh && a.tex === b.tex && a.version === b.version && same(a.m, b.m) && same(a.cx, b.cx) && same(a.uv, b.uv);
+const sameOp = (a: Op, b: Op): boolean => a.mesh === b.mesh && a.tex === b.tex && a.version === b.version && same(a.m, b.m) && same(a.cx, b.cx) && same(a.uv, b.uv)
+    && (a.cut === b.cut || !!a.cut && !!b.cut && same(a.cut, b.cut));
 const sameFilters = (a: Filter[], b: Filter[]): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 const area = (b: Box): number => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
 const join = (a: Box, b: Box): Box => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
@@ -148,6 +157,47 @@ function boundsOfMesh(mesh: Mesh): Box {
     return b;
 }
 
+/** Cells in a row of `cells`. */
+const CELLS = 32;
+const meshCells = new Map<Mesh, Uint8Array>();
+/** Which cells of a grid over the bounds of a mesh have a part of it. The frame around the screen, for example, is empty in the middle. */
+function cellsOf(mesh: Mesh): Uint8Array {
+    let cells = meshCells.get(mesh);
+    if (cells) return cells;
+    meshCells.set(mesh, cells = new Uint8Array(CELLS * CELLS));
+    const {positions: p, indices} = assets, b = boundsOfMesh(mesh).map(v => v / mesh.s), kx = CELLS / (b[2] - b[0]), ky = CELLS / (b[3] - b[1]);
+    const cell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(v)));
+    for (const [, v, , start, length] of mesh.p) for (let i = start; i < start + length; i += 3) {
+        const t = [0, 1, 2].map(k => (v + indices[i + k]) * 4).map(at => [(p[at] - b[0]) * kx, (p[at + 1] - b[1]) * ky]);
+        const xs = t.map(q => q[0]), ys = t.map(q => q[1]);
+        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(cell);
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+            if (cells[y * CELLS + x]) continue;
+            // a cell is outside if all of it is beyond one side of the triangle
+            const outside = t.some((a, k) => {
+                const c = t[(k + 1) % 3], d = t[(k + 2) % 3], nx = c[1] - a[1], ny = a[0] - c[0], third = nx * (d[0] - a[0]) + ny * (d[1] - a[1]);
+                const mid = nx * (x + 0.5 - a[0]) + ny * (y + 0.5 - a[1]), reach = (Math.abs(nx) + Math.abs(ny)) * 0.51;
+                return third > 0 ? mid + reach < 0 : third < 0 ? mid - reach > 0 : false;
+            });
+            if (!outside) cells[y * CELLS + x] = 1;
+        }
+    }
+    return cells;
+}
+
+/** Whether a drawing that is much larger than the area `r` has anything there. */
+function reaches(o: Op, r: Box): boolean {
+    if (o.bitmap) return meets(boundsOf(o.bitmap.used, o.m), [r[0] - 2, r[1] - 2, r[2] + 2, r[3] + 2]);
+    const inv = o.mesh && area(o.box) > 4 * area(r) ? invert(o.m) : undefined;
+    if (!inv) return true;
+    const b = boundsOfMesh(o.mesh!), part = boundsOf([r[0] - 1, r[1] - 1, r[2] + 1, r[3] + 1], inv), cells = cellsOf(o.mesh!);
+    const kx = CELLS / (b[2] - b[0]), ky = CELLS / (b[3] - b[1]);
+    const x0 = Math.max(0, Math.floor((part[0] - b[0]) * kx)), x1 = Math.min(CELLS - 1, Math.floor((part[2] - b[0]) * kx));
+    const y0 = Math.max(0, Math.floor((part[1] - b[1]) * ky)), y1 = Math.min(CELLS - 1, Math.floor((part[3] - b[1]) * ky));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (cells[y * CELLS + x]) return true;
+    return false;
+}
+
 export class Renderer {
     readonly gl: WebGL2RenderingContext;
     private readonly canvas: HTMLCanvasElement;
@@ -161,19 +211,22 @@ export class Renderer {
     private pages: Page[] = [];
     private geometries = new Map<Mesh, Geometry>();
     private blurred = new Map<Node, Filtered>();
-    /** Size of the current target. */
+    /** The current target or the part of it that is drawn. */
+    private x = 0;
+    private y = 0;
     private w = 0;
     private h = 0;
     /** Target pixels per stage pixel, filters are scaled by it. */
     private scale = 1;
     /** Where drawings can be seen, undefined if all of them are needed. */
     private clip: Box | undefined;
+    /** The part of the target that the next drawings are limited to. */
+    private cut: Box | undefined;
     private current: Program | undefined;
-    /** The finished picture without the fade, and the drawings in it. */
-    private scene: Surface | undefined;
+    /** The drawings in the last picture. The canvas keeps it, there is a copy without the fade only while the screen fades. */
     private ops: Op[] | undefined;
+    private scene: Surface | undefined;
     private fade: Fade | undefined;
-    private faded = false;
     private shown = "";
     /** The picture before a cut to black, only while it is needed. */
     private last: Surface | undefined;
@@ -268,27 +321,29 @@ export class Renderer {
         if (this.free.length > 4) this.drop(this.free.shift());
     }
 
-    private tile(w: number, h: number): Tile {
-        const size = TILES.find(t => t >= w && t >= h)!;
+    private tile(size: number): Tile {
         let t = this.tiles.get(size);
         if (!t) {
-            const {gl} = this, rb = gl.createRenderbuffer()!, s = this.surface(size, size), msaa = gl.createFramebuffer()!;
+            const {gl} = this, rb = gl.createRenderbuffer()!, msaa = gl.createFramebuffer()!;
             gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
             gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, gl.RGBA8, size, size);
             gl.bindFramebuffer(gl.FRAMEBUFFER, msaa);
             gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
-            this.tiles.set(size, t = {...s, msaa});
+            this.tiles.set(size, t = {msaa, sheets: []});
         }
         return t;
     }
 
     /** Every drawing begins with this, nobody relies on the target that was set before. */
     private target(fbo: WebGLFramebuffer | null, w: number, h: number): void {
-        const {gl} = this;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-        gl.viewport(0, 0, w, h);
-        this.w = w;
-        this.h = h;
+        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, fbo);
+        this.part(0, 0, w, h);
+    }
+
+    /** Limits the next drawings to a part of the target, which becomes their origin. */
+    private part(x: number, y: number, w: number, h: number): void {
+        this.gl.viewport(x, y, w, h);
+        [this.x, this.y, this.w, this.h] = [x, y, w, h];
     }
 
     private clear(c: ArrayLike<number>, x?: number, y = 0, w = 0, h = 0): void {
@@ -300,13 +355,6 @@ export class Renderer {
         }
         gl.clear(gl.COLOR_BUFFER_BIT);
         if (x !== undefined) gl.disable(gl.SCISSOR_TEST);
-    }
-
-    private blit(from: WebGLFramebuffer, to: WebGLFramebuffer, w: number, h: number, x = 0, y = 0): void {
-        const {gl} = this;
-        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
-        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
-        gl.blitFramebuffer(0, 0, w, h, x, y, x + w, y + h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     }
 
     // ------------------------------------------------------------ geometry
@@ -453,28 +501,85 @@ export class Renderer {
 
     /** Draws everything that touches the area `r` into the current target, whose origin is the corner of `r`. */
     private run(ops: Op[], r: Box): void {
+        const {gl} = this;
         for (const o of ops) {
-            if (!meets(o.box, r)) continue;
+            if (!meets(o.box, r) || !reaches(o, r)) continue;
+            if (o.cut) {
+                const c = cross(o.cut, r);
+                gl.enable(gl.SCISSOR_TEST);
+                gl.scissor(this.x + c[0] - r[0], this.y + c[1] - r[1], c[2] - c[0], c[3] - c[1]);
+            }
             if (o.mesh) this.mesh(o.mesh, o.m, o.cx, r[0], r[1]);
             else this.picturePart(o.tex!, o.m, o.cx, o.uv, r[0], r[1]);
+            if (o.cut) gl.disable(gl.SCISSOR_TEST);
         }
     }
 
-    /** Draws the area `r` (whole pixels) with smooth edges and puts it to `x`, `y` in a surface, in place of or `over` what is there. */
-    private paint(ops: Op[], r: Box, to: {fbo: WebGLFramebuffer; w: number; h: number}, x: number, y: number, background: ArrayLike<number>, over: boolean): void {
-        const {gl} = this, step = TILES[TILES.length - 1];
-        for (let ty = r[1]; ty < r[3]; ty += step) for (let tx = r[0]; tx < r[2]; tx += step) {
-            const w = Math.min(step, r[2] - tx), h = Math.min(step, r[3] - ty), t = this.tile(w, h), dx = x + tx - r[0], dy = y + ty - r[1];
-            this.target(t.msaa, w, h);
-            this.clear(background);
-            this.run(ops, [tx, ty, tx + w, ty + h]);
-            this.blit(t.msaa, t.fbo, w, h);
-            gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
-            if (over) {
-                this.target(to.fbo, to.w, to.h);
-                this.picturePart(t.tex, [w, 0, 0, h, dx, dy], IDENTITY_CX, [0, 0, w / t.w, h / t.h]);
-            } else this.blit(t.fbo, to.fbo, w, h, dx, dy);
+    /**
+     * Draws areas (whole pixels) with smooth edges. A change of the target is expensive, so all of them are drawn next to each other into as
+     * few tiles as possible, and `target` is set only when these are ready.
+     */
+    private paint(ops: Op[], areas: Box[], background: ArrayLike<number>, target: () => void, m: Mat, over = false): void {
+        const {gl} = this;
+        let rest: Box[] = [], ready: [Surface, Piece[]][] = [];
+        for (const r of areas) for (let y = r[1]; y < r[3]; y += LARGEST) for (let x = r[0]; x < r[2]; x += LARGEST) {
+            rest.push([x, y, Math.min(r[2], x + LARGEST), Math.min(r[3], y + LARGEST)]);
         }
+        rest.sort((a, b) => b[3] - b[1] - a[3] + a[1]);
+        while (rest.length) {
+            let size = 0, pieces: Piece[] = [], left: Box[] = rest;
+            for (size of TILES) {
+                [pieces, left] = this.pack(rest, size);
+                if (!left.length) break;
+            }
+            rest = left;
+            const t = this.tile(size), sheet = t.sheets[ready.length] ??= this.surface(size, size);
+            this.target(t.msaa, size, size);
+            this.clear(background);
+            for (const {r, x, y} of pieces) {
+                this.part(x, y, r[2] - r[0], r[3] - r[1]);
+                this.run(ops, r);
+            }
+            // the whole tile, that is faster than a part of it
+            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.msaa);
+            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sheet.fbo);
+            gl.blitFramebuffer(0, 0, size, size, 0, 0, size, size, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+            gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+            ready.push([sheet, pieces]);
+            if (rest.length && ready.length < SHEETS) continue;
+            target();
+            for (const [from, list] of ready) this.put(from, list, m, over);
+            ready = [];
+        }
+    }
+
+    /** Places in a square for areas that are sorted by their height, in rows, and the areas that have none. */
+    private pack(areas: Box[], size: number): [Piece[], Box[]] {
+        const pieces: Piece[] = [], left: Box[] = [];
+        let x = 0, y = 0, row = 0;
+        for (const r of areas) {
+            const w = r[2] - r[0], h = r[3] - r[1];
+            if (x + w > size && y + row + h <= size) [x, y, row] = [0, y + row, 0];
+            if (x + w > size || y + h > size) {
+                left.push(r);
+                continue;
+            }
+            pieces.push({r, x, y});
+            x += w;
+            row = Math.max(row, h);
+        }
+        return [pieces, left];
+    }
+
+    /** Puts pieces into the current target in place of what is there or `over` it. `m` maps their pixels to those of the target. */
+    private put(from: Surface, pieces: Piece[], m: Mat, over: boolean): void {
+        const {gl} = this;
+        if (!over) gl.disable(gl.BLEND);
+        for (const {r, x, y} of pieces) {
+            const w = r[2] - r[0], h = r[3] - r[1];
+            this.picturePart(from.tex, mul(m, [w, 0, 0, h, r[0], r[1]]), IDENTITY_CX, [x / from.w, y / from.h, (x + w) / from.w, (y + h) / from.h]);
+        }
+        gl.enable(gl.BLEND);
     }
 
     // ------------------------------------------------------------ display list
@@ -489,18 +594,31 @@ export class Renderer {
         else this.plain(n, m, cx, out);
     }
 
+    /** The same for an object that can be seen only in the area `area` of its parent. */
+    private inside(area: Box | undefined, n: Node, parent: Mat, parentCx: Cx, out: Op[]): void {
+        this.cut = area && boundsOf(area, parent).map(Math.round) as Box;
+        this.node(n, parent, parentCx, out);
+        this.cut = undefined;
+    }
+
+    private push(out: Op[], o: Omit<Op, "cut">): void {
+        const {cut} = this, box = cut ? cross(o.box, cut) : o.box;
+        if (!cut || meets(o.box, cut)) out.push({...o, box, cut});
+    }
+
     private add(out: Op[], node: Node, index: number, m: Mat, cx: Cx, mesh: Mesh | undefined): void {
         if (!mesh) return;
         const box = boundsOf(boundsOfMesh(mesh), m);
-        if (!this.clip || meets(box, this.clip)) out.push({node, index, mesh, tex: undefined, uv: WHOLE, version: 0, bitmap: undefined, m, cx, box});
+        if (!this.clip || meets(box, this.clip)) this.push(out, {node, index, mesh, tex: undefined, uv: WHOLE, version: 0, bitmap: undefined, m, cx, box});
     }
 
     private plain(n: Node, m: Mat, cx: Cx, out: Op[]): void {
         if (n instanceof Container) {
             for (const c of n.children) {
-                if (c !== raised.node) this.node(c, m, cx, out);
-                const up = c === raised.above ? raised.node : undefined, home = up?.parent;
-                if (up && home) this.node(up, mul(m, home.shownMatrix()), mulCx(cx, home.shownColor()), out);
+                const {isaac, area, copy, room} = doorway;
+                if (c !== isaac) this.node(c, m, cx, out);
+                else if (!copy) this.inside(area, c, m, cx, out);
+                if (copy && c === room) this.inside(area, copy, mul(m, c.shownMatrix()), mulCx(cx, c.shownColor()), out);
             }
         } else if (n instanceof ShapeNode) {
             this.add(out, n, 0, m, cx, assets.meshes[n.meshKey]);
@@ -522,7 +640,7 @@ export class Renderer {
         } else if (n instanceof BitmapNode && !n.bitmap.empty) {
             const {bitmap} = n, at = mul(m, [bitmap.width * 20, 0, 0, bitmap.height * 20, 0, 0]), box = boundsOf(WHOLE, at);
             const tex = !this.clip || meets(box, this.clip) ? bitmap.texture(this) : undefined;
-            if (tex) out.push({node: n, index: 0, mesh: undefined, tex, uv: WHOLE, version: bitmap.version, bitmap, m: at, cx, box});
+            if (tex) this.push(out, {node: n, index: 0, mesh: undefined, tex, uv: WHOLE, version: bitmap.version, bitmap, m: at, cx, box});
         }
     }
 
@@ -530,13 +648,14 @@ export class Renderer {
     private filtered(n: Node, filters: Filter[], m: Mat, cx: Cx, out: Op[]): void {
         // Blurred objects have no details that would need all pixels or smooth edges.
         const least = Math.min(...filters.map(f => f.k === "blur" ? Math.min(f.x, f.y) : 0)) * this.scale;
-        const less = Math.max(1, Math.min(4, Math.floor(least / 5))), k = this.scale / less, ops: Op[] = [], {clip, scale} = this;
+        const less = Math.max(1, Math.min(4, Math.floor(least / 5))), k = this.scale / less, ops: Op[] = [], {clip, scale, cut} = this;
         // without the position, so that the texture stays the same while the object moves
-        this.clip = undefined;
+        this.clip = this.cut = undefined;
         this.scale = k;
         this.plain(n, [m[0] / less, m[1] / less, m[2] / less, m[3] / less, 0, 0], IDENTITY_CX, ops);
         this.clip = clip;
         this.scale = scale;
+        this.cut = cut;
         if (!ops.length) return;
         let px = 0, py = 0;
         for (const f of filters) {
@@ -565,7 +684,7 @@ export class Renderer {
         }
         f.used = this.picture;
         const at: Mat = [w * less, 0, 0, h * less, part[0] * less + m[4], part[1] * less + m[5]];
-        out.push({node: n, index: -1, mesh: undefined, tex: f.surface.tex, uv: [0, 0, w / f.surface.w, h / f.surface.h], version: f.version, bitmap: undefined, m: at, cx, box: boundsOf(WHOLE, at)});
+        this.push(out, {node: n, index: -1, mesh: undefined, tex: f.surface.tex, uv: [0, 0, w / f.surface.w, h / f.surface.h], version: f.version, bitmap: undefined, m: at, cx, box: boundsOf(WHOLE, at)});
     }
 
     /** Draws the area `part` with filters into `a` or a new surface and returns the one with the result. */
@@ -573,15 +692,14 @@ export class Renderer {
         const {gl} = this, w = part[2] - part[0], h = part[3] - part[1];
         let b = this.acquire(w, h);
         if (filters.some(f => f.k !== "blur" || Math.min(f.x, f.y) * k < 4)) {
+            const to = a;
             this.target(a.fbo, a.w, a.h);
             this.clear([0, 0, 0, 0]);
-            this.paint(ops, part, a, 0, 0, [0, 0, 0, 0], false);
+            this.paint(ops, [part], [0, 0, 0, 0], () => this.target(to.fbo, to.w, to.h), [1, 0, 0, 1, -part[0], -part[1]]);
         } else {
             this.target(a.fbo, a.w, a.h);
             this.clear([0, 0, 0, 0]);
-            gl.viewport(0, 0, w, h);
-            this.w = w;
-            this.h = h;
+            this.part(0, 0, w, h);
             this.run(ops, part);
         }
         const pass = (from: Surface, to: Surface, p: Program, set: (u: Program["u"]) => void) => {
@@ -679,13 +797,13 @@ export class Renderer {
         return this.merge(dirty, all);
     }
 
-    /** Joins areas as long as that adds little to draw. */
+    /** Joins areas as long as that adds little to draw. The ones that are left may overlap, each has all of the picture in it. */
     private merge(list: Box[], all: Box): Box[] {
         const out: Box[] = [];
         for (let r of list) {
             for (let i = 0; i < out.length;) {
                 const u = join(out[i], r);
-                if (area(u) <= 1.2 * (area(out[i]) + area(r)) || meets(out[i], r)) {
+                if (area(u) <= 1.1 * (area(out[i]) + area(r))) {
                     out.splice(i, 1);
                     r = u;
                     i = 0;
@@ -693,7 +811,7 @@ export class Renderer {
             }
             out.push(r);
         }
-        while (out.length > 12) {
+        while (out.length > MOST) {
             let best = [0, 1], cost = Infinity;
             for (let i = 0; i < out.length; i++) for (let j = 0; j < i; j++) {
                 const c = area(join(out[i], out[j])) - area(out[i]) - area(out[j]);
@@ -708,73 +826,81 @@ export class Renderer {
         return out.reduce((s, r) => s + area(r), 0) > 0.7 * area(all) ? [all] : out;
     }
 
-    /** Shows the stage; `view` maps stage twips to canvas pixels, only the rectangle `shown` of the canvas is filled. */
-    frame(rootNode: Node, view: Mat, background: ArrayLike<number>, shown: [number, number, number, number], fade?: Fade): void {
-        const {canvas, gl} = this, [x0, y0, w, h] = shown, all: Box = [0, 0, w, h], place = `${canvas.width} ${canvas.height} ${shown}`;
+    /** Shows the stage; `view` maps stage twips to canvas pixels. */
+    frame(rootNode: Node, view: Mat, background: ArrayLike<number>, fade?: Fade): void {
+        const {width: w, height: h} = this.canvas, all: Box = [0, 0, w, h], size = `${w} ${h}`;
         this.draws = this.drawn = 0;
         this.picture++;
-        if (w <= 0 || h <= 0) return;
-        this.keepLast(fade, w, h);
-        const fresh = this.shown !== place;
-        if (fresh) {
-            this.shown = place;
-            this.ops = undefined;
-            if (this.scene?.w !== w || this.scene.h !== h) {
-                this.drop(this.scene);
-                this.scene = this.surface(w, h);
-            }
-            this.target(null, canvas.width, canvas.height);
-            this.clear([0, 0, 0, 1]);
+        if (this.shown !== size) {
+            this.shown = size;
+            this.drop(this.last);
+            this.drop(this.scene);
+            this.ops = this.last = this.scene = undefined;
         }
-        const scene = this.scene!, ops: Op[] = [];
+        this.keepLast(fade, w, h);
+        const ops: Op[] = [];
         this.scale = Math.hypot(view[0], view[1]) * 20;
         this.clip = all;
         this.fade = fade;
         tween.on = true;
-        this.node(rootNode, [view[0], view[1], view[2], view[3], view[4] - x0, view[5] - y0], IDENTITY_CX, ops);
+        this.node(rootNode, view, IDENTITY_CX, ops);
         tween.on = false;
         this.fade = this.clip = undefined;
         const areas = this.changes(ops, all), color = [background[0] / 255, background[1] / 255, background[2] / 255, 1];
         this.ops = ops;
-        for (const r of areas) {
-            this.paint(ops, r, scene, r[0], r[1], color, false);
-            this.drawn += area(r) / area(all);
-        }
+        for (const r of areas) this.drawn += area(r) / area(all);
         if (this.picture % 60 === 0) this.sweep();
-        // a fade changes all of the canvas, and so does the first picture after it
-        const parts = fresh || fade || this.faded ? [all] : areas;
-        this.faded = !!fade;
-        if (!parts.length) return;
+        // the canvas has its origin at the bottom
+        const flip: Mat = [1, 0, 0, -1, 0, h];
+        if (!fade && !this.scene) {
+            this.paint(ops, areas, color, () => this.target(null, w, h), flip);
+        } else {
+            const scene = this.scene ??= this.taken(w, h);
+            this.paint(ops, areas, color, () => this.target(scene.fbo, w, h), [1, 0, 0, 1, 0, 0]);
+            this.present(scene, mul(flip, [w, 0, 0, h, 0, 0]), fade);
+            if (!fade) {
+                this.drop(scene);
+                this.scene = undefined;
+            }
+        }
+        this.gl.flush();
+    }
+
+    /** Shows the copy of the picture, with the fade or without it. */
+    private present(scene: Surface, m: Mat, fade: Fade | undefined): void {
+        const {gl, canvas} = this;
         this.target(null, canvas.width, canvas.height);
         gl.disable(gl.BLEND);
-        for (const r of parts) {
-            // the canvas has its origin at the bottom
-            const m: Mat = [r[2] - r[0], 0, 0, r[1] - r[3], x0 + r[0], canvas.height - y0 - r[1]], uv = [r[0] / w, r[1] / h, r[2] / w, r[3] / h];
-            if (!fade) {
-                this.picturePart(scene.tex, m, IDENTITY_CX, uv);
-                continue;
-            }
+        if (fade) {
             const u = this.use(this.programs.fade);
             gl.uniform3f(u.fade, fade.level, this.last ? fade.old : 0, fade.white);
             gl.uniform1i(u.src, 1);
             gl.activeTexture(gl.TEXTURE1);
             gl.bindTexture(gl.TEXTURE_2D, this.last?.tex ?? scene.tex);
-            this.quad(u, scene.tex, m, uv);
-        }
+            this.quad(u, scene.tex, m, WHOLE);
+        } else this.picturePart(scene.tex, m);
         gl.enable(gl.BLEND);
-        gl.flush();
+    }
+
+    /** A copy of the picture on the canvas. */
+    private taken(w: number, h: number): Surface {
+        const {gl} = this, s = this.surface(w, h);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.fbo);
+        gl.blitFramebuffer(0, h, w, 0, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        return s;
     }
 
     /** Copies the last picture when a fade begins and frees the copy when it has gone dark. */
     private keepLast(fade: Fade | undefined, w: number, h: number): void {
-        const {scene, last} = this;
-        if (last && (!fade?.old || fade.keep || last.w !== w || last.h !== h)) {
-            this.drop(last);
+        if (this.last && (!fade?.old || fade.keep)) {
+            this.drop(this.last);
             this.last = undefined;
         }
-        if (!fade?.keep || scene?.w !== w || scene.h !== h) return;
-        this.last = this.surface(w, h);
-        this.blit(scene.fbo, this.last.fbo, w, h);
+        if (!fade?.keep || !this.ops) return;
+        // while the screen still fades, the canvas has the picture with that fade
+        this.last = this.scene ?? this.taken(w, h);
+        if (this.scene) this.scene = this.ops = undefined;
     }
 
     // ------------------------------------------------------------ bitmaps
@@ -805,7 +931,7 @@ export class Renderer {
         const r = cross([Math.floor(b[0]) - 1, Math.floor(b[1]) - 1, Math.ceil(b[2]) + 1, Math.ceil(b[3]) + 1], all);
         const fbo = r[0] < r[2] && r[1] < r[3] ? bmp.framebuffer(this) : undefined;
         if (!fbo) return;
-        this.paint(ops, r, {fbo, ...to}, r[0], r[1], [0, 0, 0, 0], true);
+        this.paint(ops, [r], [0, 0, 0, 0], () => this.target(fbo, to.w, to.h), [1, 0, 0, 1, 0, 0], true);
         bmp.touch(r);
     }
 
@@ -822,17 +948,16 @@ export class Renderer {
         gl.enable(gl.BLEND);
     }
 
-    read(fbo: WebGLFramebuffer, w: number, h: number): Uint8Array {
+    read(fbo: WebGLFramebuffer | null, w: number, h: number): Uint8Array {
         const {gl} = this, d = new Uint8Array(w * h * 4);
         this.target(fbo, w, h);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
         return d;
     }
 
-    /** The finished picture without the fade, for the tests. */
+    /** The picture on the canvas, for the tests. */
     pixels(): Uint8Array {
-        const s = this.scene!;
-        return this.read(s.fbo, s.w, s.h);
+        return this.read(null, this.canvas.width, this.canvas.height);
     }
 }
 

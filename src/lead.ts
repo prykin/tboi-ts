@@ -1,9 +1,9 @@
 // Shows Isaac one frame of the movie ahead of the rest. The game first moves everything with the speed of the frame before and reads
 // the keys only then, so a key moves Isaac one frame later. The speed after the keys is already known: the next frame will add it to
 // the position, unless something is in the way. Only the picture changes, the game does not notice.
-import {_root, raised} from "./flash/display";
+import {_root, copyOf, doorway, playCopy} from "./flash/display";
 import type {Node} from "./flash/display";
-import type {Mat} from "./flash/geom";
+import type {Box, Mat} from "./flash/geom";
 
 /** Where the walls of a room stop Isaac: left, top, right, bottom; the doors are in the middle of each wall. */
 const WALLS = [70, 150, 570, 410], CENTER = [320, 280], DOOR = 26;
@@ -26,45 +26,87 @@ function next(x: number, v: number, axis: 0 | 1, other: number): number {
     return Math.min(hi, Math.max(lo, x + v));
 }
 
-/** Isaac and his room in the last frame, to know where the picture has left him when the room changes. */
-let last: {room: Node; isaac: Node} | undefined;
-/** A walk to the next room: where Isaac was on the screen, how far the new room was away and how far he was from his place in it. */
-let passage: {room: Node; at: [number, number]; away: [number, number]; gap: [number, number] | undefined} | undefined;
+/** Where the lintels of the doors begin, and more than the size of a room for the sides without one: left, top, right, bottom. */
+const LINTEL = [30, 107, 610, 450], FAR = [-400, -400, 1040, 880];
+/** Frames until the game lets Isaac walk in the new room. */
+const WAIT = 21;
+
+/** Isaac and his room in the last frame, and how he looked in a door. */
+let last: {room: Node; isaac: Node; copy: Node | undefined} | undefined;
+/**
+ * A walk to the next room. All places are in twips of the new room, a place in the old one is `shift` less. `side` is the wall of the new
+ * room with the door.
+ */
+let passage: {room: Node; copy: Node; start: [number, number]; at: [number, number]; shift: [number, number]; side: number; frame: number} | undefined;
+
+/** The part of a room in front of the lintel of one door, in twips. */
+const front = (side: number): Box => FAR.map((v, i) => (i === side ? LINTEL[i] : v) * 20) as Box;
+
+/** The door Isaac stands in. */
+function door(m: Mat): number {
+    const p = [m[4] / 20, m[5] / 20];
+    for (const i of [0, 1] as const) if (Math.abs(p[1 - i] - CENTER[1 - i]) < DOOR + 10) {
+        if (p[i] < WALLS[i] - 1) return i;
+        if (p[i] > WALLS[i + 2] + 1) return i + 2;
+    }
+    return -1;
+}
 
 /**
- * The game takes Isaac away at one door and puts him to the opposite one while the rooms slide, he is missing for a frame and comes in
- * from the edge of the screen. In the picture he walks through the wall between the two doors as long as the rooms move, in front of the
- * picture of the old room that covers the new one.
+ * The game takes Isaac away at one door, puts him to the opposite one and lets him stand there for two thirds of a second, while the rooms
+ * slide. In the picture he walks through the wall between the two doors in that time: under the lintel of the old one, and out from under
+ * the lintel of the new one.
  */
 function pass(room: Node, isaac: Node): void {
+    const m = isaac.lead ?? isaac.m, frame: number = _root.a.fra;
     if (last && last.room !== room) {
-        const [r, i] = [last.room.before?.m, last.isaac.before?.m], away: [number, number] = [room.m[4], room.m[5]];
-        passage = r && i && Math.hypot(...away) > 300 * 20 ? {room, at: [r[4] + i[4], r[5] + i[5]], away, gap: undefined} : undefined;
-    }
-    last = {room, isaac};
-    raised.node = raised.above = undefined;
-    if (passage?.room !== room) return;
-    const {at, away} = passage, m = isaac.m, left = Math.hypot(room.m[4], room.m[5]) / Math.hypot(...away);
-    // in the first frame he has no place yet
-    const placed = m[4] !== 0 || m[5] !== 0;
-    if (placed) passage.gap ??= [at[0] - away[0] - m[4], at[1] - away[1] - m[5]];
-    const gap = passage.gap;
-    if (left === 0 || gap && Math.hypot(...gap) > 250 * 20) {
+        const from = last.isaac.before?.m, x = Math.sign(Math.round(room.m[4] / 6000)), y = Math.sign(Math.round(room.m[5] / 6000));
         passage = undefined;
-        return;
+        if (from && last.copy && Math.abs(x) + Math.abs(y) === 1) {
+            // the picture of the old room is 40 pixels closer than the new room above or below
+            const shift: [number, number] = [-x * 640 * 20, -y * 400 * 20], start: [number, number] = [from[4] + shift[0], from[5] + shift[1]];
+            passage = {room, copy: last.copy, start, at: start, shift, side: x ? 1 - x : 2 - y, frame: -1};
+        }
     }
-    raised.node = isaac;
-    raised.above = _root.olda?.__;
-    const to = isaac.lead ?? m;
-    isaac.lead = gap ? [m[0], m[1], m[2], m[3], to[4] + gap[0] * left, to[5] + gap[1] * left] : [m[0], m[1], m[2], m[3], at[0] - away[0], at[1] - away[1]];
-    isaac.from = isaac.before;
+    const side = passage?.room === room ? -1 : door(m);
+    last = {room, isaac, copy: side >= 0 ? copyOf(isaac) : undefined};
+    doorway.copy = doorway.room = undefined;
+    doorway.isaac = side >= 0 ? isaac : undefined;
+    doorway.area = side >= 0 ? front(side) : undefined;
+    if (passage?.room !== room) return;
+    if (frame >= WAIT || !isaac.visible) {
+        passage = undefined;
+        // he goes on from where the walk has ended
+        return pass(room, isaac);
+    }
+    const {copy, start, shift, at} = passage, axis = shift[0] ? 0 : 1, lintel = LINTEL[passage.side] * 20;
+    // the game puts him to his place at the end of the first frame and pushes him out of the lower wall in the last one
+    const to = [_root.playerx * 20, Math.min(_root.playery, WALLS[3] + 2) * 20], q = (frame + 1) / WAIT;
+    const place: [number, number] = q < 1 ? [start[0] + (to[0] - start[0]) * q, start[1] + (to[1] - start[1]) * q] : [m[4], m[5]];
+    // his feet are at his place, so he is hidden between the lintels a little further down than in the middle
+    const gate = (lintel + LINTEL[(passage.side + 2) % 4] * 20 + shift[axis]) / 2 + (axis ? 400 : 0), old = (place[axis] > gate) === (start[axis] > gate);
+    if (old && !_root.olda?._visible) {
+        // the rooms have changed without sliding
+        passage = undefined;
+        return pass(room, isaac);
+    }
+    const back = old ? shift : [0, 0], put = (p: [number, number]): Mat => [copy.m[0], copy.m[1], copy.m[2], copy.m[3], p[0] - back[0], p[1] - back[1]];
+    if (frame !== passage.frame) playCopy(copy);
+    copy.from = {m: put(at), cx: copy.cx, scripted: false};
+    copy.m = put(place);
+    passage.at = place;
+    passage.frame = frame;
+    doorway.isaac = isaac;
+    doorway.copy = copy;
+    doorway.room = old ? _root.olda?.__ : room;
+    doorway.area = front(old ? (passage.side + 2) % 4 : passage.side);
 }
 
 export function lead(): void {
     ahead();
     const isaac: Node | undefined = _root.a?.player?.__;
     if (isaac?.parent) pass(isaac.parent, isaac);
-    else last = passage = raised.node = raised.above = undefined;
+    else last = passage = doorway.isaac = doorway.copy = undefined;
 }
 
 function ahead(): void {
