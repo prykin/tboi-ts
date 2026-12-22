@@ -66,8 +66,17 @@ async function windowAndSaves() {
     check("F enters full screen", entered, await state());
     await page.waitForTimeout(500);
     await shot("full");
+    const cursor = () => page.evaluate(() => getComputedStyle(document.querySelector("#stage")).cursor);
+    await page.mouse.move(310, 310);
+    await page.mouse.move(330, 320);
+    const moved = await cursor(), hidden = await until(() => getComputedStyle(document.querySelector("#stage")).cursor === "none");
+    await page.mouse.move(350, 340);
+    const back = await until(() => getComputedStyle(document.querySelector("#stage")).cursor !== "none", undefined, 1500);
+    check("a resting cursor disappears in full screen", moved !== "none" && hidden && back, {moved, hidden, back});
     await pressF();
     check("F leaves it", await until(() => !document.fullscreenElement && !flash.display._root.so.data.full), await state());
+    await page.waitForTimeout(2500);
+    check("but not in a window", await cursor() !== "none", await cursor());
     await pressF();
     await until(() => document.fullscreenElement);
     await page.waitForTimeout(300);
@@ -207,14 +216,15 @@ try {
     check("nothing jumps while the keys are hammered", shaken.positions > 20000 && !shaken.wrong.length && shaken.pace.every(p => Math.abs(p - 30) < 0.5), shaken);
     const enemies = await page.evaluate(() => bot.parade());
     check("all enemies stay whole: alive, hurt and dying", enemies.checked > 300000 && !enemies.missing.length && !Object.keys(enemies.wrong).length, enemies);
-    const things = await page.evaluate(() => bot.things());
-    check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);
+    // before the check that gives Isaac all items, with these he walks faster
     const doors = await page.evaluate(async () => {
         bot.seed(3);
         await bot.level(1);
         return bot.doors(8);
     });
-    check("Isaac walks through doors", doors.passed > 3 && !doors.missing && !doors.jump, doors);
+    check("Isaac walks through doors", doors.passed > 3 && !doors.missing && doors.jump < 0.2 && !doors.over, doors);
+    const things = await page.evaluate(() => bot.things());
+    check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);
     const drawn = await page.evaluate(async () => {
         bot.seed(4);
         await bot.level(6);

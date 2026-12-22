@@ -42,7 +42,30 @@ export function leftFullScreen(): boolean {
     return left;
 }
 
+/** Milliseconds without a movement after which the cursor disappears in full screen. */
+const REST = 2000;
+
+function watchCursor(): void {
+    const page = document.documentElement, filled = matchMedia("(display-mode: fullscreen)");
+    let timer = 0, x = -1, y = -1;
+    const wake = () => {
+        page.classList.remove("rest");
+        clearTimeout(timer);
+        if (document.fullscreenElement || filled.matches) timer = window.setTimeout(() => page.classList.add("rest"), REST);
+    };
+    // browsers report a movement also when only the page under the cursor has changed
+    window.addEventListener("pointermove", e => {
+        if (e.clientX === x && e.clientY === y) return;
+        [x, y] = [e.clientX, e.clientY];
+        wake();
+    });
+    window.addEventListener("pointerdown", wake);
+    document.addEventListener("fullscreenchange", wake);
+    filled.addEventListener("change", wake);
+}
+
 export function watchFullScreen(): void {
+    watchCursor();
     // Escape pauses the game. Where the browser allows it, Escape has to be held to leave full screen.
     const keyboard: {lock?(keys: string[]): Promise<void>; unlock?(): void} | undefined = (navigator as any).keyboard;
     document.addEventListener("fullscreenchange", () => {
