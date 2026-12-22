@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "The Binding of Isaac (Flash, ActionScript 2.0) running in the browser on TypeScript",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "ffdec:build": "docker build -t tboi-ffdec tools/ffdec",
     "ffdec:xml": "tools/ffdec/ffdec.sh -swf2xml /in/tboi.swf /out/tboi.xml",
