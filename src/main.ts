@@ -39,6 +39,7 @@ async function main(): Promise<void> {
     if (audio.state !== "running" && !params.has("nowait")) {
         message.textContent = "Click to start";
         await firstGesture();
+        message.textContent = "Loading sounds";
         await sounds;
         await audio.resume();
     }

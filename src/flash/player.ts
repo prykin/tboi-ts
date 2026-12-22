@@ -27,15 +27,15 @@ function fit(canvas: HTMLCanvasElement): void {
 let hovered: ButtonNode | undefined;
 let pressed: ButtonNode | undefined;
 
-/** Topmost button under a point given in the coordinates of `c`. */
-function buttonAt(c: Container, x: number, y: number): ButtonNode | undefined {
-    for (let i = c.children.length - 1; i >= 0; i--) {
-        const n = c.children[i];
-        if (!(n instanceof Container) || !n.visible) continue;
-        const m = invert(n.m);
-        if (!m) continue;
-        const px = m[0] * x + m[2] * y + m[4], py = m[1] * x + m[3] * y + m[5];
-        const found = n instanceof ButtonNode ? n.hitArea(px, py) ? n : undefined : buttonAt(n, px, py);
+/** Topmost button inside `n` under a point given in the coordinates of its parent. */
+function buttonAt(n: Node, x: number, y: number): ButtonNode | undefined {
+    if (!(n instanceof Container) || !n.visible) return undefined;
+    const m = invert(n.m);
+    if (!m) return undefined;
+    const px = m[0] * x + m[2] * y + m[4], py = m[1] * x + m[3] * y + m[5];
+    if (n instanceof ButtonNode) return n.hitArea(px, py) ? n : undefined;
+    for (let i = n.children.length - 1; i >= 0; i--) {
+        const found = buttonAt(n.children[i], px, py);
         if (found) return found;
     }
     return undefined;
@@ -100,6 +100,12 @@ function keyPress(c: Container, key: string): boolean {
     return false;
 }
 
+/** Some browsers report no key code for letters of a non-Latin layout, the position of the key is used then. */
+function keyCode(e: KeyboardEvent): number {
+    if (e.keyCode && e.keyCode !== 229) return e.keyCode;
+    return /^(Key|Digit).$/.test(e.code) ? e.code.charCodeAt(e.code.length - 1) : 0;
+}
+
 const KEY_NAMES: Record<number, string> = {13: "Enter", 27: "Escape", 32: "Space"};
 
 function listen(canvas: HTMLCanvasElement): void {
@@ -126,17 +132,18 @@ function listen(canvas: HTMLCanvasElement): void {
     canvas.addEventListener("pointercancel", () => mouse(canvas, false));
     canvas.addEventListener("contextmenu", e => e.preventDefault());
     window.addEventListener("keydown", e => {
-        if (e.metaKey || e.ctrlKey && e.keyCode !== 17) return;
+        const code = keyCode(e);
+        if (e.metaKey || e.ctrlKey && code !== 17) return;
         // the page must not scroll or lose focus
         if (!/^F\d+$/.test(e.key)) e.preventDefault();
-        setKey(e.keyCode, true);
-        const name = KEY_NAMES[e.keyCode];
+        setKey(code, true);
+        const name = KEY_NAMES[code];
         if (name) {
             keyPress(rootNode, name);
             runActions();
         }
     });
-    window.addEventListener("keyup", e => setKey(e.keyCode, false));
+    window.addEventListener("keyup", e => setKey(keyCode(e), false));
     window.addEventListener("blur", releaseKeys);
 }
 
