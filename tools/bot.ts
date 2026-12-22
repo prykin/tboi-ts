@@ -238,8 +238,8 @@ let displayTime = 1e6;
 
 /**
  * Walks and shoots left and right as fast as fingers can and checks every picture: each object has to be where the last frames of the
- * movie took it ("strayed"), and on the way from its place in the picture before to its new place ("jumped"). The time is made up, so
- * neither the speed of the machine nor its display matters.
+ * movie took it ("strayed") and on the way from its place in the picture before to its new place ("jumped"), and no tear may come up from
+ * the floor ("rose"). The time is made up, so neither the speed of the machine nor its display matters.
  */
 export async function shake(pictures = 1200, hz = 120): Promise<any> {
     const {display, stats, control, advance} = f(), {tween} = display;
@@ -307,6 +307,9 @@ export async function shake(pictures = 1200, hz = 120): Promise<any> {
                 e.px = Math.max(e.px, Math.round(px * 10) / 10);
             };
             note("strayed", outside(w));
+            // tears fall to the floor, they never rise from it
+            const d = n.object?.s === 2 && n.object.d?.__;
+            if (d) note("rose", Math.max(0, (d.shownMatrix()[5] - d.m[5]) / 20 - 8));
             if (old) note("jumped", outside([old.at, old.to, [to[4], to[5]]]));
         }
         shown = picture;
@@ -316,4 +319,39 @@ export async function shake(pictures = 1200, hz = 120): Promise<any> {
     control.ticked = ticked;
     for (const k of [...held]) key(k, false);
     return {enemies, checked, wrong, framesPerSecond: +((stats.frames - first) / (pictures / hz)).toFixed(1)};
+}
+
+/**
+ * Lets the game cut to black and come back on a made up display of 120 Hz. Returns the brightness before, at the darkest and at the end,
+ * and the largest step between two pictures.
+ */
+export function fade(): {before: number; darkest: number; after: number; step: number} {
+    const {display, clock, step: frame, render} = f(), canvas = document.querySelector<HTMLCanvasElement>("#stage")!, now = clock.now;
+    const g = Object.assign(document.createElement("canvas"), {width: 64, height: 48}).getContext("2d", {willReadFrequently: true})!;
+    const bright = () => {
+        g.drawImage(canvas, 0, 0, 64, 48);
+        const d = g.getImageData(0, 0, 64, 48).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+        return sum / (64 * 48 * 3);
+    };
+    let t = now();
+    clock.now = () => t;
+    const go = () => {
+        t += 1000 / 30;
+        frame();
+    };
+    for (let i = 0; i < 90; i++) go();
+    render(1);
+    const shown = [bright()];
+    display.queueAction(root().__, ($: any) => $.darky(120));
+    for (let i = 0; i < 70; i++) {
+        go();
+        for (let k = 1; k <= 4; k++) {
+            render(k / 4);
+            shown.push(bright());
+        }
+    }
+    clock.now = now;
+    return {before: shown[0], darkest: Math.min(...shown), after: shown.at(-1)!, step: Math.max(...shown.slice(1).map((v, i) => Math.abs(v - shown[i])))};
 }

@@ -205,6 +205,8 @@ try {
         return {pictures: 3600, positions: runs.reduce((n, r) => n + r.checked, 0), wrong: runs.map(r => r.wrong).filter(w => Object.keys(w).length), pace: runs.map(r => r.framesPerSecond)};
     });
     check("nothing jumps while the keys are hammered", shaken.positions > 20000 && !shaken.wrong.length && shaken.pace.every(p => Math.abs(p - 30) < 0.5), shaken);
+    const faded = await page.evaluate(() => bot.fade());
+    check("the screen fades softly", faded.before > 10 && faded.darkest < 1 && Math.abs(faded.after - faded.before) < 5 && faded.step < 8, faded);
     const report = await page.evaluate(() => {
         bot.seed(11);
         return bot.tour([1, 4, 8], {frames: 60, items: 3, shot: () => flash.render()});
