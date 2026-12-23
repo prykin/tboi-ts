@@ -1,5 +1,5 @@
 // The player: fixed frame rate of the movie, pictures at the rate of the display, stage scaling, mouse and keyboard.
-import {ButtonNode, Container, createRoot, DOWN, OVER, queueAction, rootNode, runActions, settle, tick, tween, UP} from "./display";
+import {ButtonNode, Container, createRoot, DOWN, HIT, OVER, queueAction, rootNode, runActions, scripts, settle, tick, tween, UP} from "./display";
 import type {Node} from "./display";
 import {invert} from "./geom";
 import type {Mat} from "./geom";
@@ -41,7 +41,7 @@ function buttonAt(n: Node, x: number, y: number): ButtonNode | undefined {
     const m = invert(n.m);
     if (!m) return undefined;
     const px = m[0] * x + m[2] * y + m[4], py = m[1] * x + m[3] * y + m[5];
-    if (n instanceof ButtonNode) return n.hitArea(px, py) ? n : undefined;
+    if (n instanceof ButtonNode) return n.enabled && n.hitArea(px, py) ? n : undefined;
     for (let i = n.children.length - 1; i >= 0; i--) {
         const found = buttonAt(n.children[i], px, py);
         if (found) return found;
@@ -50,7 +50,10 @@ function buttonAt(n: Node, x: number, y: number): ButtonNode | undefined {
 }
 
 function updateHover(canvas: HTMLCanvasElement): void {
-    if (hovered?.removed) hovered = undefined;
+    if (hovered?.removed) {
+        hovered = undefined;
+        canvas.style.cursor = "default";
+    }
     if (pressed?.removed) pressed = undefined;
     const now = buttonAt(rootNode, input.x * 20, input.y * 20), old = hovered;
     if (now === old) return;
@@ -70,7 +73,9 @@ function updateHover(canvas: HTMLCanvasElement): void {
         now?.setState(OVER);
         now?.dispatch("rollOver");
     }
-    canvas.style.cursor = now ? "pointer" : "default";
+    // a button that shows nothing and has no script only keeps the mouse away from what is below it
+    const cover = now?.def.r.every(r => r.s === HIT) && !scripts.buttons.has(now.id);
+    canvas.style.cursor = now && !cover ? "pointer" : "default";
 }
 
 function mouse(canvas: HTMLCanvasElement, down?: boolean): void {

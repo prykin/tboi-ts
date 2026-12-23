@@ -109,7 +109,7 @@ async function windowAndSaves() {
     await skip(110); // the game ignores a lost focus for its first 100 frames
     check("the game follows when the browser leaves it", await until(() => !flash.display._root.so.data.full, undefined, 60000), await state());
 
-    // a start in full screen has to wait for an input
+    // the save remembers full screen when the tab is closed in it, the page starts in its window all the same
     await page.evaluate(() => flash.display._root.so.data.full = true);
     await page.reload();
     await until(() => window.flash || document.querySelector("#message")?.textContent === "Click to start", undefined, 60000);
@@ -117,12 +117,78 @@ async function windowAndSaves() {
     await ready();
     await page.waitForTimeout(500);
     await page.mouse.click(300, 300);
-    check("a saved full screen comes back", await until(() => document.fullscreenElement), await state());
-    await page.evaluate(() => {
-        flash.display._root.so.data.full = false;
-        flash.display.queueAction(flash.display.rootNode, $ => $.fullf());
+    await page.waitForTimeout(500);
+    const start = await state();
+    check("the game starts in the window", !start.element && !start.full, start);
+
+    // the options and Delete Save
+    const menu = await page.evaluate(() => {
+        const {display} = flash, root = display._root, run = f => display.queueAction(display.rootNode, f), steps = n => {
+            for (let i = 0; i < n; i++) flash.step();
+        };
+        flash.control.paused = true;
+        run($ => $.gotoAndStop(5));
+        steps(30);
+        run($ => $.men.men.pos = 5);
+        steps(60);
+        // the topmost button in the middle of another one: Controls lies below the area around the paper that closes the options
+        const find = (n, id) => n.id === id ? n : (n.children ?? []).reduce((r, c) => r ?? find(c, id), undefined);
+        const hits = (id, below, x = 1600, y = 400) => {
+            const b = find(root.paus.__, id), inv = m => {
+                const d = m[0] * m[3] - m[1] * m[2];
+                return (u, v) => [(m[3] * (u - m[4]) - m[2] * (v - m[5])) / d, (m[0] * (v - m[5]) - m[1] * (u - m[4])) / d];
+            };
+            const o = find(root.paus.__, below).m;
+            return b.hitArea(...inv(b.m)(o[0] * x + o[2] * y + o[4], o[1] * x + o[3] * y + o[5]));
+        };
+        const covered = hits(1308, 1305), itself = hits(1305, 1305);
+        // Back of the control options covers itself but not the grey ON for the gamepad
+        run(() => root.paus.gotoAndStop(8));
+        steps(1);
+        const back = [hits(1386, 1386, 700, 500), !hits(1386, 1309, 400, 200)].every(Boolean);
+        run(() => root.paus.gotoAndStop(5));
+        steps(1);
+        const grey = ["bq0", "bq1", "bq2", "bq3", "r1", "r6"].every(n => root.paus[n]) && !root.paus.r1.as;
+        // Delete Save
+        root.so.data.cols[5] = root.so.data.cols[6] = true;
+        run($ => $.men.men.fra = 1);
+        steps(2);
+        const before = root.itex2, secrets = () => find(root.men.__, 7266).enabled;
+        root.lockor.unshift(19);
+        steps(1);
+        const found = secrets();
+        run($ => $.men.men.pos = 2);
+        find(root.men.__, 7262).object.gotoAndStop(2);
+        steps(2);
+        find(root.men.__, 1382).dispatch("release");
+        steps(3);
+        return {covered, itself, back, grey, found, none: !secrets(), before, after: root.itex2, deleted: !root.so.data.cols.some(Boolean)};
     });
-    await until(() => !document.fullscreenElement);
+    check("Controls can be clicked, detail and resolutions are grey", menu.itself && !menu.covered && menu.back && menu.grey, menu);
+    check("View found secrets is grey without secrets", menu.found && menu.none, menu);
+    check("Delete Save clears the statistics", menu.before === 2 && menu.after === 0 && menu.deleted, menu);
+    // the character page with nobody but Isaac: the arrow keys work, Random starts a game with him
+    const random = await page.evaluate(() => {
+        const {display} = flash, run = f => display.queueAction(display.rootNode, f), real = flash.clock.now;
+        let time = real();
+        // the fade to the game goes by the clock
+        const steps = n => {
+            for (let i = 0; i < n; i++, time += 1000 / 30) flash.step();
+        };
+        flash.clock.now = () => time;
+        run($ => $.men.men.pos = 3);
+        steps(60);
+        const {cha} = display._root.men.men, characters = cha.rand.length;
+        run(() => cha.rander());
+        steps(1);
+        const chosen = cha.skiner;
+        let n = 0;
+        while (display._root._currentframe !== 2 && n++ < 3000) steps(1);
+        flash.clock.now = real;
+        return {characters, chosen, frame: display._root._currentframe, isaac: display._root.skiner};
+    });
+    check("Random with one character starts a game", random.characters === 1 && random.chosen === 0 && random.frame === 2 && random.isaac === 0, random);
+    await open();
 
     // progress; aloc() is what the game calls on a pause and on entering a room to prepare serial.txt
     await page.evaluate(() => {

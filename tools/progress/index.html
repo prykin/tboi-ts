@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Test progress</title>
+    <link rel="icon" href="data:,">
+</head>
+<body>
+<!-- For testing the menu: npm run dev, then open /tools/progress/. Adds two characters and five items to the progress of this browser
+     and opens the game. Nothing is taken away. ?add=1,2,19 picks others, the numbers are those of `acnam` in src/game/root.ts. -->
+<script type="module">
+    import {SharedObject} from "/src/flash/system.ts";
+
+    const add = new URLSearchParams(location.search).get("add") ?? "1,2,19,20,27,28,30";
+    const so = SharedObject.getLocal("so", "/"), {data} = so;
+    // unlocked, already announced, and the order of "View found secrets"
+    for (const k of ["lock", "ulock", "lockor"]) data[k] ??= [];
+    for (const n of add.split(",").map(Number).filter(n => n > 0)) {
+        data.lock[n] = data.ulock[n] = true;
+        if (!data.lockor.some(x => Number(x) === n)) data.lockor.unshift(n);
+    }
+    so.flush();
+    location.replace("/");
+</script>
+</body>
+</html>

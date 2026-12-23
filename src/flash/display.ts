@@ -739,6 +739,8 @@ export const UP = 1, OVER = 2, DOWN = 4, HIT = 8;
 export class ButtonNode extends Container {
     readonly def: ButtonDef;
     state = 0;
+    /** The mouse does not notice a button that is switched off. */
+    enabled = true;
 
     constructor(id: number, def: ButtonDef) {
         super(id);

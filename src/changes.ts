@@ -1,0 +1,140 @@
+// What this version does differently from the original game on purpose. `src/game` stays as it was generated, its scripts are wrapped here.
+import {_root, HIT, scripts} from "./flash/display";
+import type {ButtonNode} from "./flash/display";
+import {IDENTITY_CX, invert, mul} from "./flash/geom";
+import type {Cx, Mat} from "./flash/geom";
+import {assets, IDENTITY} from "./flash/library";
+import type {PlaceCmd, SpriteDef} from "./flash/library";
+import {STRIDE} from "./flash/pack";
+import {SharedObject} from "./flash/system";
+
+/** Changes the opacity of vertices, the callback gets their place in twips. */
+function editAlpha(id: number, alpha: (x: number, y: number, a: number) => number): void {
+    const mesh = assets.meshes[id];
+    mesh.edit = ({vertices, positions}) => {
+        for (let i = 0, a = STRIDE - 1; a < vertices.length; i += 4, a += STRIDE)
+            vertices[a] = alpha(positions[i] * mesh.s, positions[i + 1] * mesh.s, vertices[a]);
+    };
+}
+
+/** The colour of what can not be changed, as light as the choices that are not taken. */
+const GREY: Cx = [1, 1, 1, 0.5, 0, 0, 0, 0];
+
+/**
+ * Detail and Fullscreen Resolutions mean nothing in a browser: the picture is always smooth and as large as the screen. Both rows of the
+ * options are grey, show no choice and can not be clicked.
+ */
+function greyOptions(): void {
+    const {chars} = assets.library, sprite = (id: number) => chars[id] as SpriteDef;
+    const named = (frame: SpriteDef["f"][0], name: RegExp) => frame.filter((c): c is PlaceCmd => "n" in c && name.test(c.n ?? ""));
+    // the four levels of detail, the frame for the chosen one looks like the other one
+    for (const id of [1323, 1329, 1335, 1341]) {
+        const {f} = sprite(id);
+        f[0] = f[1].filter(c => c.k !== "-");
+        f[1] = [];
+    }
+    for (const id of [1322, 1328, 1334, 1340, 1347]) {
+        const b = chars[id];
+        if (b.t === "button") b.r = b.r.filter(r => !(r.s & HIT));
+    }
+    // the resolutions: without the line under the chosen one, as light as the levels of detail
+    const [resolution] = sprite(1355).f, [line] = named(resolution, /^as$/);
+    resolution.splice(resolution.indexOf(line), 1);
+    for (const c of named(sprite(1422).f[4], /^r\d$/)) c.x = GREY;
+    // the names of both rows are in one drawing with those of the other options below them
+    editAlpha(1306, (_, y, a) => y < 2400 ? a >> 1 : a);
+
+    // the key I changed the detail
+    const root = scripts.clips.get(0)!;
+    scripts.clips.set(0, {
+        ...root,
+        1($) {
+            root[1]($);
+            const qua = $.qua;
+            $.qua = (level?: string) => level && qua(level);
+        },
+    });
+}
+
+/** The original says "Game Pad?: use JoyToKey (Google it!)" in its control options. Gamepads work here, so it is a grey ON like the others. */
+function gamepadOn(): void {
+    editAlpha(1385, (x, y, a) => x > 4100 && y > 3900 && y < 4650 && a === 255 || x > 4400 && x < 7120 && y > 4570 && y < 5090 ? 0 : a);
+    const {f} = assets.library.chars[1422] as SpriteDef;
+    // 1309 is the ON of Lefty Flip and Azerty
+    f[7].push({d: 24, c: 1309, m: [1.0709686, 0.023239136, 0, 1.0709686, 4140, 3950], x: GREY, r: 7});
+    f[8].unshift({k: "-", d: 24});
+
+    // Back takes the clicks around the paper as it does in the options, but here its area lay across the paper, also over the ON.
+    // Turned over it fits: the hole for the paper is in the place of the paper, and 1346, a rectangle, covers the word itself.
+    const back = assets.library.chars[1386], [placed] = f[7].filter((c): c is PlaceCmd => "c" in c && c.c === 1386);
+    if (back.t !== "button") return;
+    back.r = back.r.filter(r => !(r.s & HIT));
+    back.r.push({s: HIT, c: 1307, d: 1, m: mul(invert(placed.m as Mat)!, [0.7114, 0.2553, 0.2553, -0.7114, 584, 5417])});
+    back.r.push({s: HIT, c: 1346, d: 1, m: [1.3355, 0, 0, 1.7776, 255, -256]});
+}
+
+/** The buttons of the main menu lie below the options, the control options and the challenges and took the clicks on the paper: START and Stats. */
+function closePaper(): void {
+    const {chars} = assets.library, {f} = chars[1422] as SpriteDef, id = 100000, d = 2;
+    // a button without a script that shows nothing, 1346 is a rectangle
+    chars[id] = {t: "button", r: [{s: HIT, c: 1346, d: 1, m: [12, 0, 0, 20, 0, -5000]}]};
+    f[4].push({d, c: id, m: IDENTITY, r: 4});
+    f[5].unshift({k: "-", d});
+    f[7].push({d, c: id, m: IDENTITY, r: 7});
+}
+
+/** "View found secrets" does nothing as long as there are none, so it is grey until the first one. */
+function greySecrets(): void {
+    const menu = scripts.clips.get(7272)!;
+    scripts.clips.set(7272, {
+        ...menu,
+        1($) {
+            menu[1]($);
+            const frame = $.onEnterFrame, button = $.__.children.find(n => n.id === 7266) as ButtonNode;
+            $.onEnterFrame = function () {
+                frame.call($);
+                button.enabled = _root.lockor?.length > 0;
+                button.cx = button.enabled ? IDENTITY_CX : GREY;
+            };
+        },
+    });
+}
+
+/** Called before the first frame of the movie. */
+export function applyChanges(): void {
+    // The game remembers full screen, also when the tab was closed in it. A page should not take the whole screen with the first click.
+    const {data} = SharedObject.getLocal("so", "/");
+    if (data.full) data.full = false;
+    // the game picks the resolution that suits the screen
+    delete data.res;
+    greyOptions();
+    gamepadOn();
+    closePaper();
+    greySecrets();
+
+    // With nobody but Isaac unlocked Random did nothing, and since it counted as done, the arrow keys did not change the character any more.
+    // Now it starts a game with him.
+    const page = scripts.clips.get(7160)!;
+    scripts.clips.set(7160, {
+        ...page,
+        1($) {
+            page[1]($);
+            const rander = $.rander;
+            $.rander = function () {
+                if (!($.rand?.length > 1)) $.rand = [0, 0];
+                rander();
+            };
+        },
+    });
+
+    // The menu counts deaths, items, secrets and endings once, in its second frame. Delete Save cleared the progress, but Stats and
+    // Collection kept showing the old one until the menu was opened again.
+    scripts.buttons.set(1382, scripts.buttons.get(1382)!.map(b => ({
+        ...b,
+        run($) {
+            b.run($);
+            const menu = _root.men?.men;
+            if (menu) menu.fra = 1;
+        },
+    })));
+}

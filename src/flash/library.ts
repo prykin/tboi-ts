@@ -42,7 +42,11 @@ export type PaintDef = {k: "gradient"; radial: boolean; m: number[]; stops: [num
 
 /** paint (-1 for vertex colours), vertex count, index count, place in the packed geometry */
 export type MeshPart = [number, number, number, number];
-export interface Mesh { s: number; p: MeshPart[]; f?: PaintDef[] }
+export interface Mesh {
+    s: number; p: MeshPart[]; f?: PaintDef[];
+    /** Changes the mesh each time it is unpacked, see src/changes.ts. */
+    edit?(g: Geometry): void;
+}
 
 export interface Library {
     stage: {width: number; height: number; fps: number; background: number[]};
@@ -121,6 +125,7 @@ export function unpack(mesh: Mesh): Geometry {
         v += count;
         i += length;
     }
+    mesh.edit?.(g);
     unpacked.set(mesh, g);
     unpackedBytes += vertices.byteLength + indices.byteLength;
     for (const [m, old] of unpacked) {

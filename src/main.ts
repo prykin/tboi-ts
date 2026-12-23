@@ -10,6 +10,7 @@ import {buttons} from "./game/buttons";
 import {clips} from "./game/clips";
 import {game} from "./game/game";
 import {root} from "./game/root";
+import {applyChanges} from "./changes";
 import {fade, fadeTicked} from "./fade";
 import {pollGamepads} from "./gamepad";
 import {lead} from "./lead";
@@ -38,6 +39,7 @@ async function main(): Promise<void> {
     scripts.clips.set(6765, game);
     for (const [id, s] of Object.entries(clips)) scripts.clips.set(Number(id), s);
     for (const [id, s] of Object.entries(buttons)) scripts.buttons.set(Number(id), s);
+    applyChanges();
     const renderer = createRenderer(canvas);
     const audio = createAudio();
     const sounds = preloadSounds();

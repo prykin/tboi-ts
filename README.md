@@ -83,6 +83,7 @@ progress from `serial.txt`.
 
 ## Checking against the original
 
+- http://localhost:5173/tools/progress/ adds two characters and five items to the progress of the browser and opens the game.
 - http://localhost:5173/tools/oracle/ runs the original SWF in [Ruffle](https://ruffle.rs) for a side-by-side comparison.
 - `tools/bot.ts` is a smoke test for the browser console of the dev server, faster than real time and with repeatable random numbers:
 
@@ -109,8 +110,14 @@ progress from `serial.txt`.
 - Steam achievements have no effect.
 - Exit Game closes the tab, but browsers allow that only if a link or a script has opened it. In other tabs the game stops, says that the tab
   can be closed, and starts again with a click.
+- The game always starts in the window, even if the tab was closed in full screen.
+- Random starts a game with Isaac while nobody else is unlocked. In the original it does nothing then and blocks the arrow keys.
+- Delete Save also clears the numbers on the pages Stats and Collection. The original shows the old ones until the menu is opened again.
+- "View found secrets" is grey as long as there are none. The paper of the options lets no clicks through to the main menu below it.
+- The control options say that the gamepad is on instead of pointing to JoyToKey.
 - Browsers leave full screen with Esc. Chrome and Edge let the game have Esc for its pause, there it has to be held to leave.
 - The floor, walls and blood are bitmaps of four times the size of the room instead of the size of the window, so that they stay sharp in a
   large window. The game does the same when it runs outside of its Steam shell. On the graphics card they are as large as the screen needs.
-- `_quality` is stored but does not change the rendering, it is always antialiased.
+- `_quality` is stored but does not change the rendering, it is always antialiased. Detail and Fullscreen Resolutions in the options are
+  grey for that reason and can not be changed: the page always draws in the resolution of the screen.
 - Browsers do not play sound before the first click or key press, so the game waits for it.
