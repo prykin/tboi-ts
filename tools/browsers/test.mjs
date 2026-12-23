@@ -56,6 +56,30 @@ const shot = async file => writeFileSync(`/out/${name}-${file}.png`, Buffer.from
     return document.querySelector("#stage").toDataURL("image/png");
 })).split(",")[1], "base64"));
 
+/** Exit Game closes a tab that was opened by a link or a script. Browsers keep the others, there it has to stop the game and say so. */
+async function exit() {
+    const leave = p => p.evaluate(() => {
+        flash.display.queueAction(flash.display.rootNode, () => flash.display._root.nooo());
+        flash.control.paused = false;
+        flash.step();
+    }).catch(() => {});
+    const [tab] = await Promise.all([context.waitForEvent("page"), page.evaluate(() => {
+        flash.control.paused = true;
+        window.open("/?nowait");
+    })]);
+    await tab.waitForFunction(() => window.flash?.display._root?.nooo, undefined, {timeout: 60000});
+    const closes = tab.waitForEvent("close", {timeout: 20000}).then(() => true, () => false);
+    await leave(tab);
+    check("Exit Game closes a tab opened by a link", await closes);
+    const gone = page.waitForEvent("close", {timeout: 3000}).then(() => true, () => false);
+    await leave(page);
+    if (await gone) return check("Exit Game closes the first tab too", true);
+    const left = await page.evaluate(() => ({text: document.querySelector("#message")?.textContent, hidden: document.querySelector("#stage").hidden, sound: flash.audio.state}));
+    await page.mouse.click(300, 300);
+    const again = await until(() => !window.flash || !flash.control.over, undefined, 60000);
+    check("Exit Game stops the game where the tab has to stay, a click starts it again", /close this tab/.test(left.text) && left.hidden && left.sound !== "running" && again, left);
+}
+
 async function windowAndSaves() {
     const state = () => page.evaluate(() => ({
         element: !!document.fullscreenElement, full: !!flash.display._root.so.data.full, scale: flash.display._root._xscale,
@@ -240,6 +264,7 @@ try {
     await shot("last");
     check("tour with the bot", report.every(x => !x.failed) && !(await page.evaluate(() => bot.errors.length)), report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms, slowest frame ${x.worst} ms`).join("; "));
     check("no errors in the console", !problems.length, problems.slice(0, 5));
+    await exit();
 } catch (e) {
     check("test", false, String(e.stack ?? e).slice(0, 600));
     await page.screenshot({path: `/out/${name}-failed.png`}).catch(() => {});

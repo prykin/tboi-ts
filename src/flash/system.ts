@@ -1,7 +1,7 @@
 // Key, Mouse, SharedObject, fscommand and the MDM Zinc wrapper the Steam build runs in.
 import {MovieClip} from "./movieclip";
 import {load, remove, save} from "./storage";
-import {form, setFullScreen, setMode} from "./window";
+import {closeWindow, form, setFullScreen, setMode} from "./window";
 
 /** Keys as the scripts see them, this changes only between two frames of the movie. */
 const down = new Set<number>();
@@ -142,6 +142,7 @@ export const mdm = {
         path: "",
         exit(): void {
             flushSharedObjects();
+            closeWindow();
         },
         restore(): void {},
         onAppChangeFocus: undefined as ((e: {focus: string}) => void) | undefined,

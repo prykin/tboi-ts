@@ -37,6 +37,20 @@ function sync(): void {
     else if (navigator.userActivation?.isActive !== false) document.documentElement.requestFullscreen?.({navigationUI: "hide"})?.catch(() => {});
 }
 
+let closed: (() => void) | undefined;
+
+/** `f` is called when the game has closed its window. */
+export function onClose(f: () => void): void {
+    closed = f;
+}
+
+/** Browsers close a tab only if a link or a script has opened it. In other ones the page stays and has to say that the game is over. */
+export function closeWindow(): void {
+    setFullScreen(false);
+    closed?.();
+    window.close();
+}
+
 /** The game goes back to its window when it hears that it lost the focus; it ignores that for the first seconds, so this may be true for long. */
 export function leftFullScreen(): boolean {
     return left;

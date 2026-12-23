@@ -163,6 +163,8 @@ function listen(canvas: HTMLCanvasElement): void {
 export const stats = {fps: 0, ticks: 0, script: 0, render: 0, shown: 1, frames: 0};
 export const control = {
     paused: false,
+    /** The game has closed its window, nothing starts it again. */
+    over: false,
     /** Called in front of every picture, for devices that have to be asked for their state. */
     poll: undefined as (() => void) | undefined,
     /** Called after every frame of the movie. */
@@ -263,12 +265,10 @@ export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
             releaseKeys();
             flushSharedObjects();
             void audio.suspend();
-        } else {
-            void audio.resume();
-        }
+        } else wake();
     });
     // the browser may have refused or interrupted the sound
-    const wake = () => audio.state !== "running" && void audio.resume();
+    const wake = () => !control.over && audio.state !== "running" && void audio.resume();
     window.addEventListener("pointerdown", wake);
     window.addEventListener("keydown", wake);
     window.addEventListener("pagehide", flushSharedObjects);

@@ -102,11 +102,13 @@ progress from `serial.txt`.
 
   `LOOP_GUARD=1 npm run dev` turns endless loops in the game code into errors, otherwise they hang the page.
 - `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: start by a click, sound, saves, full screen, cursor, the
-  bot. Screenshots are written to `extracted/browsers`.
+  bot, Exit Game. Screenshots are written to `extracted/browsers`.
 
 ## Known differences
 
 - Steam achievements have no effect.
+- Exit Game closes the tab, but browsers allow that only if a link or a script has opened it. In other tabs the game stops, says that the tab
+  can be closed, and starts again with a click.
 - Browsers leave full screen with Esc. Chrome and Edge let the game have Esc for its pause, there it has to be held to leave.
 - The floor, walls and blood are bitmaps of four times the size of the room instead of the size of the window, so that they stay sharp in a
   large window. The game does the same when it runs outside of its Steam shell. On the graphics card they are as large as the screen needs.

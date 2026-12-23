@@ -5,6 +5,7 @@ import {advance, control, play, render, stats, step} from "./flash/player";
 import {createRenderer} from "./flash/render";
 import {createAudio, preloadSounds} from "./flash/sound";
 import * as display from "./flash/display";
+import {onClose} from "./flash/window";
 import {buttons} from "./game/buttons";
 import {clips} from "./game/clips";
 import {game} from "./game/game";
@@ -61,6 +62,15 @@ async function main(): Promise<void> {
         fadeTicked();
     };
     control.fade = fade;
+    onClose(() => {
+        control.paused = control.over = true;
+        void audio.suspend();
+        canvas.hidden = true;
+        message.textContent = "The game is saved, you can close this tab. Click to play again";
+        document.body.append(message);
+        // not the second click of a double click on the button of the game
+        setTimeout(() => window.addEventListener("pointerdown", () => location.reload()), 500);
+    });
     play(canvas, audio);
     setInterval(() => fps.textContent = control.paused ? "" : `${Math.round(stats.fps)} fps, logic ${Math.round(stats.ticks)}`, 500);
     // Draws the floor, walls and blood at four times the size. The game does this itself outside of its Windows shell; inside it the
