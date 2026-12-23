@@ -123,6 +123,7 @@ progress from `serial.txt`.
   shoot. The same buttons skip the intro, the screens in front of a boss and the endings.
 - With two opposite keys for shooting the one pressed last counts. In the original Isaac stops shooting.
 - Delete Save also clears the numbers on the pages Stats and Collection. The original shows the old ones until the menu is opened again.
+- "View found secrets" shows Magdalene. The original has the last unlock in place of her until it is started again.
 - "View found secrets" is grey as long as there are none. The paper of the options lets no clicks through to the main menu below it.
 - The control options say that the gamepad is on instead of pointing to JoyToKey.
 - Browsers leave full screen with Esc. Chrome and Edge let the game have Esc for its pause, there it has to be held to leave.

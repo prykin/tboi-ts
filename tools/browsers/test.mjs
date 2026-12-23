@@ -433,8 +433,11 @@ async function menus() {
         const {lockor, men, unl2} = flash.display._root;
         return `${men.men.ax} ${lockor[men.men.ax] === unl2.d?._currentframe}`;
     }), seen = [];
-    // not the first one: its picture jumps to the last secret of the session, in the original too
-    await page.evaluate(() => flash.display._root.lockor.push(19, 2, 27));
+    // the first one is Magdalene, the original shows the last unlock of the session in place of her
+    const unlocked = await page.evaluate(() => {
+        flash.display._root.lockor.push(19, 1, 27);
+        return flash.display._root.unlll;
+    });
     const opens = await press([["A", "5/p1 7266"], ["A", "5/p1 7282"]]);
     seen.push(await secrets());
     for (const way of ["right", "right", "right", "left"]) {
@@ -443,7 +446,7 @@ async function menus() {
     }
     await press([["B", "5/p1 7266"], ["A", "5/p1 7282"], ["A", "5/p1 7266"], ["B", "5/p-1 7099"]]);
     await page.evaluate(() => flash.display._root.lockor.length = 0);
-    check("gamepad: the found secrets", opens && !steps.length && seen.join() === "0 true,1 true,2 true,0 true,2 true", {steps, seen});
+    check("gamepad: the found secrets", opens && !steps.length && seen.join() === "0 true,1 true,2 true,0 true,2 true" && unlocked > 1, {steps, seen, unlocked});
     const characters = await press([["up", "5/p-1 7084"], ["A", "5/p3 7164"], ["up", "5/p3 b5"], ["down", "5/p3 7164"], ["down", "5/p3 7157"], ["up", "5/p3 7164"]]);
     const turned = await page.evaluate(() => flash.display._root.men.men.cha.skiner);
     await press([["right", "5/p3 7164"]]);

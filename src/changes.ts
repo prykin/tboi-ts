@@ -109,6 +109,21 @@ function greySecrets(): void {
 }
 
 /**
+ * The window about something new and "View found secrets" share the clip with the pictures. Its first frame, which is Magdalene, goes on to
+ * what was unlocked last. That is meant for the window, but the viewer showed it in place of her as well.
+ */
+function showMagdalene(): void {
+    const pictures = scripts.clips.get(1299)!;
+    scripts.clips.set(1299, {
+        ...pictures,
+        1($) {
+            if ($._parent === _root.unl2) $.stop();
+            else pictures[1]($);
+        },
+    });
+}
+
+/**
  * Random turns the characters around once and then stops at the one it has picked. The original starts the fade at the same time and turns
  * only as far as needed, not at all for the character that is already in front. With nobody but Isaac unlocked it did nothing, and since it
  * counted as done, the arrow keys did not work any more. Now it starts a game with him.
@@ -228,6 +243,7 @@ export function applyChanges(): void {
     gamepadOn();
     closePaper();
     greySecrets();
+    showMagdalene();
     spinRandom();
     lastShot();
     walkByStick();
