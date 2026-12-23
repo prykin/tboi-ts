@@ -2,7 +2,7 @@
 // knows only the mouse and some keys. The chosen button is larger and has the colour of blood, the one under the mouse too.
 import {_root, ButtonNode, Container, DOWN, HIT, scripts, UP} from "./flash/display";
 import type {Node} from "./flash/display";
-import {emptyBox, addBox, mul} from "./flash/geom";
+import {addBox, emptyBox, invert, mul} from "./flash/geom";
 import type {Box, Mat} from "./flash/geom";
 import {assets, IDENTITY, unpack} from "./flash/library";
 import {buttonUnderMouse, click, point} from "./flash/player";
@@ -11,7 +11,9 @@ import {STRIDE} from "./flash/pack";
 /** The blood that drips from the logo, a bit lighter: the words have to differ from the dark grey ones too. */
 const BLOOD = [146, 24, 24];
 /** Size of the chosen button compared with one that is not chosen, how much wider it may get, in twips, and the milliseconds it takes. */
-const LARGER = 1.18, WIDER = 24 * 20, GROWS = 90;
+const LARGER = 1.18, WIDER = 19 * 20, GROWS = 90;
+/** Size of the game in twips of `_root`. That one has another scale in full screen, so all places here are given in its coordinates. */
+const WIDTH = 640 * 20, HEIGHT = 480 * 20;
 /** Milliseconds until a direction that is held moves on, then those between two steps. */
 const WAIT = 380, REPEAT = 120;
 /** Milliseconds in which the screen after death takes no buttons: they were for shooting. */
@@ -57,13 +59,16 @@ const PAGES: Record<string, Page> = {
     // the frames of the clip for the pause, the end of the game, the options and the challenges
     pause2: {level: 0, first: ["850"], back: "850"},
     pause3: {level: 0, first: ["1185"], start: "1185"},
-    pause5: {level: 1, first: ["b0"], back: "1308", ways: {b0: [undefined, "1308", undefined, "b1"]}},
+    // row by row: Back, Fullscreen, Mute and Music, Controls
+    pause5: {level: 1, first: ["b0"], back: "1308", ways: {
+        1308: [undefined, undefined, "b0", "b0"], b0: [undefined, "1308", undefined, "b1"], b1: [undefined, "b0"], b2: [undefined, "b0"],
+    }},
     pause6: {level: 1, first: ["1379"], back: "1379", without: ["1370", "1371", "1372"]},
     pause8: {level: 2, first: ["b3"], back: "1386"},
     pause9: {level: 1, first: ["c1"], back: "1421"},
 };
 
-/** A button that can be chosen, `box` is its place on the stage when the page has come to rest. */
+/** A button that can be chosen, `box` is its place in the game when the page has come to rest. */
 interface Choice { button: ButtonNode; key: string; box: Box }
 
 let name = "", choices: Choice[] = [], chosen: Choice | undefined;
@@ -78,11 +83,11 @@ let active = false;
 // ---------------------------------------------------------------- pages
 
 const frame = (clip: any): number => clip?._currentframe ?? 1;
-const inGame = (): boolean => _root._currentframe === 2;
+const playing = (): boolean => _root._currentframe === 2;
 
 /** Whether a menu gets the buttons of the gamepad and not the game. */
 export function menuOpen(): boolean {
-    return _root._currentframe === 5 || inGame() && frame(_root.paus) > 1;
+    return _root._currentframe === 5 || playing() && frame(_root.paus) > 1;
 }
 
 /** Whether left and right are keys of the game on this page. */
@@ -91,7 +96,7 @@ export const menuTurns = (): boolean => !!PAGES[name]?.turns;
 /** The page that is open now, its clip and where that comes to rest; undefined while there is nothing to choose. */
 function current(): {name: string; clip: any; at?: [number, number]} | undefined {
     const {paus, men, unl2} = _root;
-    if (inGame()) return frame(paus) > 1 ? {name: `pause${frame(paus)}`, clip: paus} : undefined;
+    if (playing()) return frame(paus) > 1 ? {name: `pause${frame(paus)}`, clip: paus} : undefined;
     if (_root._currentframe !== 5) return undefined;
     if (frame(men?.ex) > 1) return {name: "exit", clip: men.ex};
     if (frame(paus) > 1) return {name: `pause${frame(paus)}`, clip: paus};
@@ -110,7 +115,10 @@ const nameOf = (n: ButtonNode): string => /^[bci]\d+$/.test(n.parent!.name) ? n.
 /** Whether a button does something. The things that Isaac has found tell their names in the collection only. */
 const works = (n: ButtonNode, page: string): boolean => !!scripts.buttons.get(n.id)?.some(h => page === "2" || h.on.includes("release"));
 
-/** What shows a button and its outline while it is not chosen, `m` maps its parent to the stage. Some buttons are an area over a picture. */
+/** Maps the inside of a clip to the game. */
+const inGame = (n: Node): Mat => mul(invert(_root.__.global()) ?? IDENTITY, n.global());
+
+/** What shows a button and its outline while it is not chosen, `m` maps its parent to the game. Some buttons are an area over a picture. */
 function pictureOf(n: ButtonNode, m: Mat): {picture: Node; box: Box} {
     const own = n.def.r.filter(r => r.s & UP), box = emptyBox();
     for (const r of own) {
@@ -121,7 +129,7 @@ function pictureOf(n: ButtonNode, m: Mat): {picture: Node; box: Box} {
     return {picture: own.length ? n : n.parent!, box};
 }
 
-/** Collects the buttons in a clip, `m` maps its parent to the stage. */
+/** Collects the buttons in a clip, `m` maps its parent to the game. */
 function collect(n: Node, m: Mat, page: string, out: Choice[]): void {
     if (!n.visible || !(n instanceof Container)) return;
     if (!(n instanceof ButtonNode)) {
@@ -132,9 +140,9 @@ function collect(n: Node, m: Mat, page: string, out: Choice[]): void {
     const key = nameOf(n);
     if (!n.enabled || !n.def.r.some(r => r.s & HIT) || !works(n, page) || PAGES[page].without?.includes(key)) return;
     const {box} = pictureOf(n, m);
-    const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2, {width, height} = assets.library.stage;
+    const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2;
     // the pages of the main menu are all in one clip, only those on the screen count
-    if (x > 0 && y > 0 && x < width * 20 && y < height * 20) out.push({button: n, key, box});
+    if (x > 0 && y > 0 && x < WIDTH && y < HEIGHT) out.push({button: n, key, box});
 }
 
 /** Called after every frame of the movie, only then all clips are where the scripts want them. */
@@ -148,7 +156,7 @@ export function menuTicked(): void {
         select(undefined);
         return;
     }
-    const {__: node} = page.clip as {__: Container}, parent = node.parent?.global() ?? IDENTITY;
+    const {__: node} = page.clip as {__: Container}, parent = inGame(node.parent!);
     choices = [];
     if (!page.at) collect(node, parent, page.name, choices);
     else for (const c of node.children) collect(c, mul(parent, [node.m[0], node.m[1], node.m[2], node.m[3], ...page.at]), page.name, choices);
@@ -208,7 +216,7 @@ let lit: Node | undefined, since = 0;
 /** Called in front of every picture. */
 export function menuShown(): void {
     const b = !menuOpen() ? undefined : active ? chosen?.button : buttonUnderMouse();
-    const shown = b && !b.removed && works(b, name) ? pictureOf(b, b.parent!.global()) : undefined;
+    const shown = b && !b.removed && works(b, name) ? pictureOf(b, inGame(b.parent!)) : undefined;
     if (lit !== shown?.picture) {
         if (lit) lit.look = undefined;
         lit = shown?.picture;
@@ -217,7 +225,7 @@ export function menuShown(): void {
     if (!b || !shown || !lit) return;
     const own = lit.bounds(), up = shown.box, now = emptyBox();
     // the picture for the mouse is already larger, some more than others
-    addBox(now, lit.parent!.global(), boxOf(lit.m, own));
+    addBox(now, inGame(lit.parent!), boxOf(lit.m, own));
     const grown = Math.sqrt((now[2] - now[0]) * (now[3] - now[1]) / ((up[2] - up[0]) * (up[3] - up[1])));
     const t = Math.min(1, (performance.now() - since) / GROWS), more = Math.min(LARGER - 1, WIDER / (up[2] - up[0]));
     // a button that is held down is as small as the others, as in the original

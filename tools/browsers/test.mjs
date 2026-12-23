@@ -447,6 +447,25 @@ async function menus() {
     await press([["B", "5/p1 7266"], ["A", "5/p1 7282"], ["A", "5/p1 7266"], ["B", "5/p-1 7099"]]);
     await page.evaluate(() => flash.display._root.lockor.length = 0);
     check("gamepad: the found secrets", opens && !steps.length && seen.join() === "0 true,1 true,2 true,0 true,2 true" && unlocked > 1, {steps, seen, unlocked});
+    // on a larger screen the game has another scale in full screen, the buttons have to stay in reach and the choice at its place
+    const resolution = await page.evaluate(() => {
+        const {_root} = flash.display, old = _root.res;
+        // 1280×800, the game has chosen another one for the screen here
+        _root.res = 4;
+        return old;
+    });
+    const scale = () => page.evaluate(() => flash.display._root._xscale), scales = [await scale()];
+    const full = await press([["right", "5/p-1 7270"], ["down", "5/p-1 7100"], ["A", "5/5 b0"], ["A", "5/5 b0"]]);
+    await until(() => flash.display._root._xscale > 130, undefined, 3000);
+    scales.push(await scale());
+    const back = await press([["down", "5/5 b1"], ["up", "5/5 b0"], ["up", "5/5 1308"], ["down", "5/5 b0"], ["down", "5/5 b1"], ["down", "5/5 1305"], ["A", "5/8 b3"],
+        ["B", "5/5 1305"], ["B", "5/p-1 7100"], ["up", "5/p-1 7270"], ["up", "5/p-1 7084"], ["down", "5/p-1 7270"], ["right", "5/p-1 7096"], ["down", "5/p-1 7100"],
+        ["A", "5/5 b0"], ["A", "5/5 b0"]]);
+    await until(() => flash.display._root._xscale < 130, undefined, 3000);
+    scales.push(await scale());
+    const window = await press([["B", "5/p-1 7100"], ["left", "5/p-1 7099"]]);
+    await page.evaluate(old => flash.display._root.res = old, resolution);
+    check("gamepad: the menu in full screen", full && back && window && scales[1] > 130 && scales[0] === scales[2], {steps, scales});
     const characters = await press([["up", "5/p-1 7084"], ["A", "5/p3 7164"], ["up", "5/p3 b5"], ["down", "5/p3 7164"], ["down", "5/p3 7157"], ["up", "5/p3 7164"]]);
     const turned = await page.evaluate(() => flash.display._root.men.men.cha.skiner);
     await press([["right", "5/p3 7164"]]);
