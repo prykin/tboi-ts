@@ -142,7 +142,8 @@ export function hitMesh(mesh: Mesh | undefined, x: number, y: number): boolean {
         const d1 = (p[b] - p[a]) * (y - p[a + 1]) - (p[b + 1] - p[a + 1]) * (x - p[a]);
         const d2 = (p[c] - p[b]) * (y - p[b + 1]) - (p[c + 1] - p[b + 1]) * (x - p[b]);
         const d3 = (p[a] - p[c]) * (y - p[c + 1]) - (p[a + 1] - p[c + 1]) * (x - p[c]);
-        if (d1 >= 0 && d2 >= 0 && d3 >= 0 || d1 <= 0 && d2 <= 0 && d3 <= 0) return true;
+        // the sum is twice the area: tiny triangles have shrunk to a point in the rounded positions, they would contain everything
+        if (d1 + d2 + d3 && (d1 >= 0 && d2 >= 0 && d3 >= 0 || d1 <= 0 && d2 <= 0 && d3 <= 0)) return true;
     }
     return false;
 }
