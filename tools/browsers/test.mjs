@@ -410,8 +410,17 @@ async function menus() {
     await page.mouse.move(320, 210);
     await frames(2);
     const mouse = await state();
+    // the word Back, the stage is as high as the page
+    const [x, y] = await page.evaluate(() => {
+        const all = n => n.id === 7168 ? [n.bounds(n.global())] : (n.children ?? []).flatMap(all);
+        const b = all(flash.display.rootNode).find(b => b[0] > 0 && b[1] > 0 && b[2] < 16000 && b[3] < 12000), s = Math.min(innerWidth / 800, innerHeight / 600);
+        return [innerWidth / 2 + ((b[0] + b[2]) / 40 - 400) * s, innerHeight / 2 + ((b[1] + b[3]) / 40 - 300) * s];
+    });
+    await page.mouse.move(x, y);
+    await frames(2);
+    const hover = await state();
     await go([["down", "5/p3 7164"]]);
-    check("gamepad: the pages of the main menu", menu && turns && mouse === "5/p3 " && !steps.length, {steps, turns, mouse});
+    check("gamepad: the pages of the main menu", menu && turns && mouse === "5/p3 " && hover === "5/p3 7168" && !steps.length, {steps, turns, mouse, hover});
     await page.screenshot({path: `/out/${name}-menu.png`});
     // nobody but Isaac is there in a new save, and on a slow machine the character may have turned further
     const last = await page.evaluate(() => {

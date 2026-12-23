@@ -107,6 +107,8 @@ function mouse(canvas: HTMLCanvasElement, down?: boolean): void {
     runActions();
 }
 
+export const buttonUnderMouse = (): ButtonNode | undefined => hovered;
+
 /** For devices that choose a button without the mouse. The cursor is hidden until the mouse moves. */
 export function point(button: ButtonNode | null | undefined): void {
     if (button === pointed) return;

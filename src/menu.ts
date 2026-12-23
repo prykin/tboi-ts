@@ -1,11 +1,11 @@
-// The menus with a gamepad: the cross or the left stick choose one of the buttons on the page, A presses it, B goes back. The chosen button
-// looks as it does under the mouse, a bit larger, and has the colour of blood. The game itself knows only the mouse and some keys.
-import {_root, ButtonNode, Container, HIT, scripts, UP} from "./flash/display";
+// The menus with a gamepad: the cross or the left stick choose one of the buttons on the page, A presses it, B goes back. The game itself
+// knows only the mouse and some keys. The chosen button is larger and has the colour of blood, the one under the mouse too.
+import {_root, ButtonNode, Container, DOWN, HIT, scripts, UP} from "./flash/display";
 import type {Node} from "./flash/display";
 import {emptyBox, addBox, mul} from "./flash/geom";
 import type {Box, Mat} from "./flash/geom";
 import {assets, IDENTITY, unpack} from "./flash/library";
-import {click, point} from "./flash/player";
+import {buttonUnderMouse, click, point} from "./flash/player";
 import {STRIDE} from "./flash/pack";
 
 /** The blood that drips from the logo, a bit lighter: the words have to differ from the dark grey ones too. */
@@ -63,8 +63,8 @@ const PAGES: Record<string, Page> = {
     pause9: {level: 1, first: ["c1"], back: "1421"},
 };
 
-/** A button that can be chosen, `picture` shows it and `box` is its place on the stage when the page has come to rest. */
-interface Choice { button: ButtonNode; picture: Node; key: string; box: Box }
+/** A button that can be chosen, `box` is its place on the stage when the page has come to rest. */
+interface Choice { button: ButtonNode; key: string; box: Box }
 
 let name = "", choices: Choice[] = [], chosen: Choice | undefined;
 /** When the page was opened. */
@@ -107,27 +107,34 @@ function current(): {name: string; clip: any; at?: [number, number]} | undefined
 /** The clips around the on and off of the options, the challenges and the things in the collection have such names. */
 const nameOf = (n: ButtonNode): string => /^[bci]\d+$/.test(n.parent!.name) ? n.parent!.name : String(n.id);
 
+/** Whether a button does something. The things that Isaac has found tell their names in the collection only. */
+const works = (n: ButtonNode, page: string): boolean => !!scripts.buttons.get(n.id)?.some(h => page === "2" || h.on.includes("release"));
+
+/** What shows a button and its outline while it is not chosen, `m` maps its parent to the stage. Some buttons are an area over a picture. */
+function pictureOf(n: ButtonNode, m: Mat): {picture: Node; box: Box} {
+    const own = n.def.r.filter(r => r.s & UP), box = emptyBox();
+    for (const r of own) {
+        const c = assets.library.chars[r.c];
+        if ("b" in c) addBox(box, mul(mul(m, n.m), r.m), c.b as Box);
+    }
+    if (!own.length) for (const c of n.parent!.children) c.addBounds(box, m);
+    return {picture: own.length ? n : n.parent!, box};
+}
+
 /** Collects the buttons in a clip, `m` maps its parent to the stage. */
 function collect(n: Node, m: Mat, page: string, out: Choice[]): void {
     if (!n.visible || !(n instanceof Container)) return;
-    const at = mul(m, n.m);
     if (!(n instanceof ButtonNode)) {
+        const at = mul(m, n.m);
         for (const c of n.children) collect(c, at, page, out);
         return;
     }
-    const key = nameOf(n), handlers = scripts.buttons.get(n.id);
-    if (!n.enabled || !n.def.r.some(r => r.s & HIT) || !handlers || PAGES[page].without?.includes(key)) return;
-    // those things tell their names in the collection only
-    if (page !== "2" && !handlers.some(h => h.on.includes("release"))) return;
-    // some buttons are an area over a picture
-    const own = n.def.r.some(r => r.s & UP), picture = own ? n : n.parent!, box = emptyBox();
-    if (own) for (const r of n.def.r) {
-        const c = assets.library.chars[r.c];
-        if (r.s & UP && "b" in c) addBox(box, mul(at, r.m), c.b as Box);
-    } else for (const c of n.parent!.children) c.addBounds(box, m);
+    const key = nameOf(n);
+    if (!n.enabled || !n.def.r.some(r => r.s & HIT) || !works(n, page) || PAGES[page].without?.includes(key)) return;
+    const {box} = pictureOf(n, m);
     const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2, {width, height} = assets.library.stage;
     // the pages of the main menu are all in one clip, only those on the screen count
-    if (x > 0 && y > 0 && x < width * 20 && y < height * 20) out.push({button: n, picture, key, box});
+    if (x > 0 && y > 0 && x < width * 20 && y < height * 20) out.push({button: n, key, box});
 }
 
 /** Called after every frame of the movie, only then all clips are where the scripts want them. */
@@ -188,31 +195,33 @@ function next(from: Choice, direction: number): Choice | undefined {
     return best;
 }
 
-/** The picture that has the colour now, and when it got it. */
-let lit: Node | undefined, since = 0;
-
 function select(c: Choice | undefined): void {
     chosen = c;
     if (c && name) places.set(name, c.box);
-    const picture = active && menuOpen() ? c?.picture : undefined;
-    if (lit !== picture) {
-        if (lit) lit.look = undefined;
-        lit = picture;
-        since = performance.now();
-    }
     // no button is under the mouse as long as the gamepad is used
     point(active && menuOpen() ? c?.button ?? null : undefined);
 }
 
+/** The picture that has the colour now, and when it got it. */
+let lit: Node | undefined, since = 0;
+
 /** Called in front of every picture. */
 export function menuShown(): void {
-    if (!lit || !chosen || lit.removed) return;
-    const own = lit.bounds(), up = chosen.box, now = emptyBox();
+    const b = !menuOpen() ? undefined : active ? chosen?.button : buttonUnderMouse();
+    const shown = b && !b.removed && works(b, name) ? pictureOf(b, b.parent!.global()) : undefined;
+    if (lit !== shown?.picture) {
+        if (lit) lit.look = undefined;
+        lit = shown?.picture;
+        since = performance.now();
+    }
+    if (!b || !shown || !lit) return;
+    const own = lit.bounds(), up = shown.box, now = emptyBox();
     // the picture for the mouse is already larger, some more than others
     addBox(now, lit.parent!.global(), boxOf(lit.m, own));
     const grown = Math.sqrt((now[2] - now[0]) * (now[3] - now[1]) / ((up[2] - up[0]) * (up[3] - up[1])));
     const t = Math.min(1, (performance.now() - since) / GROWS), more = Math.min(LARGER - 1, WIDER / (up[2] - up[0]));
-    const s = (1 + more * (1 - (1 - t) ** 2)) / grown;
+    // a button that is held down is as small as the others, as in the original
+    const s = (b.state === DOWN ? 1 : 1 + more * (1 - (1 - t) ** 2)) / grown;
     const x = middle(own, 0), y = middle(own, 1);
     // the ink of some words lets the paper through, the blood does not
     lit.look = {m: [s, 0, 0, s, x * (1 - s), y * (1 - s)], cx: [0, 0, 0, 255 / opacity(lit), ...BLOOD, 0]};
