@@ -40,7 +40,7 @@ let pointed: ButtonNode | null | undefined;
 /** Topmost button inside `n` under a point given in the coordinates of its parent. */
 function buttonAt(n: Node, x: number, y: number): ButtonNode | undefined {
     if (!(n instanceof Container) || !n.visible) return undefined;
-    const m = invert(n.m);
+    const m = invert(n.glide ?? n.m);
     if (!m) return undefined;
     const px = m[0] * x + m[2] * y + m[4], py = m[1] * x + m[3] * y + m[5];
     if (n instanceof ButtonNode) return n.enabled && n.hitArea(px, py) ? n : undefined;
@@ -192,8 +192,8 @@ export const control = {
     over: false,
     /** Called in front of every picture, for devices that have to be asked for their state. */
     poll: undefined as (() => void) | undefined,
-    /** Called in front of every picture, after the frames of the movie. */
-    shown: undefined as (() => void) | undefined,
+    /** Called in front of every picture, after the frames of the movie, with the time of the picture. */
+    shown: undefined as ((now?: number) => void) | undefined,
     /** Called after every frame of the movie. */
     ticked: undefined as (() => void) | undefined,
     /** Asked before each picture for the fade of the whole screen. */
@@ -270,7 +270,7 @@ export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
         }
         control.poll?.();
         const k = advance(canvas, now);
-        control.shown?.();
+        control.shown?.(now);
         render(canvas, k);
         if (!since) {
             [since, due, frames, pictures] = [now, plan.due, stats.frames, 0];

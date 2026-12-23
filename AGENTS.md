@@ -17,7 +17,8 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
   input, `window.ts` window size, full screen and cursor, `storage.ts` saves, `avm1.ts` language semantics.
 - `src/gamepad.ts`: gamepad buttons to keys of the game, speed of the stick. `src/menu.ts`: the choice of a button in the menus with the
   gamepad, `PAGES` has all pages. `src/unlock.ts`: the window about something new, without a pause. `src/lead.ts`: shows Isaac one frame ahead of the logic and lets him walk through
-  the doors. `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/changes.ts`: what the owner
+  the doors. `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/slide.ts`: the way between the pages of the main menu,
+  by the time of each picture. `src/changes.ts`: what the owner
   wants to be different from the original, it wraps scripts of `src/game`.
 
 ## Rules of the runtime

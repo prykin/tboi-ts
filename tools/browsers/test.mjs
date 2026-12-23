@@ -466,6 +466,46 @@ async function menus() {
     const window = await press([["B", "5/p-1 7100"], ["left", "5/p-1 7099"]]);
     await page.evaluate(old => flash.display._root.res = old, resolution);
     check("gamepad: the menu in full screen", full && back && window && scales[1] > 130 && scales[0] === scales[2], {steps, scales});
+    // the way to another page, calculated for displays of several rates
+    const ways = await page.evaluate(async () => {
+        const {advance, control, display} = flash, {tween, _root} = display, clip = _root.men.men, node = clip.__, found = [];
+        const picture = () => new Promise(requestAnimationFrame);
+        control.paused = true;
+        await picture();
+        let now = performance.now();
+        for (const hz of [60, 144, 240]) for (const [from, to] of [[-1, 3], [3, -1], [-1, 1], [1, 2], [2, 0], [0, -1]]) {
+            const at = [], show = () => {
+                now += 1000 / hz;
+                tween.k = advance(now);
+                control.shown(now);
+                tween.on = true;
+                const m = node.shownMatrix();
+                [tween.on, tween.k] = [false, 1];
+                at.push([m[4] / 20, m[5] / 20]);
+            };
+            clip.pos = from;
+            for (let i = 0; i < hz * 2; i++) show();
+            at.splice(0, at.length - 1);
+            clip.pos = to;
+            for (let i = 0; i < hz; i++) show();
+            const steps = at.slice(1).map((p, i) => Math.hypot(p[0] - at[i][0], p[1] - at[i][1])), way = Math.hypot(at[hz][0] - at[0][0], at[hz][1] - at[0][1]);
+            found.push({
+                hz, to, way: Math.round(way),
+                // of the whole way: the longest step of a picture and the largest difference to the next one, for 60 pictures per second
+                step: Math.max(...steps) / way * hz / 60,
+                change: Math.max(...steps.slice(1).map((s, i) => Math.abs(s - steps[i]))) / way * (hz / 60) ** 2,
+                rest: Math.hypot(at[hz][0] - clip._x, at[hz][1] - clip._y),
+            });
+        }
+        clip.pos = -1;
+        // the loop forgets the times that were made up
+        await picture();
+        await picture();
+        control.paused = false;
+        return found;
+    });
+    check("the pages of the menu glide at the rate of the display", ways.every(w => w.way > 300 && w.step < 0.08 && w.change < 0.04 && w.rest < 3),
+        ways.map(w => `${w.hz} Hz to ${w.to}: ${w.way} px, step ${w.step.toFixed(3)}, change ${w.change.toFixed(3)}, rest ${w.rest.toFixed(1)}`));
     const characters = await press([["up", "5/p-1 7084"], ["A", "5/p3 7164"], ["up", "5/p3 b5"], ["down", "5/p3 7164"], ["down", "5/p3 7157"], ["up", "5/p3 7164"]]);
     const turned = await page.evaluate(() => flash.display._root.men.men.cha.skiner);
     await press([["right", "5/p3 7164"]]);

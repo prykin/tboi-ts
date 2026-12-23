@@ -126,6 +126,8 @@ export abstract class Node {
     replaced: Box | undefined;
     /** Where the picture moves during the current frame when that is not `m`. */
     lead: Mat | undefined;
+    /** Where the picture shows the object and the mouse finds it, for a movement that does not go by the frames of the movie. */
+    glide: Mat | undefined;
     /** Size and colour that the picture gives to the object in addition, scripts and hit tests do not know about it. */
     look: {m: Mat; cx: Cx} | undefined;
 
@@ -140,6 +142,7 @@ export abstract class Node {
     /** Matrix for the picture. */
     shownMatrix(): Mat {
         if (!tween.on) return this.m;
+        if (this.glide) return this.glide;
         const to = this.lead ?? this.m, {from} = this;
         return !from || from.m === to || tween.k >= 1 ? to : mixMatrix(from.m, to, tween.k, this.parent?.parent ? JUMP : ROOM_JUMP);
     }
@@ -182,7 +185,7 @@ export abstract class Node {
      * does not move there, and neither do its parts: a tear is made in the corner of the room and gets its place and height one frame later.
      */
     settle(): void {
-        const {from, m} = this, limit = this.parent?.parent ? JUMP : ROOM_JUMP;
+        const {from, m} = this, limit = this.glide ? Infinity : this.parent?.parent ? JUMP : ROOM_JUMP;
         if (!from || from.scripted !== this.scripted || Math.abs(m[4] - from.m[4]) > limit || Math.abs(m[5] - from.m[5]) > limit) this.cut();
     }
 

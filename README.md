@@ -118,6 +118,8 @@ progress from `serial.txt`.
 - The game always starts in the window, even if the tab was closed in full screen.
 - Random turns the characters around once before the fade. The original turns only as far as needed, not at all for the character in front.
   It starts a game with Isaac while nobody else is unlocked. In the original it does nothing then and blocks the arrow keys.
+- The pages of the main menu glide at the rate of the display in the time the original needs. It starts with a leap and moves in 30 steps per
+  second.
 - The button under the mouse turns red in the menus, as the one chosen with the gamepad does.
 - The window about something new does not stop the game. A gamepad can close it: Start at once, A, B, X and Y after a moment, as they also
   shoot. The same buttons skip the intro, the screens in front of a boss and the endings.
