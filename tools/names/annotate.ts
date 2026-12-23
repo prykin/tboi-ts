@@ -1,7 +1,7 @@
 // Puts the types of the dictionary into the generated code. Only annotations are added, so the code stays the same without its types.
 import {stripTypeScriptTypes} from "node:module";
 import {parse} from "acorn";
-import type {Bug} from "./bugs.ts";
+import type {Bug, Fix} from "./bugs.ts";
 import {bugs} from "./bugs.ts";
 import type {FunctionNames} from "./index.ts";
 import {functions, GAME, isFixed, newName, ownerOf} from "./index.ts";
@@ -113,26 +113,63 @@ export function annotate(file: string, text: string, timelineOf: (keys: string[]
     }
     const result: string[] = [], places: Place[] = [];
     let above = "", before = "", fn = "", end = "";
+    /** The end of a statement that has got a repaired one beside it. */
+    let closing: string | undefined;
     for (const line of out.split("\n")) {
         const begins = /^( *)\$\.(\w+) = function/.exec(line);
         if (begins) [, end, fn] = begins;
         else if (line === end + "};") fn = "";
         const fits = (at: string, context?: string) => !isComment(line) && line.includes(at) && (!context || `${above} ${before}`.includes(context));
         const pad = /^ */.exec(line)![0], bug = bugs.find(b => fits(b.at, b.above)), e = exceptions.find(([at, , context]) => fits(at, context));
+        const own = fixes.filter(([b, f]) => f.at ? fits(f.at, f.above) : b === bug);
         if (!isComment(line)) [above, before] = [before, line.trim()];
         if (bug) {
             places.push({bug, file, fn, line: result.length + 1});
-            result.push(...wrap(`BUG OF THE ORIGINAL: ${bug.cause} Effect: ${bug.effect}`, pad));
-            if (bug.found) result.push(`${pad}// @ts-expect-error`);
+            result.push(...wrap(`BUG OF THE ORIGINAL: ${bug.cause} Effect: ${bug.effect}${bug.unfixed ? ` Not repaired: ${bug.unfixed}` : ""}`, pad));
         }
-        if (e) result.push(`${pad}// @ts-expect-error ${e[1]}`);
+        let text = line;
+        // a repair in another place than the mistake says where it belongs to
+        for (const b of new Set(own.map(([b]) => b))) if (b !== bug) result.push(`${pad}// Repair of mistake ${bugs.indexOf(b) + 1} in ORIGINAL-BUGS.md.`);
+        for (const [, f] of own) {
+            repaired.set(f, (repaired.get(f) ?? 0) + 1);
+            if ("by" in f) text = choice(text, f.change, f.by);
+            else if ("before" in f) result.push(`${pad}if (${SWITCH}) {`, ...f.before.map(l => `${pad}    ${l}`), `${pad}}`);
+            else {
+                result.push(`${pad}if (${SWITCH}) {`, ...f.instead.map(l => `${pad}    ${l}`), `${pad}} else {`);
+                closing = pad + (line.endsWith("{") ? "}" : line.trim());
+            }
+        }
+        const shift = closing === undefined ? "" : "    ";
+        if (bug?.found) result.push(`${shift}${pad}// @ts-expect-error`);
+        if (e) result.push(`${shift}${pad}// @ts-expect-error ${e[1]}`);
         if (e) used.add(e);
-        result.push(line);
+        result.push(shift + text);
+        if (line === closing) {
+            result.push(`${pad}}`);
+            closing = undefined;
+        }
     }
+    const isRepaired = result.some(l => l.includes(SWITCH));
     const own = [...names].filter(n => n in classes || ["Scratch", "Index", "Unset"].includes(n)).sort();
-    const lines = [names.has("MovieClip") && `import type {MovieClip} from "../flash/movieclip";`, own.length && `import type {${own.join(", ")}} from "./types";`].filter(Boolean);
+    const lines = [names.has("MovieClip") && `import type {MovieClip} from "../flash/movieclip";`, own.length && `import type {${own.join(", ")}} from "./types";`,
+        isRepaired && `import {settings} from "../settings";`].filter(Boolean);
     for (const p of places) found.push({...p, line: p.line + lines.length});
     return result.join("\n").replace(/\n(?=\nexport const)/, `\n${lines.map(l => l + "\n").join("")}`);
+}
+
+/** Decides in the generated code between a repair and the original. `withoutRepairs` in restore.ts takes the repairs out for the check. */
+const SWITCH = "settings.fixBugs";
+const fixes: [Bug, Fix][] = bugs.flatMap(b => (b.fix ?? []).map(f => [b, f] as [Bug, Fix]));
+/** In how many places a repair was put in. */
+const repaired = new Map<Fix, number>();
+
+/** Puts a choice between the repaired and the original expression into a line. */
+function choice(line: string, original: string, by: string): string {
+    const at = line.indexOf(original), end = at + original.length;
+    if (at < 0 || line.includes(original, at + 1)) throw new Error(`bugs.ts: "${original}" has to be once in "${line.trim()}"`);
+    const isAlone = /(\(|, |\[| = )$/.test(line.slice(0, at)) && /^[),\];]/.test(line.slice(end));
+    const text = `${SWITCH} ? ${by} : ${original}`;
+    return line.slice(0, at) + (isAlone ? text : `(${text})`) + line.slice(end);
 }
 
 interface Place { bug: Bug; file: string; fn: string; line: number }
@@ -157,13 +194,16 @@ export function listOfBugs(): string {
         return `### ${i + 1}. ${[...new Set(places.map(p => p.fn ? "`" + p.fn + "`" : `the script of a frame in ${p.file}.ts`))].join(", ")}\n
 ${places.map(p => `[${p.file}.ts:${p.line}](src/game/${p.file}.ts#L${p.line})`).join(", ")}\n
 - **Cause:** ${b.cause}
-- **Effect:** ${b.effect}\n`;
+- **Effect:** ${b.effect}
+- **With \`fixBugs\`:** ${b.unfixed ? `not repaired, ${b.unfixed}` : `repaired${b.fixed ? `, ${b.fixed}` : "."}`}\n`;
     });
     return `# Mistakes of the original game\n
 Generated by \`npm run convert\` from \`tools/names/bugs.ts\`, like the notes \`BUG OF THE ORIGINAL\` in \`src/game\`.\n
 These ${bugs.length} mistakes were made in the ActionScript of the game, not by the conversion: they are in the bytecode of the SWF, and \`npm run verify\` proves
-that the TypeScript does the same. They stay as they are, because this port has to behave like the original. Names in the causes are those of
-the original.\n
+that the TypeScript does the same. Names in the causes are those of the original.\n
+The port behaves like the original, so all of them are in effect. \`fixBugs\` in \`src/settings.ts\` repairs ${bugs.filter(b => b.fix).length} of them: the code has the repaired and
+the original variant side by side, and the check with the bytecode looks at the original one. The others have no repair, for the reasons given
+there.\n
 ${parts.join("\n")}`;
 }
 
@@ -171,6 +211,9 @@ const used = new Set<unknown>();
 /** Entries of the dictionary that fit nowhere in the code. */
 export const leftOver = (): string[] => [
     ...[...casts, ...exceptions].filter(e => !used.has(e)).map(e => `types.ts: "${e[0]}" is not in the code`),
+    ...bugs.filter(b => !b.fix === !b.unfixed).map(b => `bugs.ts: "${b.at}" needs either a repair or a reason why it has none`),
+    ...fixes.map(([b, f]) => [b, f, repaired.get(f) ?? 0] as const).filter(([b, f, n]) => n !== (f.at ? 1 : b.times ?? 1))
+        .map(([b, f, n]) => `bugs.ts: the repair of "${f.at ?? b.at}" is in ${n} places`),
     ...bugs.map(b => [b, found.filter(p => p.bug === b).length] as const).filter(([b, n]) => n !== (b.times ?? 1)).map(([b, n]) => `bugs.ts: "${b.at}" is in ${n} places`),
 ];
 

@@ -5,6 +5,7 @@ import {ContextMenu, Key, SharedObject, Sound, _root, eq, flash, fscommand, getT
 import {RoomCell, Unlock} from "./values";
 import type {MovieClip} from "../flash/movieclip";
 import type {Page, Picture, Root, SoundClip, Thing} from "./types";
+import {settings} from "../settings";
 
 export const root: FrameScripts = {
     1($: Root) {
@@ -529,9 +530,10 @@ export const root: FrameScripts = {
                         } else {
                             $.playSound("m28-1.mp3");
                         }
-                    // BUG OF THE ORIGINAL: The same condition as in the branch above, the super secret room, instead of another room.
-                    // Effect: The music `m25` is never played.
-                    } else if ($.tmp9) {
+                    // BUG OF THE ORIGINAL: `tmp9`, the super secret room, a second time instead of `tmp11`. That is the angel room: the
+                    // function finds out whether it is one, but never uses the answer. Effect: The angel room has the music of the devil
+                    // room, `m14`, instead of `m25`.
+                    } else if (settings.fixBugs ? $.tmp11 : $.tmp9) {
                         if ($.musicIntro) {
                             $.playSound("m25-0.mp3");
                             $.musicIntro = false;
@@ -712,7 +714,19 @@ export const root: FrameScripts = {
                         _root.musicFadesOut = true;
                         $.skipMusicIntro = true;
                     }
-                    if ($.tmp7 && _root.music?.soundName != "m14-0.mp3" && _root.music?.soundName != "m14-1.mp3") {
+                    // Repair of mistake 17 in ORIGINAL-BUGS.md.
+                    if (settings.fixBugs) {
+                        $.tmp11 = _root._currentframe == 2 && _root.currentRoom == RoomCell.DevilOrAngel && _root.hasAngelRoom;
+                        if ($.tmp11 && _root.music?.soundName != "m25-0.mp3" && _root.music?.soundName != "m25-1.mp3") {
+                            _root.musicFadesOut = true;
+                        }
+                        // the alternative floor 9 has this music everywhere
+                        if (!$.tmp11 && (_root.music?.soundName == "m25-0.mp3" || _root.music?.soundName == "m25-1.mp3") &&
+                            !(_root.floorNumber == 9 && _root.altFloorOffset)) {
+                            _root.musicFadesOut = true;
+                        }
+                    }
+                    if ((settings.fixBugs ? $.tmp7 && !_root.hasAngelRoom : $.tmp7) && _root.music?.soundName != "m14-0.mp3" && _root.music?.soundName != "m14-1.mp3") {
                         _root.musicFadesOut = true;
                     }
                     if (!$.tmp7 && (_root.music?.soundName == "m14-0.mp3" || _root.music?.soundName == "m14-1.mp3")) {
@@ -1129,7 +1143,11 @@ export const root: FrameScripts = {
                 if (amount > 15 || !(amount > 0)) {
                     // BUG OF THE ORIGINAL: The limit is written to `tmp5` instead of the amount. Effect: There is no limit: after a hitch
                     // the fade leaps on by the whole time that has passed.
-                    $.tmp5 = 15;
+                    if (settings.fixBugs) {
+                        amount = Math.min(amount, 15);
+                    } else {
+                        $.tmp5 = 15;
+                    }
                 }
                 if ($.isStartingGame) {
                     $.darkness += amount * 2;

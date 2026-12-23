@@ -33,6 +33,32 @@ function restored(owner: Receiver, name: string): string {
     return old ?? name;
 }
 
+/** How many repairs of the mistakes of the original were taken out. */
+export let repairs = 0;
+
+const isSwitch = (n: N): boolean => n?.type === "MemberExpression" && n.object.name === "settings" && n.property.name === "fixBugs";
+
+/**
+ * Takes the repairs of the mistakes of the original (`fix` in bugs.ts) out of the code: what is left is what runs without `settings.fixBugs`, and
+ * this has to be the bytecode. Only `settings.fixBugs ? repaired : original` and `if (settings.fixBugs) {repaired} else {original}` are known,
+ * anything else with `settings` is a mistake.
+ */
+export function withoutRepairs(n: N): N {
+    if (!n || typeof n !== "object") return n;
+    if (Array.isArray(n)) return n.flatMap(x => {
+        if (x?.type !== "IfStatement" || !isSwitch(x.test)) return [withoutRepairs(x)];
+        repairs++;
+        return x.alternate ? withoutRepairs(x.alternate.body) : [];
+    });
+    if (n.type === "ConditionalExpression" && isSwitch(n.test)) {
+        repairs++;
+        return withoutRepairs(n.alternate);
+    }
+    if (n.type === "Identifier" && n.name === "settings") throw new Error("`settings` is not used as `withoutRepairs` knows it");
+    for (const k in n) if (k !== "type" && k !== "start" && k !== "end") n[k] = withoutRepairs(n[k]);
+    return n;
+}
+
 export function restore(tree: N, timeline: number): void {
     const self = ownerOf(timeline);
 

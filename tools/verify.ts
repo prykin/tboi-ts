@@ -8,7 +8,7 @@ import {disassemble} from "./avm1/disasm.ts";
 import {compare} from "./avm1/verify.ts";
 import {GAME, problems} from "./names/index.ts";
 import {oldNames} from "./names/outside.ts";
-import {met, restore, restoreParameters} from "./names/restore.ts";
+import {met, repairs, restore, restoreParameters, withoutRepairs} from "./names/restore.ts";
 
 // The work is split between processes: `verify.ts` starts SHARDS copies of itself.
 const SHARDS = 9;
@@ -20,14 +20,14 @@ if (shard < 0) {
         p.stdout.on("data", d => text += d);
         p.on("close", () => done(text));
     })));
-    const sum = [0, 0, 0, 0, 0, 0, 0, 0];
+    const sum = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     for (const t of results) {
         const at = t.lastIndexOf("TOTAL ");
         if (at < 0) throw new Error("A verification process failed");
         process.stdout.write(t.slice(0, at));
         t.slice(at + 6).trim().split(" ").forEach((n, i) => sum[i] += Number(n));
     }
-    if (sum[0]) console.log(`${sum[0]} bodies, ${sum[1]} paths, ${(sum[3] / sum[2] * 100).toFixed(2)}% of ${sum[2]} instructions and ${(sum[6] / sum[5] * 100).toFixed(2)}% of ${sum[5]} branch directions executed (${sum[7]} of them only in loose runs), ${sum[4]} mismatches`);
+    if (sum[0]) console.log(`${sum[0]} bodies, ${sum[1]} paths, ${(sum[3] / sum[2] * 100).toFixed(2)}% of ${sum[2]} instructions and ${(sum[6] / sum[5] * 100).toFixed(2)}% of ${sum[5]} branch directions executed (${sum[7]} of them only in loose runs), ${sum[4]} mismatches; ${sum[8]} repairs of mistakes of the original left aside`);
     const old = oldNames();
     for (const o of old) console.log(`OLD NAME ${o}`);
     process.exit(sum[4] || old.length ? 1 : 0);
@@ -42,7 +42,7 @@ let current = "";
 
 function load(file: string): any {
     const ast: any = parse(stripTypeScriptTypes(readFileSync(dir + file, "utf8")), {ecmaVersion: "latest", sourceType: "module"});
-    return ast.body.find((n: any) => n.type === "ExportNamedDeclaration").declaration.declarations[0].init;
+    return withoutRepairs(ast.body.find((n: any) => n.type === "ExportNamedDeclaration").declaration.declarations[0].init);
 }
 
 const key = (p: any) => String(p.key.name ?? p.key.value);
@@ -57,7 +57,7 @@ try {
 } catch (e) {
     // a name that is not in the dictionary, each of the processes finds the same one
     if (shard === 0) console.log(`FAIL names: ${(e as Error).message}`);
-    console.log(`TOTAL 0 0 0 0 ${shard === 0 ? 1 : 0} 0 0 0`);
+    console.log(`TOTAL 0 0 0 0 ${shard === 0 ? 1 : 0} 0 0 0 0`);
     process.exit();
 }
 
@@ -136,4 +136,4 @@ if (shard === 0) for (const p of problems(met)) {
     failures++;
     console.log(`FAIL dictionary: ${p}`);
 }
-console.log(`TOTAL ${bodies} ${runs} ${instructions} ${covered} ${failures} ${edges} ${edgesCovered} ${loose}`);
+console.log(`TOTAL ${bodies} ${runs} ${instructions} ${covered} ${failures} ${edges} ${edgesCovered} ${loose} ${shard === 0 ? repairs : 0}`);

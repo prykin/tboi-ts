@@ -22,6 +22,7 @@ reference only.
 - `src/flash`: the player. `display.ts` timelines and action order, `movieclip.ts` the script side of clips, `render.ts` WebGL2,
   `bitmap.ts` BitmapData, `pack.ts` the packed geometry (also used by `tools/extract.ts`), `sound.ts` WebAudio, `player.ts` main loop and
   input, `window.ts` window size, full screen and cursor, `storage.ts` saves, `avm1.ts` language semantics.
+- `src/settings.ts`: settings of the port, for now only `fixBugs`, without a switch in the game.
 - `src/gamepad.ts`: gamepad buttons to keys of the game, speed of the stick. `src/menu.ts`: the choice of a button in the menus with the
   gamepad, `PAGES` has all pages. `src/unlock.ts`: the window about something new, without a pause. `src/lead.ts`: shows Isaac one frame ahead of the logic and lets him walk through
   the doors. `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/slide.ts`: the way between the pages of the main menu,
@@ -36,6 +37,10 @@ reference only.
   See the comments in `tools/avm1/emit.ts` before simplifying them.
 - Lines that look like bugs (`!x == 88`) are bugs of the original game and stay. Each of them needs an entry in `tools/names/bugs.ts` with the
   cause and the effect, both proved by the code or the running game. Superfluous conditions without an effect are no bugs.
+- `settings.fixBugs` (`src/settings.ts`) repairs these bugs. The repairs are part of the entry (`fix`, or `unfixed` with the reason) and are
+  printed as `settings.fixBugs ? repaired : original` or `if (settings.fixBugs) {…} else {…}`. `verify` knows only these two forms and takes
+  them out (`withoutRepairs` in `restore.ts`), so without the setting the game still has to be the bytecode. Never use `settings` in
+  `src/game` for anything else. A repair does what was meant and no more, and it has to be seen working in the running game.
 - `_root` is scaled by the game (640×480 inside 800×600), so every coordinate conversion has to include its matrix.
 - The game has to recognize its Windows shell (`mdm`), otherwise it disables full screen and the window sizes.
 - The logic has 30 frames per second, pictures are drawn at the rate of the display. Blended positions (`tween`, `shownMatrix()`, `lead`)

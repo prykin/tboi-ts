@@ -183,7 +183,7 @@ export async function play(frames: number, options: {god?: boolean; shot?: (n: n
 }
 
 /** Runs a script the way the player does: after the timelines of the next frame have advanced. */
-function script(run: () => void): void {
+export function script(run: () => void): void {
     const d = f().display;
     d.queueAction(d.rootNode, run);
     step();

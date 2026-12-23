@@ -69,7 +69,8 @@ progress from `serial.txt`.
 - **Types** come from the same dictionary. They are only annotations, the check removes them, and everything passes `strict`. See
   [Types](#types).
 - **Mistakes of the original** stay in the code, with a note `BUG OF THE ORIGINAL` that tells the cause and the effect. All of them are listed
-  in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md).
+  in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md). `fixBugs` in `src/settings.ts` repairs them, it is off and has no switch in the game yet. The
+  repaired and the original variant are side by side in the code, `npm run verify` compares the original one with the bytecode.
 - **Frames.** The logic runs at the 30 frames per second of the original, the picture at the rate of the display. Between two frames of the
   logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
   sharp. Only the picture knows about this, scripts see the same positions as in Flash. Safari draws every page at 60 pictures per second
@@ -102,7 +103,7 @@ progress from `serial.txt`.
 | `tools/names/values.ts` | numbers with a meaning (`Kind.Monstro`, `Item.D20`) and the variables that hold them |
 | `tools/names/clips.ts` | what the clips in `src/game/clips.ts` are |
 | `tools/names/types.ts` | types of the variables; those of the functions are in `functions.ts` |
-| `tools/names/bugs.ts` | mistakes of the original: where, why, and what they lead to |
+| `tools/names/bugs.ts` | mistakes of the original: where, why, what they lead to, and the repair or the reason why there is none |
 
 To change a name, edit the dictionary, then `npm run convert` and `npm run verify`. Both complain about names that collide or are not used, and
 the check also finds old names in the code around the generated one (`src/*.ts`, `src/flash`, the bot and the tests), which does not follow by
@@ -130,6 +131,9 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
 
 - http://localhost:5173/tools/progress/ adds two characters and five items to the progress of the browser and opens the game.
 - http://localhost:5173/tools/oracle/ runs the original SWF in [Ruffle](https://ruffle.rs) for a side-by-side comparison.
+- `tools/repairs.ts` tries every repair of `fixBugs` that can be seen, without and with the setting:
+  `(await import("/tools/repairs.ts")).repairs()` in the console of http://test.localhost:5173/?nowait&paused gives a list where each `ok` has to
+  be true.
 - `tools/bot.ts` is a smoke test for the browser console of the dev server, faster than real time and with repeatable random numbers:
 
   ```js
