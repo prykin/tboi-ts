@@ -1,6 +1,7 @@
 // The window about something new in the basement. The original stops the game for the three seconds it is shown. Here the game goes on
 // below it, and a gamepad can close it.
 import {_root, queueAction, rootNode, scripts} from "./flash/display";
+import type {Page, Room} from "./game/types";
 
 /** Sprite 1300: it has come up in frame 6 and begins to go in frame 81, in frame 1 there is nothing. */
 const WINDOW = 1300, SHOWN = 13, GOES = 81;
@@ -27,7 +28,7 @@ export function unlocksDoNotStop(): void {
     const room = scripts.clips.get(6765)!, window = scripts.clips.get(WINDOW)!;
     scripts.clips.set(6765, {
         ...room,
-        1($) {
+        1($: Room) {
             room[1]($);
             const {onEnterFrame} = $;
             $.onEnterFrame = function () {
@@ -36,16 +37,16 @@ export function unlocksDoNotStop(): void {
                 // the game stops unless the window is in its first frame
                 if (unlockWindow) Object.defineProperty(unlockWindow, "_currentframe", {value: 1, configurable: true});
                 try {
-                    onEnterFrame.call($);
+                    onEnterFrame!.call($);
                 } finally {
-                    if (unlockWindow) delete unlockWindow._currentframe;
+                    if (unlockWindow) delete (unlockWindow as {_currentframe?: number})._currentframe;
                 }
             };
         },
     });
     scripts.clips.set(WINDOW, {
         ...window,
-        1($) {
+        1($: Page) {
             window[1]($);
             // Isaac has walked on while it was shown; `nogo` is set where the game wants no window
             if (reached > 1 && reached < GOES && !$.isUnlockShown) $.gotoAndPlay(Math.max(SHOWN, reached));

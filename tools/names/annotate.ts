@@ -1,0 +1,217 @@
+// Puts the types of the dictionary into the generated code. Only annotations are added, so the code stays the same without its types.
+import {stripTypeScriptTypes} from "node:module";
+import {parse} from "acorn";
+import type {Bug} from "./bugs.ts";
+import {bugs} from "./bugs.ts";
+import type {FunctionNames} from "./index.ts";
+import {functions, GAME, isFixed, newName, ownerOf} from "./index.ts";
+import {casts, classes, clipClass, exceptions, maybeUndefined, numberLists, numbersInstead} from "./types.ts";
+
+const typed = new Map<string, FunctionNames>();
+for (const [key, f] of Object.entries(functions)) {
+    const [clip, name] = key.split("."), timeline = clip === "root" ? 0 : clip === "game" ? GAME : Number(clip);
+    typed.set(`${timeline}.${f.name ?? newName(ownerOf(timeline), name)}`, f);
+}
+
+/** Stands for the scripts of the buttons, all of them are in the menus. */
+export const BUTTONS = -1;
+/** Clips that scripts attach by name. */
+export const attached = new Set<number>();
+const classOf = (timeline: number): string => timeline === 0 ? "Root" : timeline === GAME ? "Room" : timeline === BUTTONS ? "Page" :
+    clipClass[timeline] ?? (attached.has(timeline) ? "Thing" : "Picture");
+
+/**
+ * `number <- boolean`: reading gives a number, but the game also puts a boolean there. `number -> any`: a parameter that takes a number and is
+ * reused for something else inside of the function.
+ */
+const read = (type: string): string => type.split(" <- ")[0].replace(/.* -> /, "");
+const all = (type: string): string => type.replace(" <- ", " | ").replace(/ -> .*/, "");
+
+/** The types of parameters, those that can be left out have a question mark. */
+function parameters(names: string[], f: FunctionNames | undefined): string {
+    const required = names.length - (f?.optional ?? 0);
+    return names.map((n, i) => `${n}${i >= required ? "?" : ""}: ${all(f?.types?.[i] ?? "any")}`).join(", ");
+}
+
+export interface Method { timeline: number; name: string; params: string[]; entry: FunctionNames | undefined }
+
+/** Whether a value may be missing where the game calculates with it. */
+function maybe(n: any): boolean {
+    if (n.type === "ChainExpression") return maybe(n.expression);
+    if (n.type === "AssignmentExpression") return n.operator === "=" && maybe(n.right);
+    if (n.type === "CallExpression") return maybe(n.callee);
+    return n.type === "MemberExpression" && !n.computed && maybeUndefined.includes(n.property.name);
+}
+
+/** The type of a name put together from text and numbers, `"n" + $.i`: `n${number}`. The classes tell what is behind such names. */
+function family(n: any): string {
+    if (n.type === "BinaryExpression" && n.operator === "+") return family(n.left) + family(n.right);
+    return typeof n.value === "string" ? n.value : "${number}";
+}
+
+/** Whether a script touches anything of its clip that does not belong to the player. */
+function hasVariables(n: any): boolean {
+    if (!n || typeof n !== "object") return false;
+    if (n.type === "ThisExpression") return true;
+    if (n.type === "MemberExpression" && n.object.name === "$") return n.computed || !isFixed(n.property.name);
+    return Object.values(n).some(hasVariables);
+}
+
+/** Adds the types to one generated file. `timelineOf` finds the clip a script belongs to by the keys around it. */
+export function annotate(file: string, text: string, timelineOf: (keys: string[]) => number, methods: Method[]): string {
+    const tree: any = parse(stripTypeScriptTypes(text), {ecmaVersion: "latest", sourceType: "module"});
+    const put: [number, string][] = [], names = new Set<string>();
+    const add = (at: number, s: string) => {
+        put.push([at, s]);
+        for (const [n] of s.matchAll(/\b[A-Z]\w+/g)) names.add(n);
+    };
+    const visit = (n: any, keys: string[], timeline: number, fn: FunctionNames | undefined): void => {
+        if (!n || typeof n !== "object") return;
+        if (Array.isArray(n)) return n.forEach(x => visit(x, keys, timeline, fn));
+        if (n.type === "Property" && !n.computed) {
+            const key = String(n.key.name ?? n.key.value), f = n.value;
+            if (n.method && f.params[0]?.name === "$") {
+                const id = timelineOf([...keys, key]);
+                add(f.params[0].end, `: ${hasVariables(f.body) ? classOf(id) : "MovieClip"}`);
+                return visit(f.body, [], id, undefined);
+            }
+            return visit(f, [...keys, key], timeline, fn);
+        }
+        if (n.type === "AssignmentExpression" && n.right.type === "FunctionExpression" && n.left.type === "MemberExpression" && !n.left.computed && n.left.object.name === "$") {
+            const name = n.left.property.name, f = n.right, entry = typed.get(`${timeline}.${name}`), params = f.params.map((p: any) => p.name);
+            if (!name.startsWith("on") && !methods.some(m => m.timeline === timeline && m.name === name)) methods.push({timeline, name, params, entry});
+            f.params.forEach((p: any, i: number) => add(p.end, `: ${read(entry?.types?.[i] ?? "any")}`));
+            const open = text.lastIndexOf(")", f.body.start);
+            if (!name.startsWith("on")) add(open + 1, `: ${entry?.returns ?? "void"}`);
+            return visit(f.body, [], timeline, entry);
+        }
+        if (n.type === "BinaryExpression") {
+            const equal = n.operator === "==" || n.operator === "!=";
+            for (const x of [n.left, n.right]) {
+                if (!equal && maybe(x)) add(x.type === "AssignmentExpression" ? x.end + 1 : x.end, "!");
+            }
+            const other = numbersInstead[text.slice(n.left.start, n.left.end)];
+            if (equal && other && n.right.type === "Literal" && typeof n.right.value === "number") {
+                add(n.left.start, "(");
+                add(n.left.end, ` as ${other})`);
+            }
+        }
+        if (n.type === "AssignmentExpression" && n.left.type === "Identifier" && maybe(n.right)) add(n.right.end, "!");
+        if (n.type === "MemberExpression" && n.computed && /^\w/.test(family(n.property))) add(n.property.end, ` as \`${family(n.property)}\``);
+        if (n.type === "CallExpression" && n.callee.object?.name === "Math") for (const x of n.arguments) if (maybe(x)) add(x.end, "!");
+        if (n.type === "AssignmentExpression" && n.left.type === "MemberExpression" && n.left.computed && typeof n.right.value === "boolean" &&
+            numberLists.some(l => text.slice(n.left.object.start, n.left.object.end).includes(`.${l}`))) add(n.right.end, " as unknown as number");
+        if (n.type === "VariableDeclarator" && fn?.localTypes?.[n.id.name]) add(n.id.end, `: ${fn.localTypes[n.id.name]}`);
+        for (const k in n) if (k !== "type" && k !== "start" && k !== "end") visit(n[k], keys, timeline, fn);
+    };
+    visit(tree.body, [], -1, undefined);
+    let out = text;
+    for (const [at, s] of put.sort((a, b) => b[0] - a[0])) out = out.slice(0, at) + s + out.slice(at);
+    for (const c of casts) if (out.includes(c[0])) {
+        out = out.split(c[0]).join(c[1]);
+        used.add(c);
+    }
+    const result: string[] = [], places: Place[] = [];
+    let above = "", before = "", fn = "", end = "";
+    for (const line of out.split("\n")) {
+        const begins = /^( *)\$\.(\w+) = function/.exec(line);
+        if (begins) [, end, fn] = begins;
+        else if (line === end + "};") fn = "";
+        const fits = (at: string, context?: string) => !isComment(line) && line.includes(at) && (!context || `${above} ${before}`.includes(context));
+        const pad = /^ */.exec(line)![0], bug = bugs.find(b => fits(b.at, b.above)), e = exceptions.find(([at, , context]) => fits(at, context));
+        if (!isComment(line)) [above, before] = [before, line.trim()];
+        if (bug) {
+            places.push({bug, file, fn, line: result.length + 1});
+            result.push(...wrap(`BUG OF THE ORIGINAL: ${bug.cause} Effect: ${bug.effect}`, pad));
+            if (bug.found) result.push(`${pad}// @ts-expect-error`);
+        }
+        if (e) result.push(`${pad}// @ts-expect-error ${e[1]}`);
+        if (e) used.add(e);
+        result.push(line);
+    }
+    const own = [...names].filter(n => n in classes || ["Scratch", "Index", "Unset"].includes(n)).sort();
+    const lines = [names.has("MovieClip") && `import type {MovieClip} from "../flash/movieclip";`, own.length && `import type {${own.join(", ")}} from "./types";`].filter(Boolean);
+    for (const p of places) found.push({...p, line: p.line + lines.length});
+    return result.join("\n").replace(/\n(?=\nexport const)/, `\n${lines.map(l => l + "\n").join("")}`);
+}
+
+interface Place { bug: Bug; file: string; fn: string; line: number }
+const found: Place[] = [];
+const isComment = (line: string): boolean => /^ *(\/\/|\*|\/\*)/.test(line);
+
+/** Line comments of at most 140 characters. */
+function wrap(text: string, pad: string): string[] {
+    const lines = [""];
+    for (const word of text.split(" ")) {
+        const last = lines[lines.length - 1];
+        if (last && pad.length + 4 + last.length + word.length > 140) lines.push(word);
+        else lines[lines.length - 1] = last ? last + " " + word : word;
+    }
+    return lines.map(l => `${pad}// ${l}`);
+}
+
+/** The text of ORIGINAL-BUGS.md. */
+export function listOfBugs(): string {
+    const parts = bugs.map((b, i) => {
+        const places = found.filter(p => p.bug === b);
+        return `### ${i + 1}. ${[...new Set(places.map(p => p.fn ? "`" + p.fn + "`" : `the script of a frame in ${p.file}.ts`))].join(", ")}\n
+${places.map(p => `[${p.file}.ts:${p.line}](src/game/${p.file}.ts#L${p.line})`).join(", ")}\n
+- **Cause:** ${b.cause}
+- **Effect:** ${b.effect}\n`;
+    });
+    return `# Mistakes of the original game\n
+Generated by \`npm run convert\` from \`tools/names/bugs.ts\`, like the notes \`BUG OF THE ORIGINAL\` in \`src/game\`.\n
+These ${bugs.length} mistakes were made in the ActionScript of the game, not by the conversion: they are in the bytecode of the SWF, and \`npm run verify\` proves
+that the TypeScript does the same. They stay as they are, because this port has to behave like the original. Names in the causes are those of
+the original.\n
+${parts.join("\n")}`;
+}
+
+const used = new Set<unknown>();
+/** Entries of the dictionary that fit nowhere in the code. */
+export const leftOver = (): string[] => [
+    ...[...casts, ...exceptions].filter(e => !used.has(e)).map(e => `types.ts: "${e[0]}" is not in the code`),
+    ...bugs.map(b => [b, found.filter(p => p.bug === b).length] as const).filter(([b, n]) => n !== (b.times ?? 1)).map(([b, n]) => `bugs.ts: "${b.at}" is in ${n} places`),
+];
+
+/** The text of src/game/types.ts. */
+export function interfaces(methods: Method[], enums: string[]): string {
+    const parts: string[] = [];
+    for (const [name, c] of Object.entries(classes)) {
+        const lines: string[] = [];
+        for (const m of c.members ?? []) lines.push(`    ${m};`);
+        for (const [type, list] of Object.entries(c.variables)) for (const v of list.trim().split(/\s+/)) {
+            if (type !== read(type)) lines.push(`    get ${v}(): ${read(type)};`, `    set ${v}(value: ${all(type)});`);
+            else lines.push(`    ${v}: ${type};`);
+        }
+        const own = methods.filter(m => classOf(m.timeline) === name && !c.members?.some(x => x.includes(` ${m.name}(`))).sort((a, b) => a.name < b.name ? -1 : 1);
+        for (const m of own) lines.push(`    ${m.name}(${parameters(m.params, m.entry)}${m.entry?.extra ? `${m.params.length ? ", " : ""}...more: any[]` : ""}): ${m.entry?.returns ?? "void"};`);
+        parts.push(`/** ${c.about} */\nexport interface ${name}${c.extends ? ` extends ${c.extends}` : ""} {\n${lines.join("\n")}\n}\n`);
+    }
+    const text = parts.join("\n"), used = enums.filter(e => new RegExp(`\\b${e}\\b`).test(text));
+    return `// What the clips of the game hold, from tools/names/types.ts.
+// Converted from ActionScript 2 bytecode by tools/convert.ts.
+//
+// Flash knows no types: a variable that nobody has set yet is undefined, whatever is written here, and so is every variable of a clip that is
+// gone. The types tell what a variable holds once it is set, and \`undefined\` is part of them only where the game itself sets it.
+import type {BitmapData} from "../flash/bitmap";
+import type {ColorTransform, Matrix, Point} from "../flash/geom";
+import type {MovieClip} from "../flash/movieclip";
+import type {Sound} from "../flash/sound";
+import type {ContextMenu} from "../flash/system";
+import type {${used.join(", ")}} from "./values";
+
+/** A variable that many functions use for something different each time. */
+export type Scratch = any;
+/** A variable that nothing sets, a leftover of the original. It is always undefined. */
+export type Unset = any;
+/** A number that can be text: \`for..in\` gives the numbers of a list as text, as in Flash. */
+export type Index = any;
+
+${text}
+declare module "../flash/display" {
+    // the player knows nothing about the game, this tells the compiler what \`_root\` is
+    interface RootClip extends Root {}
+}
+`;
+}

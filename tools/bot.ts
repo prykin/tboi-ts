@@ -1,8 +1,13 @@
 // Smoke test for the browser: plays the game faster than real time with random but repeatable input.
 // Run in the console of the dev server: (await import("/tools/bot.ts")).start(seed)
+import type * as Display from "../src/flash/display";
+import type {Room, Thing} from "../src/game/types";
+
+/** What src/main.ts puts into `window.flash`. */
 const f = () => (window as any).flash;
-const root = () => f().display._root;
-const game = () => root().room;
+const root = (): typeof Display._root => f().display._root;
+/** The clip of the room. It is only there in a game, the bot looks at the frame of `_root` before. */
+const game = (): Room => root().room as Room;
 
 const held = new Set<number>();
 function key(code: number, down: boolean): void {
@@ -11,8 +16,14 @@ function key(code: number, down: boolean): void {
     window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {keyCode: code, key: code === 32 ? " " : code === 27 ? "Escape" : "x"} as any));
 }
 
-/** Lists of `_root` with the items that the game can still give. */
-const ITEM_POOL = /^(?!trinket).*Pool$/;
+/** The game takes items out of the lists that it can still give, and loops forever once a list has only owned ones. */
+function takeFromPools(item: number): void {
+    const pools = root() as unknown as Record<string, unknown>;
+    for (const k of Object.keys(pools)) {
+        const pool = pools[k];
+        if (/^(?!trinket).*Pool$/.test(k) && Array.isArray(pool)) pools[k] = pool.filter(x => x !== item);
+    }
+}
 
 export const errors: string[] = [];
 const consoleError = console.error;
@@ -75,12 +86,12 @@ export async function start(s = 1): Promise<number> {
     return root()._currentframe;
 }
 
-export const isEnemy = (b: any) => b && b !== game().player && b.kind > 9 && b.hp > 0 && !b.isEnding && b._parent;
+export const isEnemy = (b: Thing | undefined) => b && b !== game().player && b.kind > 9 && b.hp > 0 && !b.isEnding && b._parent;
 
 const log: any[] = [];
 /** Clears rooms and walks through doors; returns a summary. */
 export async function play(frames: number, options: {god?: boolean; shot?: (n: number) => void} = {}): Promise<any> {
-    let wander = [0, 0], room = -1, since = 0, target: any, visited = new Set<number>(), slowest = 0, total = 0;
+    let wander = [0, 0], room = -1, since = 0, target: Thing | undefined, visited = new Set<number>(), slowest = 0, total = 0;
     const began = performance.now();
     for (let i = 0; i < frames; i++) {
         const g = game(), p = g?.player;
@@ -92,7 +103,6 @@ export async function play(frames: number, options: {god?: boolean; shot?: (n: n
         }
         if (options.god) {
             p.hp = p.maxHp;
-            root().hud && (root().dam = 20);
         }
         if (root().currentRoom !== room) {
             log.push([i, room = root().currentRoom, root().floorNumber, g.things.length]);
@@ -100,7 +110,7 @@ export async function play(frames: number, options: {god?: boolean; shot?: (n: n
             since = i;
             target = undefined;
         }
-        const enemies = (g.things as any[]).filter(isEnemy);
+        const enemies = g.things.filter(isEnemy);
         let dx = 0, dy = 0, ax = 0, ay = 0;
         if (enemies.length && i - since < 1500) {
             const e = enemies.reduce((a, b) => Math.hypot(a.positionX - p.positionX, a.positionY - p.positionY) < Math.hypot(b.positionX - p.positionX, b.positionY - p.positionY) ? a : b);
@@ -127,7 +137,7 @@ export async function play(frames: number, options: {god?: boolean; shot?: (n: n
             }
         } else {
             if (!target || i % 240 === 0) {
-                const open = (g.doors as any[]).filter(d => d._visible && !d.leadsToSecret);
+                const open = g.doors.filter(d => d._visible && !d.leadsToSecret);
                 const fresh = open.filter(d => !visited.has(d.targetRoom));
                 target = (fresh.length ? fresh : open)[Math.floor(trueRandom() * (fresh.length || open.length))];
             }
@@ -215,8 +225,7 @@ export async function tour(chapters: number[], options: {frames?: number; altern
             items.push(n);
             script(() => {
                 if (game()) game().itemCounts[n] = root().itemCounts[n] = 1;
-                // the game takes items out of its pools too, and loops forever once a pool has only owned ones
-                for (const k of Object.keys(root())) if (ITEM_POOL.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== n);
+                takeFromPools(n);
             });
         }
         const rooms = Object.keys(root().roomLayouts ?? []).map(Number).filter(n => n > 0 && root().roomLayouts[n]);
@@ -314,7 +323,7 @@ export async function trace(chapters: [number, boolean][], frames = 150, s = 1, 
             for (let i = 0; i < 4; i++) {
                 const n = 1 + roll(197);
                 game().itemCounts[n] = root().itemCounts[n] = 1;
-                for (const k of Object.keys(root())) if (ITEM_POOL.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== n);
+                takeFromPools(n);
             }
             root().activeItem = 33 + roll(150);
             root().itemCharge = 100;
@@ -443,7 +452,7 @@ export function fade(): {before: number; darkest: number; after: number; step: n
     for (let i = 0; i < 90; i++) go();
     render(1);
     const shown = [bright()];
-    display.queueAction(root().__, ($: any) => $.fadeScreen(120));
+    display.queueAction(root().__, ($: typeof Display._root) => $.fadeScreen(120));
     for (let i = 0; i < 70; i++) {
         go();
         for (let k = 1; k <= 4; k++) {
@@ -522,14 +531,14 @@ function figures(pictures: number, hz: number, each: (picture: number) => void, 
         seen?.(i);
         for (const n of stats.frames - first < 5 ? [] : game()?.__.children ?? []) {
             tween.on = true;
-            const list = parts(n, still).slice(0, 14), way = ways.get(n);
+            const list = parts(n, still).slice(0, 14), way = ways.get(n), thing = n.object as Thing | undefined;
             tween.on = false;
             // tears splash and grow, what is outside of the room is not a figure
-            if (!list.length || !way || n.object?.kind === 2 || n.object?.kind === undefined && !n.object?.name && n.depth > 0 && around(list)[2] < 0) continue;
+            if (!list.length || !way || thing?.kind === 2 || thing?.kind === undefined && !thing?.name && n.depth > 0 && around(list)[2] < 0) continue;
             checked++;
             const note = (what: string, px: number, pair = "") => {
                 if (px < 1) return;
-                const e = wrong[`kind ${n.object?.kind ?? n.object?.name ?? n.id} ${what}`] ??= {n: 0, px: 0, first: `${scene} ${i} at ${n.depth} ${pair}`};
+                const e = wrong[`kind ${thing?.kind ?? thing?.name ?? n.id} ${what}`] ??= {n: 0, px: 0, first: `${scene} ${i} at ${n.depth} ${pair}`};
                 e.n++;
                 e.px = Math.max(e.px, Math.round(px * 10) / 10);
             };
@@ -561,7 +570,7 @@ const KINDS = Array.from({length: 93}, (_, i) => i + 10).filter(kind => kind !==
  * Every enemy and boss alone in a room: 2 seconds of its life, 2 seconds of being hurt and 2 seconds of dying. The figures must be on the way
  * between the last frames of the movie in each picture. `seen` gets every picture to have a look at it.
  */
-export async function parade(kinds = KINDS, hz = 120, seen?: (kind: number, picture: number, enemy: any) => void): Promise<any> {
+export async function parade(kinds = KINDS, hz = 120, seen?: (kind: number, picture: number, enemy: Thing | undefined) => void): Promise<any> {
     const wrong: Record<string, Wrong> = {}, missing: number[] = [], alive: number[] = [];
     let checked = 0;
     for (const kind of kinds) {
@@ -569,7 +578,7 @@ export async function parade(kinds = KINDS, hz = 120, seen?: (kind: number, pict
         if (kind % 10 === 0 || !game()?.player) await level(1);
         for (const b of game().things) if (b && b !== game().player && b.kind > 1) b.isFinished = true;
         step(4);
-        let enemy: any;
+        let enemy: Thing | undefined;
         script(() => enemy = game().createThing(250, 240, 0, 0, 0, 0, kind));
         if (!enemy?._parent) {
             missing.push(kind);
@@ -577,7 +586,7 @@ export async function parade(kinds = KINDS, hz = 120, seen?: (kind: number, pict
         }
         step(2);
         scene = `kind ${kind} picture`;
-        const second = hz, all = () => (game()?.things ?? []).filter((b: any) => b && b !== game().player && b.kind > 9 && b._parent);
+        const second = hz, all = () => (game()?.things ?? []).filter(b => b && b !== game().player && b.kind > 9 && b._parent);
         checked += figures(second * 6, hz, i => {
             const p = game().player;
             p.hp = p.maxHp;
@@ -586,7 +595,7 @@ export async function parade(kinds = KINDS, hz = 120, seen?: (kind: number, pict
             // hurt four times in a second, for the last two seconds until everything is dead
             for (const e of all()) f().display.queueAction(e.__, () => game()?.hurtThing(e, i < 4 * second ? 1 : 1e4));
         }, wrong, i => seen?.(kind, i, enemy));
-        if (all().some((e: any) => e === enemy && !e.isEnding)) alive.push(kind);
+        if (all().some(e => e === enemy && !e.isEnding)) alive.push(kind);
         await breathe();
     }
     return {checked, missing, alive, wrong: serious(wrong)};
@@ -596,16 +605,16 @@ export async function parade(kinds = KINDS, hz = 120, seen?: (kind: number, pict
  * The same for everything else: things to pick up, chests, machines, bombs and troll bombs with their explosions, fires and blocks that are
  * destroyed, and the companions that come with the items.
  */
-export async function things(hz = 120, seen?: (name: string, picture: number, thing: any) => void): Promise<any> {
+export async function things(hz = 120, seen?: (name: string, picture: number, thing: Thing | undefined) => void): Promise<any> {
     const wrong: Record<string, Wrong> = {}, names: string[] = [];
-    let checked = 0, thing: any;
-    const show = async (name: string, seconds: number, make: ($: any) => any, act?: ($: any, second: number) => void) => {
+    let checked = 0, thing: Thing | undefined;
+    const show = async (name: string, seconds: number, make: ($: Room) => Thing | false | undefined | void, act?: ($: Room, second: number) => void) => {
         const g = game(), p = g?.player;
         if (!p || root()._currentframe !== 2) return void await level(1);
         for (const b of g.things) if (b && b !== p && b.kind > 2) b.isFinished = true;
         [p.positionX, p.positionY, p.velocityX, p.velocityY] = [130, 250, 0, 0];
         step(4);
-        script(() => thing = make(game()));
+        script(() => thing = make(game()) || undefined);
         scene = `${name} picture`;
         names.push(name);
         checked += figures(seconds * hz, hz, i => {
@@ -626,7 +635,7 @@ export async function things(hz = 120, seen?: (name: string, picture: number, th
     });
     // the colour of a bomb is random, 3 and 5 are troll bombs
     for (const col of [1, 2, 3, 5]) await show(`bomb to pick up ${col}`, 5, $ => {
-        let b: any;
+        let b: Thing | undefined;
         for (let i = 0; i < 400 && b?.subtype !== col; i++) {
             if (b) b.isFinished = true;
             b = $.createThing(...at, 5.04);
@@ -635,7 +644,7 @@ export async function things(hz = 120, seen?: (name: string, picture: number, th
     });
     for (const kind of [2, 3, 4]) for (const ups of [0, 106, 140]) await show(`bomb ${kind} with ${ups}`, 4, $ => {
         if (ups) $.itemCounts[ups] = 1;
-        $.current = {positionX: 250, positionY: 250};
+        $.current = {positionX: 250, positionY: 250} as Thing;
         const b = $.placeBomb(kind);
         if (ups) $.itemCounts[ups] = 0;
         return b;
@@ -649,14 +658,14 @@ export async function things(hz = 120, seen?: (name: string, picture: number, th
             $.nextBlockIndex = 9999;
             $.tileValues[e] = life;
             $.placeBlock(name, e);
-            return $["de" + e] ?? $["dede" + e];
+            return $[`de${e}`];
         }, $ => $.damageTile(e, 0));
         if (game()?.tileValues) script(() => game().tileValues[e] = 0);
     }
     for (let item = 1; item < 197; item += 7) await show(`items from ${item}`, 3, $ => {
         for (let i = item; i < item + 7; i++) {
             $.itemCounts[i] = root().itemCounts[i] = 1;
-            for (const k of Object.keys(root())) if (ITEM_POOL.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== i);
+            takeFromPools(i);
         }
         return $.player;
     });
@@ -681,7 +690,7 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
         if (!p) break;
         for (const b of g.things) if (b && b !== p && b.kind > 9) b.isFinished = true;
         step(60);
-        const open = g.doors.filter((d: any) => d._visible && !d.leadsToSecret), d = open[i % open.length];
+        const open = g.doors.filter(d => d._visible && !d.leadsToSecret), d = open[i % open.length];
         if (!d) continue;
         const vertical = Math.abs(d._x - 320) < 100, side = vertical ? Math.sign(d._y - 280) : Math.sign(d._x - 320);
         const code = vertical ? (side < 0 ? 87 : 83) : side < 0 ? 65 : 68;

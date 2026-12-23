@@ -4,12 +4,13 @@
 import {_root, copyOf, doorway, playCopy} from "./flash/display";
 import type {Node} from "./flash/display";
 import type {Box, Mat} from "./flash/geom";
+import type {Thing} from "./game/types";
 
 /** Where the walls of a room stop Isaac: left, top, right, bottom; the doors are in the middle of each wall. */
 const WALLS = [70, 150, 570, 410], CENTER = [320, 280], DOOR = 26;
 
 /** What the last frame has promised. */
-let promised: {player: any; at: [number, number]} | undefined;
+let promised: {player: Thing; at: [number, number]} | undefined;
 /** Direction in which something has stopped Isaac, for each axis. */
 const blocked = [0, 0];
 /**

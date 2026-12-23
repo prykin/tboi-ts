@@ -832,11 +832,13 @@ export function createNode(id: number): Node | undefined {
 // ---------------------------------------------------------------- stage
 
 export let rootNode: ClipNode;
-export let _root: Clip;
+/** The main timeline. src/game/types.ts adds what the game keeps there. */
+export interface RootClip extends MovieClip {}
+export let _root: RootClip;
 
 export function createRoot(): void {
     rootNode = new ClipNode(0, assets.library.root);
-    _root = rootNode.object as Clip;
+    _root = rootNode.object as RootClip;
     running.push(rootNode);
 }
 

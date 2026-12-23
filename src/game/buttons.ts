@@ -3,13 +3,15 @@
 import type {ButtonScript} from "../flash/scripts";
 import {SharedObject, _root, gone, mdm, safe} from "../flash";
 import {Character, Unlock} from "./values";
+import type {MovieClip} from "../flash/movieclip";
+import type {Page} from "./types";
 
 export const buttons: Record<number, ButtonScript[]> = {
     850: [
         {
             on: ["release"],
             key: "Space",
-            run($) {
+            run($: MovieClip) {
                 safe(_root.room).isRunning = true;
             },
         },
@@ -18,7 +20,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Escape",
-            run($) {
+            run($: MovieClip) {
                 $.gotoAndStop(6);
             },
         },
@@ -26,7 +28,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     856: [
         {
             on: ["rollOver"],
-            run($) {
+            run($: MovieClip) {
                 _root.hoveredItem = $._currentframe;
             },
         },
@@ -35,7 +37,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Enter",
-            run($) {
+            run($: MovieClip) {
                 $.gotoAndStop(5);
             },
         },
@@ -43,7 +45,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1182: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.roomLayouts = undefined;
                 _root.room?.leaveRoom?.();
                 _root.exitDoor = undefined;
@@ -56,7 +58,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Space",
-            run($) {
+            run($: MovieClip) {
                 _root.room?.leaveRoom?.();
                 _root.roomLayouts = undefined;
                 _root.exitDoor = undefined;
@@ -69,7 +71,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1305: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 $.gotoAndStop(8);
             },
         },
@@ -78,7 +80,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Escape",
-            run($) {
+            run($: MovieClip) {
                 if (_root._currentframe == 2) {
                     $.gotoAndStop(2);
                 } else {
@@ -92,7 +94,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1312: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.toggleOption?.($);
                 _root.refreshOptions();
             },
@@ -101,7 +103,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1316: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.toggleOption?.($);
                 _root.refreshOptions();
             },
@@ -110,7 +112,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1322: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.setQuality("HIGH");
             },
         },
@@ -118,7 +120,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1328: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.setQuality("MEDIUM");
             },
         },
@@ -126,7 +128,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1334: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.setQuality("AUTO");
             },
         },
@@ -134,7 +136,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1340: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.setQuality("LOW");
             },
         },
@@ -142,7 +144,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1347: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.setResolution($._currentframe);
             },
         },
@@ -150,7 +152,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1359: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.setWindowSize(2);
             },
         },
@@ -158,7 +160,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1361: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.setWindowSize(true);
             },
         },
@@ -166,7 +168,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1366: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.setWindowSize(false);
             },
         },
@@ -174,7 +176,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1370: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 safe(_root.room).isRunning = true;
             },
         },
@@ -182,7 +184,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1371: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.roomLayouts = undefined;
                 _root.room?.leaveRoom?.();
                 _root.exitDoor = undefined;
@@ -195,7 +197,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Enter",
-            run($) {
+            run($: MovieClip) {
                 _root.roomLayouts = undefined;
                 _root.room?.leaveRoom?.();
                 _root.exitDoor = undefined;
@@ -208,7 +210,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Escape",
-            run($) {
+            run($: MovieClip) {
                 $.gotoAndStop(2);
             },
         },
@@ -216,7 +218,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1382: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.saveFile = SharedObject.getLocal("so", "/");
                 $.saveFile?.clear?.();
                 $.saveFile?.flush?.();
@@ -232,7 +234,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Escape",
-            run($) {
+            run($: MovieClip) {
                 $._parent?.prevFrame?.();
                 if (gone($)) return;
             },
@@ -242,7 +244,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Escape",
-            run($) {
+            run($: MovieClip) {
                 $.gotoAndStop(5);
             },
         },
@@ -250,7 +252,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     1390: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 $._parent?.startChallenge?.($);
             },
         },
@@ -259,7 +261,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Escape",
-            run($) {
+            run($: MovieClip) {
                 if (_root._currentframe == 2) {
                     $.gotoAndStop(5);
                 } else {
@@ -274,7 +276,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Space",
-            run($) {
+            run($: Page) {
                 if ($.page == 4) {
                 } else if ($.page == 1) {
                     $.toggleSecrets?.();
@@ -295,7 +297,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7096: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.page = 2;
             },
         },
@@ -303,7 +305,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7099: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.page = 1;
             },
         },
@@ -311,7 +313,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7100: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.page = 5;
             },
         },
@@ -319,7 +321,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7104: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.playSound("character_select_right.wav");
                 $.gotoAndStop(3);
             },
@@ -328,7 +330,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7105: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.playSound("character_select_right.wav");
                 $.gotoAndStop(1);
             },
@@ -337,7 +339,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7119: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 if ($._parent?.page == 3) {
                     $.chosenCharacter--;
                     _root.playSound("character_select_left.wav");
@@ -348,7 +350,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7120: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 if ($._parent?.page == 3) {
                     $.chosenCharacter++;
                     _root.playSound("character_select_right.wav");
@@ -359,7 +361,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7157: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.pickRandomCharacter?.();
             },
         },
@@ -367,7 +369,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7164: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 if ($.page == 3) {
                     if (_root.character == Character.Isaac || _root.unlocks?.[_root.character] && _root.character < 5 || _root.character == Character.Eve && _root.unlocks?.[Unlock.Eve] || _root.character == Character.Samson && _root.unlocks?.[Unlock.Samson]) {
                         _root.challengeNumber = undefined;
@@ -381,7 +383,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7167: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 if ($.page == 0) {
                     _root.canSkipCredits = true;
                     if (_root.saveFile?.data?.wins > 0) {
@@ -400,7 +402,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7168: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.page = undefined;
             },
         },
@@ -408,7 +410,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7174: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(22);
                 if (gone($)) return;
             },
@@ -417,7 +419,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7180: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(23);
                 if (gone($)) return;
             },
@@ -426,7 +428,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7186: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(24);
                 if (gone($)) return;
             },
@@ -435,7 +437,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7191: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(9);
                 if (gone($)) return;
             },
@@ -444,7 +446,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7195: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(10);
                 if (gone($)) return;
             },
@@ -453,7 +455,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7199: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(11);
                 if (gone($)) return;
             },
@@ -462,7 +464,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7203: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(12);
                 if (gone($)) return;
             },
@@ -471,7 +473,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7207: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(13);
                 if (gone($)) return;
             },
@@ -480,7 +482,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7211: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(14);
                 if (gone($)) return;
             },
@@ -489,7 +491,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7215: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(15);
                 if (gone($)) return;
             },
@@ -498,7 +500,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7219: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(16);
                 if (gone($)) return;
             },
@@ -507,7 +509,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7223: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(17);
                 if (gone($)) return;
             },
@@ -516,7 +518,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7227: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(18);
                 if (gone($)) return;
             },
@@ -525,7 +527,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7231: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 _root.gotoAndStop(19);
                 if (gone($)) return;
             },
@@ -534,7 +536,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7252: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 if (_root.withoutShell) {
                     $._parent?.exitPrompt?.gotoAndStop?.(3);
                 } else {
@@ -546,7 +548,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7261: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 $.nextFrame();
             },
         },
@@ -554,7 +556,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7266: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.toggleSecrets?.();
             },
         },
@@ -562,7 +564,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7270: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.page = 7;
             },
         },
@@ -571,7 +573,7 @@ export const buttons: Record<number, ButtonScript[]> = {
         {
             on: ["release"],
             key: "Enter",
-            run($) {
+            run($: MovieClip) {
                 _root.quitGame();
             },
         },
@@ -579,7 +581,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7277: [
         {
             on: ["release"],
-            run($) {
+            run($: MovieClip) {
                 $.gotoAndStop(1);
             },
         },
@@ -587,7 +589,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7282: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.closeRequested = true;
             },
         },
@@ -595,7 +597,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7285: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.current = _root.mainMenu?.menuPages;
                 if ($.current?.page == 1) {
                     safe($.current).secretIndex--;
@@ -607,7 +609,7 @@ export const buttons: Record<number, ButtonScript[]> = {
     7286: [
         {
             on: ["release"],
-            run($) {
+            run($: Page) {
                 $.current = _root.mainMenu?.menuPages;
                 if ($.current?.page == 1) {
                     safe($.current).secretIndex++;

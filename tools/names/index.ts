@@ -7,6 +7,9 @@
 //   sound  a clip that holds a sound, see `SOUNDS`; names that are not in this list come from `other`
 //   other  everything else: things in the room, parts of the menus, doors
 // Names of the saves (`so.data`) and of the player (`_x`, `Math.random`) are never changed.
+//
+// Two more parts are only printed, so they can not change anything either: the types (types.ts, annotate.ts) and the mistakes of the original
+// (bugs.ts).
 import {functions} from "./functions.ts";
 import {properties} from "./properties.ts";
 import {enums, valuesOf} from "./values.ts";
@@ -23,6 +26,14 @@ export interface FunctionNames {
     locals?: Record<string, string>;
     /** Printed as a comment above the function. */
     about?: string;
+    /** Types of the parameters, how many of the last ones can be left out, and the type of the result, `void` without it. */
+    types?: string[];
+    optional?: number;
+    returns?: string;
+    /** Some calls pass more arguments than the function has, it does nothing with them. */
+    extra?: boolean;
+    /** Types of local variables, by their new names, where the compiler can not tell. */
+    localTypes?: Record<string, string>;
     /** Parameters and local variables, by their original names, that hold a value of an enumeration. */
     values?: Record<string, string>;
 }
@@ -66,7 +77,7 @@ const lookup: Record<Owner, Record<string, string>[]> = {
     root: [byOwner.root, properties.all], game: [byOwner.game, properties.all], other: [byOwner.other, properties.all],
     sound: [byOwner.sound, byOwner.other, properties.all],
 };
-const newName = (owner: Owner, name: string): string => {
+export const newName = (owner: Owner, name: string): string => {
     for (const map of lookup[owner]) {
         const to = own(map, name);
         if (to !== undefined) return to;

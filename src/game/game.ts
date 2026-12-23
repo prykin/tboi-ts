@@ -3,14 +3,16 @@
 import type {FrameScripts} from "../flash/scripts";
 import {Key, Mouse, _root, eq, flash, getTimer, gone, int, keys, random, removeMovieClip, safe} from "../flash";
 import {ActiveItem, Boss, Card, Challenge, Character, Item, Kind, RoomCell, Trinket, Unlock} from "./values";
+import type {MovieClip} from "../flash/movieclip";
+import type {Index, Page, Picture, Room, Root, Scratch, Thing} from "./types";
 
 export const game: FrameScripts = {
-    1($) {
+    1($: Room) {
         /**
          * Returns the value of a tile of the room ($.tileValues). While an enemy (kind above 10) is being handled, the tiles of the four
          * doors count as 2, so enemies can not leave.
          */
-        $.getTile = function getTile(tile) {
+        $.getTile = function getTile(tile: number): number | undefined {
             if ($.current?.kind > 10) {
                 if ((eq($.doors?.[0]?.doorCell, tile) || eq($.doors?.[1]?.doorCell, tile) || eq($.doors?.[2]?.doorCell, tile) || eq($.doors?.[3]?.doorCell, tile)) && tile > 0) {
                     return 2;
@@ -21,7 +23,7 @@ export const game: FrameScripts = {
             }
         };
         /** Called by the picture of the pony: frame 2 while White Pony is the active item, frame 1 otherwise. */
-        $.showPonyColor = function showPonyColor(clip) {
+        $.showPonyColor = function showPonyColor(clip: MovieClip): void {
             if (_root.activeItem == ActiveItem.WhitePony) {
                 clip?.gotoAndStop?.(2);
             } else {
@@ -32,7 +34,7 @@ export const game: FrameScripts = {
          * Called by parts of the slot machine picture: frame 2 if the machine above them is the fortune teller (subtype 41), frame 1
          * otherwise.
          */
-        $.showSlotMachineKind = function showSlotMachineKind(clip) {
+        $.showSlotMachineKind = function showSlotMachineKind(clip: MovieClip): void {
             clip?.gotoAndStop?.(1);
             $.other = clip?._parent?._parent?._parent;
             if ($.other?.kind != Kind.Pickup) {
@@ -46,7 +48,7 @@ export const game: FrameScripts = {
          * Step of the floor generator: makes the cell a room if it is empty, has less than two neighbours and the floor is not full yet.
          * The start cell 35 is always accepted.
          */
-        $.tryAddRoom = function tryAddRoom(cell) {
+        $.tryAddRoom = function tryAddRoom(cell: Index): void {
             let neighborCount = _root.roomLayouts?.[cell + 1] + _root.roomLayouts?.[cell - 1] + _root.roomLayouts?.[cell + 10] + _root.roomLayouts?.[cell - 10];
             if (_root.roomLayouts?.[cell] == 0 && neighborCount < 2 && $.tmp5 < $.tmp6 || cell == 35) {
                 safe(_root.roomLayouts)[cell] = 1;
@@ -61,7 +63,7 @@ export const game: FrameScripts = {
          * Remembers a costume as owned and puts it into its slot of the head (0 to 5), over the costume that was there. Costumes 42 and
          * 58 are listed twice, the first case wins.
          */
-        $.wearCostume = function wearCostume(costume) {
+        $.wearCostume = function wearCostume(costume: number): void {
             let slot = 0;
             safe(_root.ownedCostumes)[costume] = true;
             switch (costume) {
@@ -142,7 +144,7 @@ export const game: FrameScripts = {
          * Called by pictures of bosses to show the look of the alternate boss. Without mode: frame 1, 2 or 3 for bossVariant false, 1 or
          * 2. With a mode only bossVariant 2 changes the frame, and mode 2 inside of the player always gives frame 1.
          */
-        $.showAltBossPicture = function showAltBossPicture(clip, mode) {
+        $.showAltBossPicture = function showAltBossPicture(clip: MovieClip, mode: boolean | number): void {
             if (mode == 2) {
                 if (eq(clip?._parent?._parent, $.player) || eq(clip?._parent?._parent?._parent, $.player) || eq(clip?._parent?._parent?._parent?._parent, $.player) || eq(clip?._parent?._parent?._parent?._parent?._parent, $.player)) {
                     mode = 3;
@@ -168,7 +170,7 @@ export const game: FrameScripts = {
          * Computes the damage of a tear from items, trinkets, character and effects. Stores the value for the pause screen in
          * _root.tearDamage before the trinkets are added. In hard mode high values are reduced.
          */
-        $.getTearDamage = function getTearDamage() {
+        $.getTearDamage = function getTearDamage(): number {
             let damage = 0;
             if ($.hasDevilPower) {
                 damage += 0.75;
@@ -264,7 +266,7 @@ export const game: FrameScripts = {
             return damage;
         };
         /** Adds an item to the treasure pool, or with a chance of one in three to the devil pool. */
-        $.addToTreasureOrDevilPool = function addToTreasureOrDevilPool(item) {
+        $.addToTreasureOrDevilPool = function addToTreasureOrDevilPool(item: Item): void {
             if (random(3) != 0) {
                 _root.treasurePool?.push?.(item);
             } else {
@@ -273,10 +275,9 @@ export const game: FrameScripts = {
         };
         /**
          * Fills the item pools of all kinds of rooms and the trinket pool, with the unlocked items and some chance. Items of the boss,
-         * shop and chest pools are then taken out of the treasure pool, one copy each. A mistake of the original: Loki's Horns and Lil
-         * Chubby are mixed up, each of them brings the other one into the pool.
+         * shop and chest pools are then taken out of the treasure pool, one copy each.
          */
-        $.fillItemPools = function fillItemPools() {
+        $.fillItemPools = function fillItemPools(): void {
             _root.trinketPool = [Trinket.PinkyEye, Trinket.PushPin, Trinket.LibertyCap, Trinket.UmbilicalCord, Trinket.ChildsHeart, Trinket.RustedKey, Trinket.GoatHoof, Trinket.MomsPearl, Trinket.Cancer, Trinket.RedPatch, Trinket.MatchStick, Trinket.CursedSkull, Trinket.SafetyCap, Trinket.AceOfSpades, Trinket.IsaacsFork, Trinket.AMissingPage, Trinket.FlatPenny, Trinket.Tick];
             if (_root.unlocks?.[Unlock.CurvedHorn]) {
                 _root.trinketPool?.push?.(Trinket.CurvedHorn);
@@ -481,6 +482,8 @@ export const game: FrameScripts = {
             if (_root.unlocks?.[Unlock.MonstrosTooth]) {
                 _root.treasurePool?.push?.(Item.MonstrosTooth);
             }
+            // BUG OF THE ORIGINAL: Two items are mixed up in this condition and the next one. Effect: Lil Chubby unlocked brings Loki's
+            // Horns into the pool of the treasure rooms, and Loki's Horns unlocked bring Lil Chubby.
             if (_root.unlocks?.[Unlock.LilChubby]) {
                 _root.treasurePool?.push?.(Item.LokisHorns);
             }
@@ -620,16 +623,13 @@ export const game: FrameScripts = {
             }
         };
         /** In one of 2 cases replaces a random one of the six pill looks of this run by the given one. Defined twice with the same body. */
-        $.mixInPillLook = function mixInPillLook(look) {
+        $.mixInPillLook = function mixInPillLook(look: number): void {
             if (random(2) == 0) {
                 safe(_root.pillLooks)[random(6)] = look;
             }
         };
-        /**
-         * Sets all values of a new run: items, money, starting costume and the values of the character, item pools and pill effects. The
-         * part for floors above 1 never runs because the floor was set to 1 before. The range of Cain is reduced twice.
-         */
-        $.resetRun = function resetRun() {
+        /** Sets all values of a new run: items, money, starting costume and the values of the character, item pools and pill effects. */
+        $.resetRun = function resetRun(): void {
             _root.pillLooks = [1, 2, 3, 4, 5, 6];
             $.mixInPillLook?.(101);
             $.mixInPillLook?.(102);
@@ -737,6 +737,7 @@ export const game: FrameScripts = {
             if (_root.character == Character.Cain) {
                 _root.tearRange -= 5;
             }
+            // BUG OF THE ORIGINAL: The condition and the line below it are there twice. Effect: Cain loses 5 of his range two times.
             if (_root.character == Character.Cain) {
                 _root.tearRange -= 5;
                 _root.tearDelay -= 2;
@@ -752,6 +753,8 @@ export const game: FrameScripts = {
             _root.whatstart = true;
             _root.isRunFresh = true;
             $.fillItemPools();
+            // BUG OF THE ORIGINAL: The function has set the floor to 1 further up, so this is never true. Effect: The bombs, keys and items
+            // for a start on a later floor are never given.
             if (_root.floorNumber > 1) {
                 _root.bombs += _root.floorNumber;
                 _root.keys += _root.floorNumber;
@@ -764,7 +767,7 @@ export const game: FrameScripts = {
             }
         };
         /** Takes a random dead end of the floor out of $.deadEnds and returns its cell. */
-        $.takeDeadEnd = function takeDeadEnd() {
+        $.takeDeadEnd = function takeDeadEnd(): number {
             let index = random($.deadEnds?.length);
             $.tmp2 = $.deadEnds?.[index];
             $.deadEnds?.splice?.(index, 1);
@@ -774,7 +777,7 @@ export const game: FrameScripts = {
          * Tells if a secret room may touch this cell: true for a normal room, 2 for an empty cell, false for the boss rooms, the secret
          * rooms and dead ends that are still free. Sets $.tmp4 to false if the cell is anything but a plain room.
          */
-        $.checkSecretRoomNeighbor = function checkSecretRoomNeighbor(cell) {
+        $.checkSecretRoomNeighbor = function checkSecretRoomNeighbor(cell: number): boolean | number {
             if (_root.roomLayouts?.[cell]) {
                 $.tmp12 = true;
             } else {
@@ -799,11 +802,11 @@ export const game: FrameScripts = {
             return $.tmp12;
         };
         /** True if all four neighbours of the cell allow a secret room next to them. */
-        $.canPlaceSecretRoom = function canPlaceSecretRoom(cell) {
+        $.canPlaceSecretRoom = function canPlaceSecretRoom(cell: number): boolean | number {
             return $.checkSecretRoomNeighbor(cell + 1) && $.checkSecretRoomNeighbor(cell - 1) && $.checkSecretRoomNeighbor(cell + 10) && $.checkSecretRoomNeighbor(cell - 10);
         };
         /** 1 if there is a room in the cell, 0 if not. */
-        $.countRoom = function countRoom(cell) {
+        $.countRoom = function countRoom(cell: Index): number {
             if (_root.roomLayouts?.[cell] > 0) {
                 return 1;
             } else {
@@ -811,14 +814,14 @@ export const game: FrameScripts = {
             }
         };
         /** Number of rooms (0 to 4) next to the cell. */
-        $.countNeighborRooms = function countNeighborRooms(cell) {
+        $.countNeighborRooms = function countNeighborRooms(cell: Index): number {
             return $.countRoom(cell + 1) + $.countRoom(cell - 1) + $.countRoom(cell + 10) + $.countRoom(cell - 10);
         };
         /**
          * Chooses the boss of the floor. The number goes to _root.bossNumber, the frame with the room of the boss to $.tmp1, and
          * _root.altBossForm tells if it is an alternate form of the same enemy.
          */
-        $.chooseBoss = function chooseBoss() {
+        $.chooseBoss = function chooseBoss(): void {
             if (_root.floorNumber % 2 == 0) {
                 _root.isGurdyJrGroupAvailable = true;
             }
@@ -883,6 +886,8 @@ export const game: FrameScripts = {
                     $.tmp1 = Math.round(_root.floorNumber / 2);
                     _root.bossNumber = $.tmp1 + 12;
                     $.tmp1 = "a" + $.tmp1 + "-" + random(3);
+                // BUG OF THE ORIGINAL: Misprint: `chap` instead of `chaps`, the number of the floor. Nothing sets it, so the comparison is
+                // never true. Effect: On the alternative floors this group of bosses never comes, instead of only from the third floor on.
                 } else if (_root.isGeminiGroupAvailable && random(4) == 0 && (_root.chap > 2 || !_root.altFloorOffset)) {
                     _root.isGeminiGroupAvailable = false;
                     $.tmp1 = Math.round(_root.floorNumber / 2) + 4;
@@ -943,7 +948,7 @@ export const game: FrameScripts = {
             _root.swappedBoss = _root.floorNumber;
         };
         /** Counts the treasure rooms of the floor from which no item was taken. The first floor does not count. */
-        $.countSkippedTreasure = function countSkippedTreasure() {
+        $.countSkippedTreasure = function countSkippedTreasure(): void {
             if (_root.visitedRooms?.[_root.treasureRoom] != 2 && _root.floorNumber != 1 && _root.treasureRoom != undefined) {
                 _root.skippedTreasureRooms++;
             }
@@ -952,21 +957,21 @@ export const game: FrameScripts = {
             }
         };
         /** Marks the secret room as found and plays the music for it, once for each floor. */
-        $.revealSecretRoom = function revealSecretRoom() {
+        $.revealSecretRoom = function revealSecretRoom(): void {
             if (!_root.isSecretRoomFound) {
                 _root.jingle = _root.playSound("secret room find.mp", 100);
                 _root.isSecretRoomFound = true;
             }
         };
         /** Marks the super secret room as found and plays the music for it, once for each floor. */
-        $.revealSuperSecretRoom = function revealSuperSecretRoom() {
+        $.revealSuperSecretRoom = function revealSuperSecretRoom(): void {
             if (!_root.isSuperSecretRoomFound) {
                 _root.jingle = _root.playSound("isaacxpsecretroomreveal2.mp3", 100);
                 _root.isSuperSecretRoomFound = true;
             }
         };
         /** Shows on the current map tile which pickup was left behind in the room $.index. */
-        $.showPickupIcon = function showPickupIcon() {
+        $.showPickupIcon = function showPickupIcon(): void {
             if (_root.mapPickupIcons?.[$.index] > 0) {
                 $.minimapTile?.pickupIcon?.gotoAndStop?.(_root.mapPickupIcons?.[$.index]);
             } else {
@@ -977,7 +982,7 @@ export const game: FrameScripts = {
          * Draws the map of the floor into the bitmap of the small map: first the known rooms, then the pictures of the special rooms
          * that were found. In the devil room, the error room and on dark floors only one tile is drawn.
          */
-        $.drawMinimap = function drawMinimap() {
+        $.drawMinimap = function drawMinimap(): void {
             $.savedQuality = _root._quality;
             if ($.savedQuality != "high") {
                 _root._quality = "high";
@@ -1085,7 +1090,7 @@ export const game: FrameScripts = {
             }
         };
         /** Turns a tile of the room into a position, returned in $.vectorX and $.vectorY. */
-        $.getTilePosition = function getTilePosition(tile) {
+        $.getTilePosition = function getTilePosition(tile: number): void {
             let column = tile % $.gridColumns;
             let row = Math.round(tile / $.gridColumns - 0.5);
             $.vectorX = column * $.tileSize;
@@ -1095,7 +1100,7 @@ export const game: FrameScripts = {
          * Returns the tile at a position. Positions outside of the room are moved to its edge, with keepInside to the area inside of the
          * walls.
          */
-        $.getTileAt = function getTileAt(posX, posY, keepInside) {
+        $.getTileAt = function getTileAt(posX: number, posY: number, keepInside: boolean): number {
             if (keepInside) {
                 posX = Math.min(560, Math.max(80, posX));
                 posY = Math.min(400, Math.max(160, posY));
@@ -1115,7 +1120,7 @@ export const game: FrameScripts = {
          * Returns [x, y] of the first pixel of a cell of the collision grid. The grid is a bitmap, a cell of 100x100 is a row of 10
          * pixels.
          */
-        $.getGridCell = function getGridCell(posX, posY, columnOffset, rowOffset) {
+        $.getGridCell = function getGridCell(posX: number, posY: number, columnOffset: number, rowOffset: number): number[] {
             posX -= $.gridLeft;
             posY -= $.gridTop;
             if (columnOffset == undefined) {
@@ -1128,7 +1133,7 @@ export const game: FrameScripts = {
          * Writes the number of a thing (index + 1) into the next free pixel of a cell of the collision grid. Changes the array that was
          * passed.
          */
-        $.addToGrid = function addToGrid(cell, thingNumber) {
+        $.addToGrid = function addToGrid(cell: number[], thingNumber: number): void {
             for ($.k = 0; $.thingGrid?.getPixel?.(cell?.[0], cell?.[1]) != 0 && $.k < $.gridCellCapacity; $.k++) {
                 safe(cell)[0]++;
             }
@@ -1138,25 +1143,25 @@ export const game: FrameScripts = {
          * The same for the second grid. Things in it are not tested against each other, only against the player, tears, familiars, bombs
          * and the kinds 28 and 44.
          */
-        $.addToPassiveGrid = function addToPassiveGrid(cell, thingNumber) {
+        $.addToPassiveGrid = function addToPassiveGrid(cell: number[], thingNumber: number): void {
             for ($.k = 0; $.playerSideGrid?.getPixel?.(cell?.[0], cell?.[1]) != 0 && $.k < $.gridCellCapacity; $.k++) {
                 safe(cell)[0]++;
             }
             $.playerSideGrid?.setPixel?.(cell?.[0], cell?.[1], thingNumber);
         };
         /** Remembers the time at which a section of the code starts. */
-        $.startProfiling = function startProfiling(section) {
+        $.startProfiling = function startProfiling(section: number): void {
             safe($.profileStarts)[section] = getTimer();
         };
         /** Adds the time since startProfiling to the total of the section. */
-        $.stopProfiling = function stopProfiling(section) {
+        $.stopProfiling = function stopProfiling(section: number): void {
             safe($.sectionTimes)[section] += (getTimer() - $.profileStarts?.[section]) / 25;
         };
         /**
          * Returns one part of a random vector of the given length: the first call x, the next call y of the same vector. The second call
          * ignores its argument.
          */
-        $.getRandomVectorPart = function getRandomVectorPart(distance) {
+        $.getRandomVectorPart = function getRandomVectorPart(distance: number): number {
             if ($.savedRandomAngle == undefined) {
                 $.savedRandomAngle = Math.random() * 3.141592653589793 * 2;
                 $.savedRandomLength = distance;
@@ -1168,7 +1173,7 @@ export const game: FrameScripts = {
             }
         };
         /** False for the strong passive items. Those are given less often the more of them Isaac already has. */
-        $.isOrdinaryItem = function isOrdinaryItem(item) {
+        $.isOrdinaryItem = function isOrdinaryItem(item: Item): boolean {
             let isOrdinaryAddonItem = item != Item.MomsKnife && item != Item.Brimstone && item != Item.Stigmata && item != Item.ToughLove && item != Item.TheMulligan && item != Item.Technology2 && item != Item.MutantSpider && item != Item.ChemicalPeel && item != Item.BloodyLust && item != Item.SpiritOfTheNight && item != Item.EpicFetus && item != Item.Polyphemus && item != Item.SacredHeart && item != Item.HolyGrail && item != Item.DeadDove && item != Item.SMBSuperFan && item != Item.Pyro && item != Item.ThreeDollarBill && item != Item.Meat && item != Item.Squeezy && item != Item.JesusJuice;
             return item > 7 && item != Item.MagicMushroom && item != Item.RawLiver && item != Item.CupidsArrow && item != Item.Steven && item != Item.Pentagram && item != Item.DrFetus && item != Item.Technology && item != Item.GrowthHormones && item != Item.TheMark && item != Item.ThePact && item != Item.LilChubby && item != Item.SpiderBite && item != Item.TheSmallRock && item != Item.LittleGish && item != Item.TheHalo && item != Item.TheCommonCold && item != Item.TheWafer && item != Item.MoneyEqualsPower && item != Item.MomsContacts && isOrdinaryAddonItem || item == Item.MyReflection;
         };
@@ -1176,7 +1181,7 @@ export const game: FrameScripts = {
          * Returns the item if it may be given now and 0 if another one has to be rolled: no item twice, not more than three shooting
          * familiars, strong items less often. In the devil room it also sets the frame with the price.
          */
-        $.acceptItem = function acceptItem(item) {
+        $.acceptItem = function acceptItem(item: Item): number {
             if ((item == Item.TheMark || item == Item.ThePact || item == Item.LordOfThePit || item == Item.TheNail || item == Item.DeadCat || item == Item.DemonBaby || item == Item.WhoreOfBabylon || item == Item.Brimstone || item == Item.BloodyLust || item == Item.SpiritOfTheNight || item == Item.GuppysHead) && $.isDevilRoom && !$.hasTrinket(Trinket.JudasTongue)) {
                 _root.current?.sprite?.sprite?.gotoAndStop?.(10);
             } else if ($.isDevilRoom && _root.current?.sprite?.sprite?._currentframe == 10) {
@@ -1218,10 +1223,9 @@ export const game: FrameScripts = {
         };
         /**
          * Picks an item from the pool that belongs to the current room, chest or beggar and takes it out of the pool. Some bosses have
-         * items of their own. After 100 failed attempts it uses the treasure pool. The test for the last library item never works
-         * because its variable is only set inside of the test.
+         * items of their own. After 100 failed attempts it uses the treasure pool.
          */
-        $.pickItem = function pickItem() {
+        $.pickItem = function pickItem(): number {
             let index;
             let item = 0;
             let attempts = 0;
@@ -1240,6 +1244,9 @@ export const game: FrameScripts = {
                     index = random(_root.libraryPool?.length);
                     item = $.acceptItem(_root.libraryPool?.[index]);
                     if (item > 0) {
+                        // BUG OF THE ORIGINAL: The variable is set only inside of the condition that asks for it, so it stays undefined and
+                        // the condition is never true. Effect: The library may offer the same item twice in a row, which this was to
+                        // prevent.
                         if (eq($.lastLibraryPick, index)) {
                             item = -1;
                             $.lastLibraryPick = index;
@@ -1347,7 +1354,7 @@ export const game: FrameScripts = {
          * Sets the tint of a thing: the one of its boss variant or champion colour, and unless baseOnly the one for frozen, poisoned,
          * slowed or scared things over it. tintEndFrame gets the frame at which this has to be done again.
          */
-        $.updateTint = function updateTint(thing, baseOnly) {
+        $.updateTint = function updateTint(thing: Thing, baseOnly: boolean): void {
             let loc2;
             safe(thing).tintEndFrame = 200 + $.roomFrame;
             if (thing?.championType) {
@@ -1512,7 +1519,7 @@ export const game: FrameScripts = {
             }
         };
         /** Mom calls Isaac and one of her four doors, not the part with index 2, shows its frame 2. */
-        $.callIsaac = function callIsaac() {
+        $.callIsaac = function callIsaac(): void {
             if (!($.lastMomCallFrame + 45 + random(120) > $.roomFrame)) {
                 $.lastMomCallFrame = $.roomFrame;
                 _root.playSound("Mom_Vox_Isaac_" + random(3) + ".mp");
@@ -1528,14 +1535,14 @@ export const game: FrameScripts = {
          * True if the picture of a kind is a symbol of its own (b10, b13 ...). False for 6, 33 and 37, which are frames of the common
          * clip.
          */
-        $.hasOwnPicture = function hasOwnPicture(kind) {
+        $.hasOwnPicture = function hasOwnPicture(kind: Kind): boolean {
             return (!(kind < 7) || !(kind > 2) || kind == Kind.Bomb || kind == Kind.Pickup || kind == Kind.Familiar) && kind != Kind.Crosshair && kind != Kind.Puddle;
         };
         /**
          * Moves the picture of a flying thing to its height heightOffset and keeps the shadow on the ground. With curved the path bends
          * down near the ground.
          */
-        $.applyHeight = function applyHeight(curved) {
+        $.applyHeight = function applyHeight(curved: boolean): void {
             if (curved) {
                 let nearGround = Math.max(0, 8.5 + $.current?.heightOffset);
                 safe($.current?.sprite)._y = $.current?.heightOffset * 0.5 - 15 + nearGround * nearGround;
@@ -1555,7 +1562,7 @@ export const game: FrameScripts = {
          * Gives a thing the picture of a kind, or a named variant like 80-. 72 and 73 share the picture of 71, 75 to 77 the one of 74,
          * gibs are red from floor 7 on.
          */
-        $.attachPicture = function attachPicture(thing, picture) {
+        $.attachPicture = function attachPicture(thing: Thing, picture: any): void {
             if ($.hasOwnPicture(picture)) {
                 thing?.gotoAndStop?.(1);
                 if (picture == 72 || picture == 73) {
@@ -1575,7 +1582,7 @@ export const game: FrameScripts = {
             }
         };
         /** Returns A or B, changing with every frame, for the names of the grunt sounds. */
-        $.getGruntLetter = function getGruntLetter() {
+        $.getGruntLetter = function getGruntLetter(): string {
             if ($.isEvenFrame) {
                 return "A";
             } else {
@@ -1583,7 +1590,7 @@ export const game: FrameScripts = {
             }
         };
         /** Creates a fly that circles around the owner and returns it. It can not be hurt and does not keep the doors closed. */
-        $.addEternalFly = function addEternalFly(owner) {
+        $.addEternalFly = function addEternalFly(owner: Thing): Thing {
             let fly = $.createThing(owner?.positionX + 0.2, owner?.positionY + 0.2, 0, 0, 0, 0, Kind.EternalFly);
             safe(fly).isEternalFly = true;
             safe(fly).linked = owner;
@@ -1596,7 +1603,7 @@ export const game: FrameScripts = {
          * the third form of enemy 26. Decides about forms, champions, eternal enemies and boss variants. The first two parameters are
          * the position and later on scratch variables.
          */
-        $.createThing = function createThing(xOrTemp, yOrTemp, angle, velocityX, velocityY, unused, kind, shooterKind) {
+        $.createThing = function createThing(xOrTemp: Scratch, yOrTemp: Scratch, angle: number, velocityX: any, velocityY: number, unused: number, kind: number, shooterKind: number): Thing {
             let variant = kind;
             $.thingsCreated++;
             let instanceName = "b" + $.thingsCreated;
@@ -1692,6 +1699,9 @@ export const game: FrameScripts = {
                 case Kind.Baby:
             }
             safe(thing).pushX = safe(thing).velocityX = velocityX + Math.random() * 0.01;
+            // BUG OF THE ORIGINAL: `xb` a second time instead of `yb`, copied from the line above. Effect: What is created while other
+            // things die gets its vertical speed added to the horizontal one, and its vertical speed becomes "not a number". Somebody has
+            // seen that and mended it for shards and gibs: `updatePhysics` gives them 0.7 of the first speed then.
             safe(thing).pushX = safe(thing).velocityY = velocityY + Math.random() * 0.01;
             safe(thing).kind = kind;
             safe(thing).index = $.thingsCreated;
@@ -1720,6 +1730,7 @@ export const game: FrameScripts = {
             }
             if (!_root.roomsSetUp?.[_root.currentRoom] && !$.isRestoredRoom) {
                 if (kind > 9 && kind != Kind.Fly && kind != Kind.AttackFly && kind != Kind.Monstro && kind != Kind.Chub && kind != Kind.Puddle && kind != Kind.MrMaw && kind != Kind.Gurdy && kind != Kind.Crosshair && kind != Kind.StoneGrimace && kind != Kind.LarryJr && kind != Kind.MonstroII && kind != Kind.Poky && kind != Kind.Mom && $.roomFrame < 10 && !thing?.miniBossLevel && kind < 62) {
+                    // @ts-expect-error Right: the list holds numbers, and Flash calculates with true as with 1.
                     safe(_root.savedEnemyVariants?.[_root.currentRoom])[thing?.enemyNumber] = safe(thing).isChampion = random(20) == 0;
                 }
             }
@@ -2902,7 +2913,7 @@ export const game: FrameScripts = {
          * Applies the colour variant of a boss: tint, health and size. The small variants 1 and 7 also let the loop that fills the room
          * run once more, so there are two bosses.
          */
-        $.applyBossVariant = function applyBossVariant(boss) {
+        $.applyBossVariant = function applyBossVariant(boss: Thing): void {
             $.updateTint(boss);
             switch (boss?.championType) {
                 case 23:
@@ -3003,7 +3014,7 @@ export const game: FrameScripts = {
          * Creates an effect that nothing can collide with, like blood splashes or hearts, and returns it. Creep (bloo) goes into the
          * layer of its own.
          */
-        $.createEffect = function createEffect(effect, posX, posY, angle, scalePercent, depth) {
+        $.createEffect = function createEffect(effect: string, posX: number, posY: number, angle: number, scalePercent: number, depth: number): Thing {
             $.hasCreatedEffect = true;
             $.effectsCreated++;
             $.effectName = "p" + $.effectsCreated;
@@ -3028,15 +3039,15 @@ export const game: FrameScripts = {
             return $.effects?.[$.tmp0];
         };
         /** Returns its argument. Never called. */
-        $.returnUnchanged = function returnUnchanged(value) {
+        $.returnUnchanged = function returnUnchanged(value: unknown): unknown {
             return value;
         };
         /** Random number from -0.5 to 0.5. */
-        $.getRandomOffset = function getRandomOffset() {
+        $.getRandomOffset = function getRandomOffset(): number {
             return Math.random() - 0.5;
         };
         /** Brings an angle in degrees into the range from -180 to 180. */
-        $.normalizeAngle = function normalizeAngle(angle) {
+        $.normalizeAngle = function normalizeAngle(angle: number): number {
             while (angle > 180) {
                 angle -= 360;
             }
@@ -3046,7 +3057,7 @@ export const game: FrameScripts = {
             return angle;
         };
         /** Returns the angle of a vector in degrees, from 0 to 360. 0 is up. */
-        $.getAngle = function getAngle(deltaX, deltaY) {
+        $.getAngle = function getAngle(deltaX: number, deltaY: number): number {
             $.tmp0 = Math.atan(-deltaX / deltaY) / 3.141592653589793 * 180 + 90;
             if (!(deltaY < 0)) {
                 $.tmp0 += 180;
@@ -3054,12 +3065,12 @@ export const game: FrameScripts = {
             return $.tmp0;
         };
         /** The same without the difference between a direction and its opposite. Never called. */
-        $.getHalfAngle = function getHalfAngle(deltaX, deltaY) {
+        $.getHalfAngle = function getHalfAngle(deltaX: number, deltaY: number): number {
             $.tmp0 = Math.atan(-deltaX / deltaY) / 3.141592653589793 * 180 + 90;
             return $.tmp0;
         };
         /** Limits a value to the range from -limit to limit. */
-        $.clampMagnitude = function clampMagnitude(value, limit) {
+        $.clampMagnitude = function clampMagnitude(value: number, limit: number): number {
             if (value > limit) {
                 value = limit;
             } else if (value < -limit) {
@@ -3068,7 +3079,7 @@ export const game: FrameScripts = {
             return value;
         };
         /** Length of a vector, at least 0.001 so that one can divide by it. */
-        $.getVectorLength = function getVectorLength(deltaX, deltaY) {
+        $.getVectorLength = function getVectorLength(deltaX: number, deltaY: number): number {
             deltaX = deltaX * deltaX + deltaY * deltaY;
             if (deltaX > 0) {
                 deltaX = Math.sqrt(deltaX);
@@ -3081,7 +3092,7 @@ export const game: FrameScripts = {
          * Distance between two points if they are nearly in the same row or column (less than half a tile) and closer than limit,
          * otherwise undefined. The difference is left in $.vectorX and $.vectorY.
          */
-        $.getAlignedDistance = function getAlignedDistance(fromX, fromY, toX, toY, limit) {
+        $.getAlignedDistance = function getAlignedDistance(fromX: number, fromY: number, toX: number, toY: number, limit: number): number | undefined {
             $.vectorX = fromX - toX;
             $.vectorY = fromY - toY;
             if (Math.abs($.vectorX) < $.halfTileSize || Math.abs($.vectorY) < $.halfTileSize) {
@@ -3095,7 +3106,7 @@ export const game: FrameScripts = {
          * Distance between two points if it is less than limit, otherwise undefined. The difference is left in $.vectorX and $.vectorY,
          * the distance in $.distance.
          */
-        $.getDistanceWithin = function getDistanceWithin(fromX, fromY, toX, toY, limit) {
+        $.getDistanceWithin = function getDistanceWithin(fromX: number, fromY: number, toX: number, toY: number, limit: number): number | undefined {
             $.vectorX = fromX - toX;
             if (Math.abs($.vectorX) < limit) {
                 $.vectorY = fromY - toY;
@@ -3108,7 +3119,7 @@ export const game: FrameScripts = {
             }
         };
         /** Shows one of 72 frames for the direction of a clip. Never called. */
-        $.showAngleFrame = function showAngleFrame(clip, angle) {
+        $.showAngleFrame = function showAngleFrame(clip: MovieClip, angle: number): void {
             angle += clip?._rotation;
             for (angle += 45; angle > 360; angle -= 360) {
             }
@@ -3121,7 +3132,7 @@ export const game: FrameScripts = {
          * Step of the path search: gives a tile that was not visited its (negative) distance and adds it to the next ones. Tiles that
          * slow down count as 7 steps.
          */
-        $.visitPathTile = function visitPathTile(tile, cost) {
+        $.visitPathTile = function visitPathTile(tile: number, cost: number): void {
             if (!($.current?.pathGrid?.[tile] < 0) && $.current?.pathGrid?.[tile] < 1) {
                 if ($.current?.pathGrid?.[tile] == 0) {
                     cost--;
@@ -3136,14 +3147,14 @@ export const game: FrameScripts = {
          * Remembers the tile as the next step of the path if it is nearer to the goal than the best one so far. Best value in $.aux3,
          * tile in $.bestPathTile.
          */
-        $.considerPathTile = function considerPathTile(tile, penalty) {
+        $.considerPathTile = function considerPathTile(tile: number, penalty: number): void {
             if ($.current?.pathGrid?.[tile] + penalty * 3 > $.aux3 && $.current?.pathGrid?.[tile] < 0) {
                 $.aux3 = $.current?.pathGrid?.[tile];
                 $.bestPathTile = tile;
             }
         };
-        /** Limits the free area around $.current by a solid tile next to it. Never called, and it compares y with the x position. */
-        $.limitByTile = function limitByTile(tile) {
+        /** Limits the free area around $.current by a solid tile next to it. Never called. */
+        $.limitByTile = function limitByTile(tile: number): void {
             if ($.getTile(tile) != 0) {
                 $.getTilePosition(tile);
                 if (Math.abs($.vectorX) > 0 && Math.abs($.vectorY) > 0) {
@@ -3153,6 +3164,8 @@ export const game: FrameScripts = {
                         } else {
                             $.drawMatrix = $.vectorX - $.tileSize * 0.8;
                         }
+                        // BUG OF THE ORIGINAL: The place from top to bottom is compared with the one from left to right: `trg.xp` instead
+                        // of `trg.yp`. Effect: None in the game: nothing calls this function.
                         if ($.vectorY < $.current?.positionX) {
                             $.mapMinY = $.vectorY + $.tileSize * 0.8;
                         } else {
@@ -3166,7 +3179,7 @@ export const game: FrameScripts = {
          * Starts the death of Mom, of her heart or of Satan once: the sound, the red flash (bossDeathTimer) and 100 damage for
          * everything in the room.
          */
-        $.killMom = function killMom() {
+        $.killMom = function killMom(): void {
             if ($.bossDeathTimer != 100) {
                 for ($.j of keys($.things)) {
                     $.bossDeathTimer = 100;
@@ -3185,7 +3198,7 @@ export const game: FrameScripts = {
             safe($.momsHeart)._visible = false;
         };
         /** Tints a thing red after a hit, or in the matching way if it is slowed. Keeps the end of the tint that hurtThing() has set. */
-        $.flashHurt = function flashHurt(thing) {
+        $.flashHurt = function flashHurt(thing: Thing): void {
             let endFrame = thing?.tintEndFrame;
             if (thing?.kind == Kind.MomsHeart) {
                 endFrame = $.roomFrame + 2;
@@ -3210,7 +3223,7 @@ export const game: FrameScripts = {
          * kill, and what happens at the end of the health: some enemies turn into another one instead of dying. Eternal enemies take
          * more damage the longer the fight lasts.
          */
-        $.hurtThing = function hurtThing(thing, damage) {
+        $.hurtThing = function hurtThing(thing: Thing, damage: number): void {
             if (_root.floorNumber > 1) {
                 damage *= 1 + (_root.floorNumber - 1) * 0.0015;
             }
@@ -3412,9 +3425,11 @@ export const game: FrameScripts = {
                                 thing?.sprite?.gotoAndStop?.(6);
                             } else if (thing?.kind == Kind.BlastocystMedium) {
                                 thing?.sprite?.gotoAndStop?.(9);
+                            // BUG OF THE ORIGINAL: `!x == 2` instead of `x != 2`: the `!` belongs to `x` alone, and true or false is never
+                            // equal to 2. Effect: A clotty never turns into the monster 17 when it dies.
                             } else if (thing?.kind == Kind.Clotty && random(2) == 0 && (!$.blackBloodMode as any) == 2) {
                                 safe(thing).splatterPending = true;
-                                safe(thing).kind = 17;
+                                safe(thing).kind = Kind.Unnamed17;
                                 $.attachPicture(thing, 17);
                                 safe(thing).hp = $.healthByKind?.[thing?.kind];
                                 safe(thing).aimX = safe(thing).aimY = 0;
@@ -3512,7 +3527,7 @@ export const game: FrameScripts = {
             }
         };
         /** Sets the colour transform of a clip and remembers it in tint. */
-        $.setTint = function setTint(thing, redFactor, greenFactor, blueFactor, redAdd, greenAdd, blueAdd) {
+        $.setTint = function setTint(thing: Root | Thing | Picture | Page, redFactor: number, greenFactor: number, blueFactor: number, redAdd: number, greenAdd: number, blueAdd: number): void {
             let tint = new flash.geom.ColorTransform();
             safe(tint).redMultiplier = redFactor;
             safe(tint).greenMultiplier = greenFactor;
@@ -3525,7 +3540,7 @@ export const game: FrameScripts = {
             safe(clipTransform).colorTransform = tint;
         };
         /** Colours the player strongly for 30 frames and mixes the colour into his lasting tint. Used by pills and by Infestation. */
-        $.dyePlayer = function dyePlayer(red, green, blue) {
+        $.dyePlayer = function dyePlayer(red: number, green: number, blue: number): void {
             $.setTint($.player, 0.3, 0.3, 0.3, red * 1.3, green * 1.3, blue * 1.3);
             $.dyeEndFrame = $.roomFrame + 30;
             safe(_root.playerTint)[0] *= 0.4;
@@ -3539,7 +3554,7 @@ export const game: FrameScripts = {
          * Sets tint and visibility of the player: rainbow colours while invincible, invisible in the blink frames, otherwise his lasting
          * tint, which gets redder with Bloody Lust.
          */
-        $.updatePlayerTint = function updatePlayerTint(hidden) {
+        $.updatePlayerTint = function updatePlayerTint(hidden: boolean): void {
             if ($.dyeEndFrame > $.roomFrame) {
                 safe($.player)._alpha = 100;
             } else if ($.unicornTimer > 30 && !$.isGamekidActive) {
@@ -3572,7 +3587,7 @@ export const game: FrameScripts = {
             }
         };
         /** Starts the teleport animation of the player, the room changes at its end. Does nothing in the eternal challenge room. */
-        $.startTeleport = function startTeleport() {
+        $.startTeleport = function startTeleport(): void {
             if (!eq(_root.currentRoom, _root.challengeRoom) || _root.challengeRoomType != 2) {
                 $.player?.sprite?.gotoAndStop?.(7);
                 $.teleportFrame = $.roomFrame + $.player?.sprite?.sprite?._totalframes - 3;
@@ -3580,7 +3595,7 @@ export const game: FrameScripts = {
             }
         };
         /** True if Isaac carries this trinket in one of his two places. */
-        $.hasTrinket = function hasTrinket(trinket) {
+        $.hasTrinket = function hasTrinket(trinket: Trinket): boolean {
             return eq(_root.trinket, trinket) || eq(_root.secondTrinket, trinket);
         };
         /**
@@ -3588,7 +3603,7 @@ export const game: FrameScripts = {
          * of items and trinkets that react to it. killer is the kind of the attacker, 200 and more for what the player does to himself.
          * Returns true if it hurt.
          */
-        $.hurtPlayer = function hurtPlayer(damage, killer, isNotDeadly) {
+        $.hurtPlayer = function hurtPlayer(damage: number, killer: number, isNotDeadly: boolean): boolean | undefined {
             safe($.player).hp = Math.min($.player?.hp, $.player?.maxHp);
             if (_root.floorNumber > 6) {
                 damage = Math.max(damage, 1);
@@ -3605,6 +3620,8 @@ export const game: FrameScripts = {
             if (_root.floorNumber == 9 && eq(_root.currentRoom, _root.bossRoom)) {
                 $.playerWasHit = true;
             }
+            // BUG OF THE ORIGINAL: Forgotten variable: nothing sets `mhheart`. Effect: The muffled laugh of Mom,
+            // `Mom_Vox_Filtered_EvilLaugh`, is never heard.
             if ($.mhheart) {
                 if (!($.lastMomLaughFrame + 50 + random(130) > $.roomFrame)) {
                     $.lastMomLaughFrame = $.roomFrame;
@@ -3736,7 +3753,7 @@ export const game: FrameScripts = {
          * Draws a stain into the bitmap of stains on the floor, moved a little and turned upside down at random. Picture is the frame of
          * the stain clip (1 to 10 blood, others other colours), below 1 nothing is drawn.
          */
-        $.drawStain = function drawStain(x, y, picture, stainScale) {
+        $.drawStain = function drawStain(x: number, y: number, picture: number, stainScale: number): void {
             if (!(picture < 1)) {
                 $.stainClip?.gotoAndStop?.(picture);
                 $.aux1 = stainScale;
@@ -3755,7 +3772,7 @@ export const game: FrameScripts = {
             }
         };
         /** Stamps a round shadow and the shadow clip into a bitmap of shadows. Never called, and that bitmap is never created. */
-        $.drawShadow = function drawShadow(x, y) {
+        $.drawShadow = function drawShadow(x: number, y: number): void {
             safe($.shadowPoint).x = x;
             safe($.shadowPoint).y = y;
             $.shadowCanvas?.copyPixels?.($.shadowStamp, $.shadowStamp?.rectangle, $.shadowPoint, undefined, undefined, true);
@@ -3768,13 +3785,13 @@ export const game: FrameScripts = {
          * returns it. After the tenth frame a free tile first becomes a poop tile; a tile whose value is not above 1.1 gets nothing.
          * Damage from an earlier visit is put back from the saved frames.
          */
-        $.placeBlock = function placeBlock(blockName, tile, byMonster) {
+        $.placeBlock = function placeBlock(blockName: string, tile: number, byMonster: boolean): Thing | undefined {
             let block;
-            if ($.roomFrame > 10 && $.getTile(tile) < 0.93) {
+            if ($.roomFrame > 10 && $.getTile(tile)! < 0.93) {
                 safe($.tileValues)[tile] = 1.5;
                 safe($.solidTiles)[tile] = 1.5;
             }
-            if ($.getTile(tile) > 1.1) {
+            if ($.getTile(tile)! > 1.1) {
                 let savedFrame = _root.roomBlockFrames?.[_root.currentRoom]?.[$.nextBlockIndex];
                 $.getTilePosition(tile);
                 $.tmp2 = "de" + tile * 1;
@@ -3822,13 +3839,13 @@ export const game: FrameScripts = {
          * Copies the counts of the items of Isaac for this room and changes the copy: items that switch each other off, a random item
          * for 191, Whore of Babylon only at half a heart or less, a random item for the Liberty Cap.
          */
-        $.loadRoomItems = function loadRoomItems() {
+        $.loadRoomItems = function loadRoomItems(): void {
             $.itemCounts = _root.itemCounts?.slice?.(0, -1);
             if (_root.cainsEyeActive) {
-                safe($.itemCounts)[Item.TheCompass] = true;
+                safe($.itemCounts)[Item.TheCompass] = true as unknown as number;
             }
             if (_root.isFloorRevealed) {
-                safe($.itemCounts)[Item.TheCompass] = safe($.itemCounts)[Item.TreasureMap] = true;
+                safe($.itemCounts)[Item.TheCompass] = safe($.itemCounts)[Item.TreasureMap] = true as unknown as number;
             }
             if ($.itemCounts?.[Item.ChocolateMilk] && $.itemCounts?.[Item.DrFetus]) {
                 safe($.itemCounts)[Item.ChocolateMilk] = 0;
@@ -3858,7 +3875,7 @@ export const game: FrameScripts = {
             }
         };
         /** Whore of Babylon starts: black skin, sound, overlay, and Isaac holds up item 122. */
-        $.becomeBabylon = function becomeBabylon() {
+        $.becomeBabylon = function becomeBabylon(): void {
             $.skin = 7;
             _root.jingle = _root.playSound("isaacsatanitemget.mp", 100);
             _root.itemOverlay?.gotoAndStop?.(13);
@@ -3869,7 +3886,7 @@ export const game: FrameScripts = {
          * Makes a copy of the tiles with 1 for solid and 0 for free and closes gaps between two solid tiles that touch only at a corner.
          * Nothing reads the result.
          */
-        $.updateSolidTiles = function updateSolidTiles() {
+        $.updateSolidTiles = function updateSolidTiles(): void {
             $.solidTiles = $.tileValues?.slice?.(0, -1);
             for ($.index = 0; $.index < $.tileValues?.length; $.index++) {
                 if ($.solidTiles?.[$.index] == 2 || $.solidTiles?.[$.index] == 0.99 || $.solidTiles?.[$.index] == 3.6) {
@@ -3903,7 +3920,7 @@ export const game: FrameScripts = {
          * Builds the room once in its first frame: items the character or the challenge starts with, pictures of the tiles, blocks,
          * monsters and things of the layout, doors, map and the pickups left behind on an earlier visit.
          */
-        $.setUpRoom = function setUpRoom() {
+        $.setUpRoom = function setUpRoom(): void {
             if (_root.itemCounts?.[Item.WhoreOfBabylon]) {
                 if ($.player?.hp < 1) {
                     safe($.itemCounts)[Item.WhoreOfBabylon] = 1;
@@ -4014,7 +4031,7 @@ export const game: FrameScripts = {
             $.current?.attachBitmap?.($.rockBitmap, 1);
             safe($.current)._yscale = safe($.current)._xscale = 100 / $.bitmapScale;
             for ($.index = 0; $.index < $.tileValues?.length; $.index++) {
-                if ($.getTile($.index) > 0 && !($.getTile($.index) > 1) || $.getTile($.index) == 1.9 || $.getTile($.index) == 1.94 || $.getTile($.index) == 1.93 || $.getTile($.index) == 3) {
+                if ($.getTile($.index)! > 0 && !($.getTile($.index)! > 1) || $.getTile($.index) == 1.9 || $.getTile($.index) == 1.94 || $.getTile($.index) == 1.93 || $.getTile($.index) == 3) {
                     $.getTilePosition($.index);
                     if ($.getTile($.index) == 1.93 || $.getTile($.index) == 1.94) {
                         if ($.getTile($.index) == 1.94) {
@@ -4122,7 +4139,7 @@ export const game: FrameScripts = {
                     case 1.495:
                         if (random(20) != 0 || $.wasVisited) {
                             if ($.current = $.placeBlock("breakblock3", $.index)) {
-                                if ($.getTile($.index) > 1) {
+                                if ($.getTile($.index)! > 1) {
                                     $.addEternalFly?.($.current);
                                 }
                             }
@@ -4154,12 +4171,12 @@ export const game: FrameScripts = {
                 safe($.tileValues)[$.getTileAt(600, 130 + $.index)] = 1.9;
             }
             for ($.index = 0; $.index < $.tileValues?.length; $.index++) {
-                if ($.getTile($.index) < 0) {
-                    $.tmp1 = 9 - $.getTile($.index);
+                if ($.getTile($.index)! < 0) {
+                    $.tmp1 = 9 - $.getTile($.index)!;
                     if (!$.wasVisited || $.tmp1 == 44.2 || $.tmp1 == 42.2 || $.tmp1 == 44.1 || $.tmp1 == 42.1 || $.tmp1 == 42) {
                         $.getTilePosition($.index);
                         if ($.tmp1 < 10) {
-                            $.tmp1 = 5 - $.getTile($.index);
+                            $.tmp1 = 5 - $.getTile($.index)!;
                         }
                         $.tmp2 = 1;
                         if (Math.round($.tmp1) == 62) {
@@ -4176,16 +4193,16 @@ export const game: FrameScripts = {
                         safe($.tileValues)[$.index] = 0;
                     }
                 }
-                if (!(Math.abs($.getTile($.index)) > 0)) {
+                if (!(Math.abs($.getTile($.index)!) > 0)) {
                     safe($.tileValues)[$.index] = 0;
                 }
             }
             if ($.wasVisited) {
                 for ($.index = 0; $.index < $.tileValues?.length; $.index++) {
-                    if ($.getTile($.index) < 0) {
+                    if ($.getTile($.index)! < 0) {
                         safe($.tileValues)[$.index] = 0;
                     }
-                    if (!(Math.abs($.getTile($.index)) > 0)) {
+                    if (!(Math.abs($.getTile($.index)!) > 0)) {
                         safe($.tileValues)[$.index] = 0;
                     }
                 }
@@ -4365,7 +4382,7 @@ export const game: FrameScripts = {
          * (alpha below 75) lowers the value by 0.1, a fainter one (below 30) by 0.2, which stands for a variant; a half transparent rock
          * becomes a wall (1.9).
          */
-        $.placeTile = function placeTile(marker, value) {
+        $.placeTile = function placeTile(marker: MovieClip, value: number): void {
             if (!($.tileValues?.length > 1)) {
                 $.tileValues = new Array(200);
             }
@@ -4387,7 +4404,7 @@ export const game: FrameScripts = {
          * Mirrors a clip of `$.current` when its sign does not fit the direction. Without a clip it takes the last one used for this
          * thing or its picture. Small directions do nothing.
          */
-        $.faceSideways = function faceSideways(direction, clip) {
+        $.faceSideways = function faceSideways(direction: number, clip: MovieClip): void {
             if (clip == undefined) {
                 if ($.current?.flipClip == undefined) {
                     clip = $.current?.sprite;
@@ -4406,7 +4423,7 @@ export const game: FrameScripts = {
          * kept for a while; only one thing may search such a grid in a frame. Marks its own tile as occupied and leaves the vector to
          * the next point in `$.vectorX`, `$.vectorY`. targetX is reused as an index.
          */
-        $.walkTo = function walkTo(thing, targetX, targetY, speedFactor) {
+        $.walkTo = function walkTo(thing: Thing, targetX: number, targetY: number, speedFactor: number): void {
             if (thing?.speedFactor == undefined) {
                 safe(thing).speedFactor = 1;
             }
@@ -4434,7 +4451,7 @@ export const game: FrameScripts = {
                     }
                 }
                 $.aux2 = thing?.currentTile;
-                if ($.getTile(thing?.currentTile) < 0.99 && thing?.kind != Kind.Mulligan && thing?.kind != Kind.Lust) {
+                if ($.getTile(thing?.currentTile)! < 0.99 && thing?.kind != Kind.Mulligan && thing?.kind != Kind.Lust) {
                     if (thing?.kind == Kind.ParaBite) {
                         safe($.tileValues)[thing?.currentTile] = 0.2;
                     } else {
@@ -4469,7 +4486,7 @@ export const game: FrameScripts = {
                 } else if (thing?.isHunting) {
                     thing?.sprite?.headPicture?.gotoAndStop?.(2);
                 }
-                if ($.isPathClear && ($.distance = $.getDistanceWithin(thing?.positionX, thing?.positionY, targetX, targetY, 750, true)) > 0 || eq($.aux1, $.aux2)) {
+                if ($.isPathClear && ($.distance = $.getDistanceWithin(thing?.positionX, thing?.positionY, targetX, targetY, 750, true))! > 0 || eq($.aux1, $.aux2)) {
                     if (thing?.isHunting) {
                         thing?.sprite?.headPicture?.nextFrame?.();
                         speedFactor *= 1.1;
@@ -4515,7 +4532,7 @@ export const game: FrameScripts = {
                         safe(thing).pathTimer = Math.min(20, -$.j) + $.things?.length * 2 + 7;
                     }
                     safe(thing).pathTimer -= speedFactor * 3;
-                    if (thing?.pathGrid != undefined && thing?.pathGrid != 0) {
+                    if (thing?.pathGrid != undefined && (thing?.pathGrid as number[] | number) != 0) {
                         $.getTilePosition($.aux2);
                         $.aux3 = -100;
                         $.neighborTiles = [$.getTileAt($.vectorX + $.tileSize, $.vectorY), $.getTileAt($.vectorX - $.tileSize, $.vectorY + $.tileSize), $.getTileAt($.vectorX - $.tileSize, $.vectorY), $.getTileAt($.vectorX - $.tileSize, $.vectorY - $.tileSize), $.getTileAt($.vectorX, $.vectorY - $.tileSize), $.getTileAt($.vectorX + $.tileSize, $.vectorY - $.tileSize), $.getTileAt($.vectorX, $.vectorY + $.tileSize), $.getTileAt($.vectorX + $.tileSize, $.vectorY + $.tileSize)];
@@ -4570,10 +4587,10 @@ export const game: FrameScripts = {
          * True if the point is outside of the room or on a solid tile that is not a pit. Remembers the tile in `$.lastCheckedTile`. x is
          * reused for the value of the tile.
          */
-        $.blocksShot = function blocksShot(x, y) {
+        $.blocksShot = function blocksShot(x: number, y: number): boolean | undefined {
             if (x > 20 && x < 620 && y > 110 && y < 447) {
                 $.lastCheckedTile = $.getTileAt(x, y);
-                x = $.getTile($.lastCheckedTile);
+                x = $.getTile($.lastCheckedTile)!;
                 if (!(x < 1) && x != 3) {
                     return true;
                 }
@@ -4585,9 +4602,9 @@ export const game: FrameScripts = {
          * True if the point is outside of the room or on a wall or closed door (above 1.8, not a pit). x is reused for the value of the
          * tile.
          */
-        $.blocksFlyer = function blocksFlyer(x, y) {
+        $.blocksFlyer = function blocksFlyer(x: number, y: number): boolean | undefined {
             if (x > 20 && x < 620 && y > 110 && y < 447) {
-                x = $.getTile($.getTileAt(x, y));
+                x = $.getTile($.getTileAt(x, y))!;
                 if (x > 1.8 && x != 3) {
                     return true;
                 }
@@ -4600,7 +4617,7 @@ export const game: FrameScripts = {
          * goes to `$.tmp5`, `$.tmp6`. Tests every second point first and the others only if something was hit or the thing touched a
          * wall before.
          */
-        $.findShotContacts = function findShotContacts() {
+        $.findShotContacts = function findShotContacts(): void {
             $.tmp3 = false;
             for ($.i of keys($.edgePointsX?.[$.aux1])) {
                 $.tmp3 = !$.tmp3;
@@ -4625,13 +4642,13 @@ export const game: FrameScripts = {
             }
         };
         /** True if the point of the room lies on a puddle of creep. */
-        $.touchesCreep = function touchesCreep(x, y) {
+        $.touchesCreep = function touchesCreep(x: number, y: number): boolean {
             return $.creepLayer?.hitTest?.(x + $._x, y + $._y, true);
         };
         /** True if the point is outside of the room or on any solid tile, pits included. x is reused for the value of the tile. */
-        $.blocksWalker = function blocksWalker(x, y) {
+        $.blocksWalker = function blocksWalker(x: number, y: number): boolean | undefined {
             if (x > 20 && x < 620 && y > 110 && y < 447) {
-                x = $.getTile($.getTileAt(x, y));
+                x = $.getTile($.getTileAt(x, y))!;
                 if (!(x < 1)) {
                     return true;
                 }
@@ -4641,11 +4658,12 @@ export const game: FrameScripts = {
         };
         /**
          * Used along a line: a solid tile sets the rating `$.tmp5` to -1, a tile occupied by a monster takes 0.1 away. Spikes and webs
-         * (0.99) count as free. Compares the number of the first tile with the value of this one, so the first tile is not really left
-         * out.
+         * (0.99) count as free.
          */
-        $.rateWalkTile = function rateWalkTile(tile) {
-            tile = $.getTile(tile);
+        // BUG OF THE ORIGINAL: The parameter is replaced by the value of the tile, and then this value is compared with the number of the
+        // first tile. Effect: The first tile is not left out. The same in `rateShotTile`.
+        $.rateWalkTile = function rateWalkTile(tile: number): void {
+            tile = $.getTile(tile)!;
             if (tile != 0.99 && !eq($.lineStartTile, tile)) {
                 if (!(tile < 1)) {
                     $.tmp5 = -1;
@@ -4655,8 +4673,8 @@ export const game: FrameScripts = {
             }
         };
         /** The same as `rateWalkTile` for shots: pits do not count, while 0.99 takes 0.1 away. */
-        $.rateShotTile = function rateShotTile(tile) {
-            tile = $.getTile(tile);
+        $.rateShotTile = function rateShotTile(tile: number): void {
+            tile = $.getTile(tile)!;
             if (tile != 3 && !eq($.lineStartTile, tile)) {
                 if (!(tile < 1)) {
                     $.tmp5 = -1;
@@ -4669,7 +4687,7 @@ export const game: FrameScripts = {
          * True if no wall or closed block (1.8 and more, without 1.85 and pits) lies on the line. Rocks do not stop it. targetX is
          * reused for the tile.
          */
-        $.isWallFreeLine = function isWallFreeLine(x, y, targetX, targetY) {
+        $.isWallFreeLine = function isWallFreeLine(x: number, y: number, targetX: number, targetY: number): boolean {
             let stepX = x - targetX;
             let stepY = y - targetY;
             let distance = $.getVectorLength(stepX, stepY);
@@ -4684,7 +4702,10 @@ export const game: FrameScripts = {
                     x -= stepX;
                     y -= stepY;
                     targetX = $.getTileAt(x, y);
-                    if (!($.getTile(targetX) < 1.8) && $.getTile(targetX) != 1.85 && $.getTile(targetX) != 3 && !eq(targetX, $.gro)) {
+                    // BUG OF THE ORIGINAL: Misprint: `gro` instead of `grox`, which the function has set to the first tile of the line.
+                    // Nothing sets `gro`. Effect: The first tile is not left out: whoever is on a closed block himself never has a free
+                    // line.
+                    if (!($.getTile(targetX)! < 1.8) && $.getTile(targetX) != 1.85 && $.getTile(targetX) != 3 && !eq(targetX, $.gro)) {
                         clearness = -1;
                     }
                 }
@@ -4693,7 +4714,7 @@ export const game: FrameScripts = {
             return clearness > 0;
         };
         /** True if a walker could go along the line; tests one point every 10 pixels, so it can slip past corners. */
-        $.isThinLineClear = function isThinLineClear(x, y, targetX, targetY) {
+        $.isThinLineClear = function isThinLineClear(x: number, y: number, targetX: number, targetY: number): boolean {
             let stepX = x - targetX;
             let stepY = y - targetY;
             let distance = $.getVectorLength(stepX, stepY);
@@ -4718,7 +4739,7 @@ export const game: FrameScripts = {
          * True if a walker 10 pixels wide could go along the line; tests four points every 6 pixels. Many occupied tiles on the way also
          * close it.
          */
-        $.isWideLineClear = function isWideLineClear(x, y, targetX, targetY) {
+        $.isWideLineClear = function isWideLineClear(x: number, y: number, targetX: number, targetY: number): boolean {
             $.lineStartTile = $.getTileAt(x, y);
             let stepX = x - targetX;
             let stepY = y - targetY;
@@ -4746,7 +4767,7 @@ export const game: FrameScripts = {
          * True if a shot could fly along the line: four points 2 pixels around it every 10 pixels, pits do not stop it. targetX is
          * reused for the first tile.
          */
-        $.isShotLineClear = function isShotLineClear(x, y, targetX, targetY) {
+        $.isShotLineClear = function isShotLineClear(x: number, y: number, targetX: number, targetY: number): boolean {
             let stepX = x - targetX;
             let stepY = y - targetY;
             let distance = $.getVectorLength(stepX, stepY);
@@ -4770,7 +4791,7 @@ export const game: FrameScripts = {
             return $.tmp5 > 0;
         };
         /** Shows a big line of text on the screen: name of an item, pill, boss fight or fortune. */
-        $.showTitle = function showTitle(text) {
+        $.showTitle = function showTitle(text: any): void {
             safe(_root.hud?.st1).caption = text;
             _root.hud?.st1?.gotoAndPlay?.(1);
             safe(_root.hud?.st1)._visible = true;
@@ -4779,7 +4800,7 @@ export const game: FrameScripts = {
          * What has to be added to the number of an active item (`_root.activeItem`) to get the id of the item: 40 for 16 and from 18 on,
          * otherwise 32.
          */
-        $.getActiveItemOffset = function getActiveItemOffset(activeItem) {
+        $.getActiveItemOffset = function getActiveItemOffset(activeItem: ActiveItem): number {
             if (!(activeItem < 18) || activeItem == ActiveItem.LemonMishap) {
                 return 40;
             } else {
@@ -4787,7 +4808,7 @@ export const game: FrameScripts = {
             }
         };
         /** What has to be taken from the id of an item to get its number as an active item: 32 below 55, otherwise 40. */
-        $.getItemIdOffset = function getItemIdOffset(itemId) {
+        $.getItemIdOffset = function getItemIdOffset(itemId: Item): number {
             if (itemId < 55) {
                 return 32;
             } else {
@@ -4799,7 +4820,7 @@ export const game: FrameScripts = {
          * changes places with the one he has. Does nothing for an empty pedestal or within 30 frames after the last item. weaponBefore
          * is never read.
          */
-        $.collectItem = function collectItem() {
+        $.collectItem = function collectItem(): void {
             let itemPicture;
             safe(_root.visitedRooms)[_root.currentRoom] = 2;
             let weaponBefore = _root.weaponLook;
@@ -4993,7 +5014,7 @@ export const game: FrameScripts = {
                 } else if ($.higherThing?.item == Item.MomsKnife) {
                     _root.bodyLook = 15;
                 } else if ($.higherThing?.item == Item.WhoreOfBabylon) {
-                    safe($.itemCounts)[Item.WhoreOfBabylon] = false;
+                    safe($.itemCounts)[Item.WhoreOfBabylon] = false as unknown as number;
                 } else if ($.higherThing?.item == Item.NineVolt) {
                     _root.itemCharge = 1;
                     $.wearCostume?.(36);
@@ -5075,6 +5096,9 @@ export const game: FrameScripts = {
                     _root.headLook = 12;
                 } else if ($.higherThing?.item == Item.RoidRage) {
                     _root.headLook = 11;
+                // BUG OF THE ORIGINAL: The item 59 has two branches in this chain, only the first one is ever reached. Effect: The item
+                // never sets `weaponLook` to 11.
+                // @ts-expect-error
                 } else if ($.higherThing?.item == Item.WiggleWorm) {
                     _root.weaponLook = 11;
                 } else if ($.higherThing?.item == Item.MomsLipstick) {
@@ -5102,6 +5126,7 @@ export const game: FrameScripts = {
                 if ($.higherThing?.item == Item.CupidsArrow) {
                     _root.weaponLook = 10;
                 }
+                // @ts-expect-error Superfluous: the portable slot is in this condition twice.
                 if (!($.higherThing?.item < 33) && $.higherThing?.item != Item.LuckyFoot && $.higherThing?.item != Item.CupidsArrow && $.higherThing?.item < 50 || $.higherThing?.item == Item.LemonMishap || $.higherThing?.item == Item.BookOfShadows || $.higherThing?.item == Item.AnarchistCookbook || $.higherThing?.item == Item.TheHourglass || $.higherThing?.item == Item.MyLittleUnicorn || $.higherThing?.item == Item.BookOfRevelations || $.higherThing?.item == Item.TheNail || $.higherThing?.item == Item.WeNeedToGoDeeper || $.higherThing?.item == Item.DeckOfCards || $.higherThing?.item == Item.MonstrosTooth || $.higherThing?.item == Item.TheGamekid || $.higherThing?.item == Item.TheBookOfSin || $.higherThing?.item == Item.MomsBottleOfPills || $.higherThing?.item == Item.TheDice || $.higherThing?.item == Item.ThePinkingShears || $.higherThing?.item == Item.TheBean || $.higherThing?.item == Item.MonsterManuel || $.higherThing?.item == Item.DeadSeaScrolls || $.higherThing?.item == Item.RazorBlade || $.higherThing?.item == Item.ForgetMeNow || $.higherThing?.item == Item.APony || $.higherThing?.item == Item.GuppysPaw || $.higherThing?.item == Item.IVBag || $.higherThing?.item == Item.BestFriend || $.higherThing?.item == Item.RemoteDetonator || $.higherThing?.item == Item.GuppysHead || $.higherThing?.item == Item.PrayerCard || $.higherThing?.item == Item.NotchedAxe || $.higherThing?.item == Item.CrystalBall || $.higherThing?.item == Item.TheCandle || $.higherThing?.item == Item.CrackTheSky || $.higherThing?.item == Item.D20 || $.higherThing?.item == Item.SpiderButt || $.higherThing?.item == Item.DadsKey || $.higherThing?.item == Item.PortableSlot || $.higherThing?.item == Item.WhitePony || $.higherThing?.item == Item.BloodRights || $.higherThing?.item == Item.TelepathyForDummies || $.higherThing?.item == Item.PortableSlot) {
                     safe(_root.itemCounts)[$.higherThing?.item] = 1;
                     $.chargeFlashTimer = 15;
@@ -5205,7 +5230,7 @@ export const game: FrameScripts = {
             }
         };
         /** Makes Isaac and everything of his (kinds up to 3: tears and familiars) invisible. */
-        $.hidePlayerThings = function hidePlayerThings() {
+        $.hidePlayerThings = function hidePlayerThings(): void {
             safe($.player)._visible = false;
             for ($.index of keys($.things)) {
                 $.other = $.things?.[$.index];
@@ -5218,7 +5243,7 @@ export const game: FrameScripts = {
          * Shows the small line of text at the right side of the screen, 10 pixels for each letter. Nothing for 0, which the list of
          * texts uses for items without one. text is reused for its letters.
          */
-        $.showSubtitle = function showSubtitle(text) {
+        $.showSubtitle = function showSubtitle(text: any): void {
             if (text != 0) {
                 safe(_root.subtitle)._visible = text != 0;
                 _root.subtitle?.gotoAndPlay?.(1);
@@ -5227,22 +5252,21 @@ export const game: FrameScripts = {
                 safe(_root.subtitle)._x = 620 - text?.length * 10;
             }
         };
-        /**
-         * Freezes a monster for 70 frames, Isaac as a boss (102) for 25, unless it is frozen already. The time for its colour reads a
-         * misspelled name (`freezeTimer`) and is never right.
-         */
-        $.freezeThing = function freezeThing(thing) {
+        /** Freezes a monster for 70 frames, Isaac as a boss (102) for 25, unless it is frozen already. */
+        $.freezeThing = function freezeThing(thing: Thing): void {
             if (thing?.freezeTimer < 0 || !thing?.freezeTimer) {
                 safe(thing).freezeTimer = 70;
                 if (thing?.kind == Kind.IsaacBoss) {
                     safe(thing).freezeTimer = 25;
                 }
+                // BUG OF THE ORIGINAL: Misprint: `freez` instead of `frezz`, the timer that the lines above have set. The result is not a
+                // number. Effect: None in the game: `updateTint` in the next line writes the right frame.
                 safe(thing).tintEndFrame = Math.round($.roomFrame + thing?.freez + 1);
                 $.updateTint(thing);
             }
         };
         /** Slows a monster: 120 frames without the first argument, otherwise 60. With true it is coloured dark, otherwise pale. */
-        $.slowThing = function slowThing(isDark, thing) {
+        $.slowThing = function slowThing(isDark: boolean | undefined, thing: Thing): void {
             if (isDark) {
                 safe(thing).slowKind = 2;
             } else {
@@ -5260,7 +5284,7 @@ export const game: FrameScripts = {
          * What a hit of a tear or laser may do besides damage: freeze (item 110), call blue flies (151 or Guppy), poison (103, some
          * tears), slow (89, baby 3, some tears). Chains such as Larry Jr. freeze as a whole.
          */
-        $.applyTearEffects = function applyTearEffects(thing) {
+        $.applyTearEffects = function applyTearEffects(thing: Thing): void {
             if ($.itemCounts?.[Item.MomsContacts] && !$.lowerThing?.babyKind && random(5) == 0 && !thing?.momPart && thing?.kind != Kind.Satan) {
                 if (thing?.segmentNumber) {
                     for ($.j of keys(thing?.chubSegments)) {
@@ -5314,7 +5338,7 @@ export const game: FrameScripts = {
             }
         };
         /** Takes a half eternal heart. The second one becomes a heart container. */
-        $.takeEternalHeart = function takeEternalHeart() {
+        $.takeEternalHeart = function takeEternalHeart(): void {
             _root.playSound("superholy.wav", 100);
             _root.hasEternalHeart = !_root.hasEternalHeart;
             if (!_root.hasEternalHeart) {
@@ -5329,7 +5353,7 @@ export const game: FrameScripts = {
          * Returns the id of a trinket and takes it out of the pool: The Polaroid if it is due, Counterfeit Penny from golden poop,
          * otherwise a random one. Returns a card if the pool is empty.
          */
-        $.pickTrinket = function pickTrinket() {
+        $.pickTrinket = function pickTrinket(): number {
             if (_root.trinketPool?.length > 0) {
                 if ($.isPolaroidNext) {
                     $.isPolaroidNext = false;
@@ -5347,7 +5371,7 @@ export const game: FrameScripts = {
             }
         };
         /** Returns the id of a random card: four times out of five a tarot card (7 to 28), otherwise a playing card (70 to 74). */
-        $.pickCard = function pickCard() {
+        $.pickCard = function pickCard(): Card {
             if (random(5) != 0) {
                 return random(22) + 7;
             } else {
@@ -5359,7 +5383,7 @@ export const game: FrameScripts = {
          * pill, 3 for a random card, above 7 the id itself. A second trinket fits only with item 139, and the Tick (53) can not be put
          * down.
          */
-        $.takePocketItem = function takePocketItem(pickup) {
+        $.takePocketItem = function takePocketItem(pickup: any): void {
             let isRefused = false;
             if (pickup > 7) {
                 $.tmp2 = pickup;
@@ -5461,7 +5485,7 @@ export const game: FrameScripts = {
             }
         };
         /** Returns what a coin is worth (1, 5 for a nickel, 10 for a dime), plays its sound and shows its name. */
-        $.getCoinValue = function getCoinValue(coin) {
+        $.getCoinValue = function getCoinValue(coin: Thing): number {
             if (coin?.subtype == 1) {
                 _root.playSound("pennypickup.mp");
                 return 1;
@@ -5479,7 +5503,7 @@ export const game: FrameScripts = {
          * Isaac pays half a heart, for the blood machine or the IV bag. Red hearts are used before soul hearts, and in late chapters he
          * can not die of his last half of a red heart as long as he has soul hearts. More than 20 payments unlock 36.
          */
-        $.payHalfHeart = function payHalfHeart(isSilent) {
+        $.payHalfHeart = function payHalfHeart(isSilent: boolean): void {
             let isCovered = false;
             if (_root.floorNumber > 6 && $.player?.hp < 1 && _root.soulHearts > 0 && $.player?.maxHp > 0) {
                 _root.soulHearts -= 0.5;
@@ -5507,7 +5531,7 @@ export const game: FrameScripts = {
             }
         };
         /** Makes Isaac drop coins in this frame, if he can be hurt at the moment. With true two times out of three keys or bombs instead. */
-        $.loseCoins = function loseCoins(stealsKeysOrBombs) {
+        $.loseCoins = function loseCoins(stealsKeysOrBombs: boolean | number): void {
             if ($.invulnerableUntil - $.roomFrame < 0 && $.player?._visible && $.teleportFrame == undefined && $.shieldTimer < 0 && $.unicornTimer < 0 && $.player?._currentframe != 6 && !($.ponyChargeTimer > 0) && !($.decoyTimer > 0)) {
                 if (stealsKeysOrBombs && random(3) != 0) {
                     $.pickupToDrop = 3 + random(2);
@@ -5520,7 +5544,7 @@ export const game: FrameScripts = {
          * What happens when `$.lowerThing` and `$.higherThing` touch, by their kinds: Isaac is hurt, takes pickups, uses machines, buys,
          * opens chests, leaves the floor; parts of Envy grow together. Sets `$.hasNoEffect` when they shall not push each other.
          */
-        $.handleContact = function handleContact() {
+        $.handleContact = function handleContact(): void {
             if ($.higherThing?.kind == Kind.Envy) {
                 if ($.lowerThing?.kind == Kind.Envy) {
                     if (eq($.lowerThing?.splitLevel, $.higherThing?.splitLevel) && !$.higherThing?.isFinished && !$.lowerThing?.isFinished && $.lowerThing?.splitLevel > 0) {
@@ -5637,7 +5661,7 @@ export const game: FrameScripts = {
                     case Kind.Gusher:
                     case Kind.Horf:
                     case Kind.Clotty:
-                    case 17:
+                    case Kind.Unnamed17:
                     case Kind.AttackFly:
                     case Kind.LarryJr:
                     case Kind.Monstro:
@@ -5687,9 +5711,11 @@ export const game: FrameScripts = {
                             safe($.higherThing).aimX = undefined;
                             safe($.higherThing).restsUntil = $.roomFrame + 10;
                         }
+                        // @ts-expect-error Superfluous: a hanger never gets here, it is not in the list above.
                         if ($.higherThing?.kind == Kind.Keeper || $.higherThing?.kind == Kind.Greed || $.higherThing?.kind == Kind.Hanger) {
                             $.loseCoins($.higherThing?.isEternal);
                         }
+                        // @ts-expect-error Superfluous: a shot never gets here, it is not in the list above.
                         if ($.higherThing?.kind == Kind.EnemyShot && $.higherThing?.dealsFullHeart) {
                             $.isFullHeartHit = true;
                         }
@@ -5756,6 +5782,7 @@ export const game: FrameScripts = {
                 }
             }
             if ($.higherThing?.kind == Kind.Poky && $.lowerThing?.kind != Kind.Poky) {
+                // @ts-expect-error Superfluous: always true, only pokies get here.
                 if ($.higherThing?.kind != Kind.Loki) {
                     $.hurtThing?.($.lowerThing, 20);
                 }
@@ -6117,7 +6144,7 @@ export const game: FrameScripts = {
          * Two things touch. Handles each pair once in a frame: orders them by kind into `$.lowerThing` and `$.higherThing`, damage by
          * tears and familiars, then pushes them apart by their mass.
          */
-        $.collideThings = function collideThings(firstIndex, secondIndex) {
+        $.collideThings = function collideThings(firstIndex: Index, secondIndex: number): void {
             $.current = $.things?.[firstIndex];
             $.other = $.things?.[secondIndex];
             if ($.current?.kind != Kind.Tear || $.other?.kind != Kind.Tear) {
@@ -6380,6 +6407,10 @@ export const game: FrameScripts = {
                                             }
                                             $.distance = $.relativeSpeed / $.distance;
                                             if ($.relativeSpeed > 2.5) {
+                                                // BUG OF THE ORIGINAL: `_root` is missing: the function belongs to the main timeline, the
+                                                // room has none of this name. Effect: None any more: the movie has no sounds `bh` and `mh`
+                                                // either, so these bumps would be silent anyway.
+                                                // @ts-expect-error
                                                 $.playSound?.("bh");
                                             }
                                             if ($.isItemPush) {
@@ -6440,7 +6471,7 @@ export const game: FrameScripts = {
             $.isItemPush = false;
         };
         /** Leaves the floor for the next chapter. */
-        $.goToNextChapter = function goToNextChapter() {
+        $.goToNextChapter = function goToNextChapter(): void {
             $.startNextFloor(false);
             if (gone($)) return;
         };
@@ -6448,7 +6479,7 @@ export const game: FrameScripts = {
          * Holds two things at a distance like a rope and lays a leg between them. Never called. The indexes are replaced by the things
          * themselves.
          */
-        $.pullTogether = function pullTogether(firstIndex, secondIndex, ropeLength, strength, legIndex) {
+        $.pullTogether = function pullTogether(firstIndex: any, secondIndex: any, ropeLength: number, strength: number, legIndex: any): void {
             if (firstIndex == 0) {
                 $.massShare = 0.8;
             } else {
@@ -6487,7 +6518,7 @@ export const game: FrameScripts = {
          * clip around it, and puts that clip back to frame 1 unless staysAtEnd is set. Without a clip it takes the animation of
          * `$.current`.
          */
-        $.playNextFrame = function playNextFrame(clip, staysAtEnd) {
+        $.playNextFrame = function playNextFrame(clip: MovieClip, staysAtEnd: boolean): number | undefined {
             if (clip == undefined) {
                 clip = $.current?.sprite?.sprite;
             }
@@ -6503,7 +6534,7 @@ export const game: FrameScripts = {
             }
         };
         /** Shows the walking picture (frame 2) if `$.current` moves, otherwise the standing one (frame 1). Other pictures stay. */
-        $.showWalking = function showWalking(speedFactor) {
+        $.showWalking = function showWalking(speedFactor: number): void {
             safe($.current).usesWalkFrames = true;
             if (!(speedFactor > 0)) {
                 speedFactor = 1;
@@ -6520,7 +6551,7 @@ export const game: FrameScripts = {
          * Moves `$.current` like a small spider: waits half a second, then runs at Isaac if he is near and visible, otherwise to a
          * random free place.
          */
-        $.scurry = function scurry() {
+        $.scurry = function scurry(): void {
             if ($.current?.aimX == undefined || $.current?.lastWanderFrame < $.roomFrame - 10) {
                 $.current?.sprite?.gotoAndStop?.(1);
                 if (safe($.current).waitTimer++ > 13) {
@@ -6542,7 +6573,7 @@ export const game: FrameScripts = {
                             $.tmp2 = Math.min(360, Math.max(210, $.tmp2));
                         }
                         $.tmp3 = $.getTileAt($.tmp1, $.tmp2);
-                        if ($.getTile($.tmp3) < 1) {
+                        if ($.getTile($.tmp3)! < 1) {
                             $.tmp4 = $.isWideLineClear($.tmp1, $.tmp2, $.current?.positionX, $.current?.positionY);
                             if ($.tmp4) {
                                 safe($.current).aimX = $.tmp1;
@@ -6574,7 +6605,7 @@ export const game: FrameScripts = {
             safe($.current).lastWanderFrame = $.roomFrame;
         };
         /** Lets `$.current` walk to random free places near it. */
-        $.wander = function wander() {
+        $.wander = function wander(): void {
             if ($.current?.aimX == undefined || $.current?.lastWanderFrame < $.roomFrame - 10) {
                 $.tmp1 = 40;
                 if ($.current?.kind == Kind.Peep) {
@@ -6587,7 +6618,7 @@ export const game: FrameScripts = {
                     $.tmp2 = Math.min(360, Math.max(210, $.tmp2));
                 }
                 $.tmp1 = $.getTileAt($.tmp1, $.tmp2);
-                if ($.getTile($.tmp1) < 1) {
+                if ($.getTile($.tmp1)! < 1) {
                     $.getTilePosition($.tmp1);
                     safe($.current).aimX = $.vectorX;
                     safe($.current).aimY = $.vectorY;
@@ -6615,10 +6646,9 @@ export const game: FrameScripts = {
         };
         /**
          * Lets `$.current` jump: chooses a place at Isaac if he is near, otherwise a random one, and moves only in the middle of the
-         * jump. Leapers (34) sometimes start their high jump here. The speed is always wrong, because `getVectorLength` gets one
-         * argument.
+         * jump. Leapers (34) sometimes start their high jump here.
          */
-        $.hopAround = function hopAround() {
+        $.hopAround = function hopAround(): void {
             if ($.current?.sprite?.sprite?._currentframe == 19) {
                 _root.playSound("Meat_impacts_" + random(3) + ".wav");
                 if ($.current?.isEternal) {
@@ -6681,7 +6711,7 @@ export const game: FrameScripts = {
                     $.tmp1 = Math.min(620, Math.max(20, $.tmp1));
                     $.tmp2 = Math.min(447, Math.max(110, $.tmp2));
                     $.tmp1 = $.getTileAt($.tmp1, $.tmp2);
-                    if ($.getTile($.tmp1) < 1) {
+                    if ($.getTile($.tmp1)! < 1) {
                         $.getTilePosition($.tmp1);
                         safe($.current).aimX = $.vectorX + $.getRandomVectorPart(3);
                         safe($.current).aimY = $.vectorY + $.getRandomVectorPart(3);
@@ -6701,6 +6731,8 @@ export const game: FrameScripts = {
                 } else {
                     $.tmp1 = $.distance * 0.17 - $.current?.sprite?.sprite?._currentframe;
                 }
+                // BUG OF THE ORIGINAL: A plus instead of a comma between the two arguments, so the second one is missing. Effect: The speed
+                // is always 0.001, so whoever jumps always counts as slow and the branch for a fast jump below is never reached.
                 $.currentSpeed = $.getVectorLength($.current?.velocityX + $.current?.velocityY);
                 if ($.current?.sprite?.sprite?._currentframe + 6 > $.current?.sprite?.sprite?._totalframes) {
                     safe($.current).velocityX *= 0.4;
@@ -6743,19 +6775,19 @@ export const game: FrameScripts = {
             }
         };
         /** Remembers the tile a thing is on and marks it as occupied, the latter only for Chub (28) and short chains. */
-        $.markTile = function markTile(thing) {
+        $.markTile = function markTile(thing: Thing): void {
             let tile = $.getTileAt(thing?.positionX, thing?.positionY);
             if (thing != undefined) {
                 safe(thing).tileIndex = tile;
             }
             if (thing?.chubSegments?.length < 2 || thing?.kind == Kind.Chub) {
-                if ($.getTile(tile) < 0.99) {
+                if ($.getTile(tile)! < 0.99) {
                     safe($.tileValues)[tile] = 0.9;
                 }
             }
         };
         /** Lets `$.current` go from tile to tile along the walls and around blocks. */
-        $.crawlAlongWalls = function crawlAlongWalls(speed) {
+        $.crawlAlongWalls = function crawlAlongWalls(speed: number): void {
             if (speed == undefined) {
                 speed = 1;
             }
@@ -6767,7 +6799,7 @@ export const game: FrameScripts = {
                     $.tmp2++;
                     $.tmp1 = $.current?.direction * 2;
                     $.tmp3 = $.getTileAt($.current?.positionX + $.tmp9?.[$.tmp1] * $.tileSize, $.current?.positionY + $.tmp9?.[$.tmp1 + 1] * $.tileSize);
-                    if ($.getTile($.tmp3) < 0.95) {
+                    if ($.getTile($.tmp3)! < 0.95) {
                         safe($.current).direction++;
                     } else {
                         $.tmp2 = 10;
@@ -6783,12 +6815,12 @@ export const game: FrameScripts = {
                 $.tmp1 = $.current?.direction * 2;
                 $.tmp3 = $.getTileAt($.current?.positionX + $.current?.velocityX + (-$.tmp9?.[$.tmp1] - $.tmp9?.[$.tmp1 + 1]) * $.tileSize, $.current?.positionY + $.current?.velocityY + (-$.tmp9?.[$.tmp1 + 1] + $.tmp9?.[$.tmp1]) * $.tileSize, true);
                 $.tmp4 = $.getTileAt($.current?.positionX + $.current?.velocityX - $.tmp9?.[$.tmp1 + 1] * $.tileSize, $.current?.positionY + $.current?.velocityY + $.tmp9?.[$.tmp1] * $.tileSize, true);
-                if ($.getTile($.tmp3) > 0.95 && $.getTile($.tmp4) < 0.95 && !$.current?.lastAction) {
+                if ($.getTile($.tmp3)! > 0.95 && $.getTile($.tmp4)! < 0.95 && !$.current?.lastAction) {
                     safe($.current).direction--;
                     safe($.current).lastAction = true;
                 } else {
                     $.tmp3 = $.getTileAt($.current?.positionX + $.tmp9?.[$.tmp1] * $.tileSize, $.current?.positionY + $.tmp9?.[$.tmp1 + 1] * $.tileSize);
-                    if ($.getTile($.tmp3) < 0.9) {
+                    if ($.getTile($.tmp3)! < 0.9) {
                         $.getTilePosition($.tmp3);
                         safe($.current).aimX = $.vectorX;
                         safe($.current).aimY = $.vectorY;
@@ -6834,7 +6866,7 @@ export const game: FrameScripts = {
          * Chooses one of the four directions and how far `$.current` can go there, and writes the way to aimX, aimY as a vector. It does
          * not turn back the way it came, except for one time out of a hundred. Tries up to 20 times.
          */
-        $.pickStraightRun = function pickStraightRun() {
+        $.pickStraightRun = function pickStraightRun(): void {
             $.tmp9 = [0, 1, 1, 0, 0, -1, -1, 0];
             $.tmp10 = 0;
             let acceptsShortRun = $.current?.kind == Kind.Knight || $.current?.kind == Kind.Poky || $.current?.kind == Kind.Mask || $.current?.kind == Kind.MaskOfInfamy;
@@ -6863,7 +6895,7 @@ export const game: FrameScripts = {
                             } else {
                                 $.tmp5 = 0.99;
                             }
-                            if ($.getTile($.tmp3) > $.tmp5 && !eq($.tmp3, $.current?.currentTile) && (!$.current?.isFlying || $.current?.kind == Kind.LarryJr || $.current?.kind == Kind.Buttlicker)) {
+                            if ($.getTile($.tmp3)! > $.tmp5 && !eq($.tmp3, $.current?.currentTile) && (!$.current?.isFlying || $.current?.kind == Kind.LarryJr || $.current?.kind == Kind.Buttlicker)) {
                                 $.i--;
                                 break;
                             }
@@ -6877,7 +6909,7 @@ export const game: FrameScripts = {
                         $.tmp1 = $.current?.positionX + $.vectorX;
                         $.tmp2 = $.current?.positionY + $.vectorY;
                         $.tmp5 = $.getTileAt($.tmp1, $.tmp2, true);
-                        if ($.current?.isFlying && $.current?.kind != Kind.LarryJr && $.current?.kind != Kind.Buttlicker || $.getTile($.tmp5) < 0.2 && ($.getTile($.tmp3) < 0.2 || $.getTile($.tmp4) < 0.2 || random(8) == 0)) {
+                        if ($.current?.isFlying && $.current?.kind != Kind.LarryJr && $.current?.kind != Kind.Buttlicker || $.getTile($.tmp5)! < 0.2 && ($.getTile($.tmp3)! < 0.2 || $.getTile($.tmp4)! < 0.2 || random(8) == 0)) {
                             safe($.tmp8)[$.k] = $.i;
                         }
                     } else {
@@ -6916,7 +6948,7 @@ export const game: FrameScripts = {
                     $.tmp1 = $.current?.positionX + $.vectorX * $.tmp7;
                     $.tmp2 = $.current?.positionY + $.vectorY * $.tmp7;
                     $.tmp1 = $.getTileAt($.tmp1, $.tmp2);
-                    if ($.getTile($.tmp1) < 1) {
+                    if ($.getTile($.tmp1)! < 1) {
                         $.getTilePosition($.tmp1);
                         safe($.current).aimX = $.vectorX;
                         safe($.current).aimY = $.vectorY;
@@ -6934,7 +6966,7 @@ export const game: FrameScripts = {
          * Lets `$.current` run in straight lines along the tiles and choose a new direction when it arrives or gets stuck. Takes the
          * vector in aimX, aimY as a point after it has been limited to the room.
          */
-        $.runStraight = function runStraight(speed) {
+        $.runStraight = function runStraight(speed: number): void {
             if ($.current?.aimX == undefined || random(4) == 0 || $.current?.velocityX * $.current?.velocityX + $.current?.velocityY * $.current?.velocityY < 1 && !$.current?.justRetried) {
                 $.pickStraightRun();
             }
@@ -6987,7 +7019,7 @@ export const game: FrameScripts = {
                 $.vectorX = $.current?.velocityX * $.distance;
                 $.vectorY = $.current?.velocityY * $.distance;
                 safe($.current).tileAhead = $.getTileAt($.current?.positionX + $.vectorX, $.current?.positionY + $.vectorY);
-                if ($.getTile($.current?.tileAhead) > 0.7 && $.tmp1 > 3 || $.tmp1 < 1) {
+                if ($.getTile($.current?.tileAhead)! > 0.7 && $.tmp1 > 3 || $.tmp1 < 1) {
                     if (safe($.current).limitCounter++ > 2) {
                         safe($.current).aimX = undefined;
                     }
@@ -7001,7 +7033,7 @@ export const game: FrameScripts = {
          * `$.current` fires shots in all directions. Without an angle it starts at a random one. Eternal Isaac (102) leaves out the
          * shots that would fly away from the player.
          */
-        $.shootRing = function shootRing(x, y, speed, count, angle) {
+        $.shootRing = function shootRing(x: number, y: number, speed: number, count: number, angle: number): void {
             let skipsShotsAway;
             if (angle == undefined) {
                 angle = Math.random() * 3.141592653589793;
@@ -7022,7 +7054,7 @@ export const game: FrameScripts = {
             }
         };
         /** `$.current` fires four shots up, down, left and right. With a pattern four diagonal ones too, with 2 only the diagonal ones. */
-        $.shootCross = function shootCross(x, y, speed, pattern) {
+        $.shootCross = function shootCross(x: number, y: number, speed: number, pattern: boolean | number): void {
             $.gibLoad += 10;
             if (pattern != 2) {
                 $.shootShot(x, y, 0, speed, 0, 0, Kind.EnemyShot, $.current?.kind, true);
@@ -7042,7 +7074,9 @@ export const game: FrameScripts = {
          * `$.current` fires one shot; returns it. Height, fall, colour, size, homing and damage depend on the kind of the shooter.
          * Without the last argument the shot flies farther. A ninth argument of some callers is ignored.
          */
-        $.shootShot = function shootShot(x, y, rotation, velocityX, velocityY, unused, kind, fallsNormally) {
+        // BUG OF THE ORIGINAL: 16 calls pass the kind of the shooter as an eighth argument, as `createThing` has it, and only then the one
+        // that is meant here. Effect: None in the game: the kind is never 0, so it counts as true like the argument that was meant.
+        $.shootShot = function shootShot(x: number, y: number, rotation: number, velocityX: number, velocityY: number, unused: number, kind: number, fallsNormally: boolean | number): Thing {
             let shot = $.createThing(x, y, rotation, velocityX, velocityY, unused, kind, $.current?.kind);
             if ($.current?.slowTimer > 0) {
                 safe(shot).velocityX *= 0.5;
@@ -7196,7 +7230,7 @@ export const game: FrameScripts = {
          * `$.current` fires in the way of its kind: one shot, a fan of two to five, or a wide spread. pattern: true adds two at the
          * sides, 2 a fan of four, 23 the wide spread.
          */
-        $.shootPattern = function shootPattern(x, y, velocityX, velocityY, pattern) {
+        $.shootPattern = function shootPattern(x: number, y: number, velocityX: number, velocityY: number, pattern: boolean | number): void {
             if ($.current?.kind == Kind.Baby) {
                 _root.playSound("Floaty_Baby_Roar_" + random(3) + ".mp", 85);
             }
@@ -7243,6 +7277,7 @@ export const game: FrameScripts = {
                 $.fourth = $.shootShot(x, y, 0, velocityX * 0.8 + velocityY * 0.2, velocityY * 0.8 - velocityX * 0.2, 0, Kind.EnemyShot);
                 if ($.current?.shootsThree && $.current?.kind == Kind.Pooter || $.current?.kind == Kind.Spitty || $.current?.kind == Kind.Keeper && $.current?.isEternal || $.current?.kind == Kind.Gemini) {
                     $.other = $.shootShot(x, y, 0, velocityX, velocityY, 0, Kind.EnemyShot);
+                    // @ts-expect-error Superfluous: Greed never gets here, the condition above leaves him out.
                     if ($.current?.kind == Kind.Greed) {
                         safe($.third).velocityX -= velocityY * 3;
                         safe($.third).velocityY += velocityX * 3;
@@ -7288,7 +7323,7 @@ export const game: FrameScripts = {
          * unless `checkNow` is set; the eternal kind 38 with variant 3 sprays a stream instead, there the parameters are reused as
          * scratch values.
          */
-        $.updateAimedAttack = function updateAimedAttack(range, cooldown, checkNow) {
+        $.updateAimedAttack = function updateAimedAttack(range: number, cooldown: number, checkNow: boolean | number): void {
             if ($.current?.kind == Kind.Lump || $.current?.kind == Kind.Hanger) {
                 range += 60;
             } else if ($.current?.kind == Kind.StoneGrimace || $.current?.kind == Kind.Baby || $.current?.kind == Kind.Host) {
@@ -7439,7 +7474,7 @@ export const game: FrameScripts = {
          * Shoots an enemy shot in the walking direction when `fire` is over, then sets a new pause. Kind 19 only shoots with a free line
          * to the player.
          */
-        $.shootWhileWalking = function shootWhileWalking() {
+        $.shootWhileWalking = function shootWhileWalking(): void {
             if (!($.current?.fire > 0)) {
                 let shotX = $.current?.positionX;
                 let shotY = $.current?.positionY;
@@ -7476,7 +7511,7 @@ export const game: FrameScripts = {
          * Lets an enemy run from a point (the player if none is given): it looks for a random free cell that it can see and the threat
          * can not, and goes there; without a threat nearby it wanders. It plays a whimper when it starts to flee.
          */
-        $.fleeAndHide = function fleeAndHide(threatX, threatY) {
+        $.fleeAndHide = function fleeAndHide(threatX: number, threatY: number): void {
             let awayX, awayY;
             if (threatX == undefined) {
                 threatX = $.player?.positionX;
@@ -7593,15 +7628,15 @@ export const game: FrameScripts = {
          * in tmp4 and tmp5, its distance in tmp6 and whether it is spikes in tmp7. Also turns kind 29 into kind 54 with 20 more hp at a
          * fire and ends kind 27. The first parameter becomes the cell.
          */
-        $.checkHazardAt = function checkHazardAt(pointX, pointY) {
+        $.checkHazardAt = function checkHazardAt(pointX: number, pointY: number): boolean | undefined {
             if ($.current?.kind != Kind.FlamingHopper) {
                 pointX = $.getTileAt(pointX, pointY);
                 $.tmp3 = $.getTile(pointX) == 0.99 && (!$.ignoresSpikes && !$.webCells?.[pointX]) && (!$.current?.isFlying || eq(_root.currentRoom, _root.sacrificeRoom) || eq(_root.currentRoom, _root.curseRoom)) && !$.current?.hasFlyMovement;
                 if ($.tmp3) {
                     $.spikeTile = pointX;
                 }
-                if ($.getTile(pointX) > 1 && $.getTile(pointX) < 2 || $.tmp3) {
-                    let tile = this["de" + pointX];
+                if ($.getTile(pointX)! > 1 && $.getTile(pointX)! < 2 || $.tmp3) {
+                    let tile = this["de" + pointX as `de${number}`];
                     if (tile?.fire && $.current?.kind != Kind.Chub || $.tmp3) {
                         $.hazardKind = $.tmp3;
                         if ($.current?.kind == Kind.Host) {
@@ -7638,7 +7673,7 @@ export const game: FrameScripts = {
          * (only enemies on the ground) hurts it. Fire also pushes it away; with black blood or $.puddlesSlowPlayer creep only slows the
          * player down.
          */
-        $.checkHazards = function checkHazards(thing) {
+        $.checkHazards = function checkHazards(thing: Thing): boolean | undefined {
             $.third = 0;
             $.reach = 38;
             let probeOffset = 20;
@@ -7681,8 +7716,8 @@ export const game: FrameScripts = {
          * Remembers a free cell near an explosion once: in `cellsBetweenPits` if there are pits on two opposite sides, otherwise in
          * `otherBlastedCells`.
          */
-        $.markCellBetweenPits = function markCellBetweenPits(cell) {
-            if ($.getTile(cell) < 0.99) {
+        $.markCellBetweenPits = function markCellBetweenPits(cell: number): void {
+            if ($.getTile(cell)! < 0.99) {
                 let isNew = true;
                 for ($.i of keys($.cellsBetweenPits)) {
                     isNew = isNew && !eq(cell, $.cellsBetweenPits?.[$.i]);
@@ -7701,7 +7736,7 @@ export const game: FrameScripts = {
             }
         };
         /** Draws frame 67 of the tiles on all cells of `cellsBetweenPits`. The level grid does not change. */
-        $.drawCellsBetweenPits = function drawCellsBetweenPits() {
+        $.drawCellsBetweenPits = function drawCellsBetweenPits(): void {
             $.tmp1 = false;
             for ($.i of keys($.cellsBetweenPits)) {
                 $.tmp1 = $.cellsBetweenPits?.[$.i];
@@ -7717,7 +7752,7 @@ export const game: FrameScripts = {
          * Flood fill over the free cells from the thing to a cell, with additional blocked cells. Returns the number of steps as a
          * negative number, or false without a way. Nobody calls it.
          */
-        $.measurePath = function measurePath(thing, targetCell, blockedCells) {
+        $.measurePath = function measurePath(thing: Thing, targetCell: number, blockedCells: number[]): boolean | number {
             $.aux1 = $.getTileAt(thing?.positionX, thing?.positionY);
             safe(thing).pathGrid = $.tileValues?.slice?.(0, -1);
             $.j = 0;
@@ -7759,7 +7794,7 @@ export const game: FrameScripts = {
          * Removes a web or a rock from the room for good and draws its remains. Rubble falls in the push direction and fills a pit
          * there, a tinted rock gives its reward.
          */
-        $.destroyCell = function destroyCell(cell, pushX, pushY) {
+        $.destroyCell = function destroyCell(cell: number, pushX: number, pushY: number): void {
             _root.roomBlownTiles?.[_root.currentRoom]?.push?.(cell, pushX, pushY);
             $.getTilePosition(cell);
             $.rockBitmap?.fillRect?.(new flash.geom.Rectangle(($.vectorX - $.halfTileSize - 2) * $.bitmapScale, ($.vectorY - $.halfTileSize - 2) * $.bitmapScale, ($.tileSize + 4) * $.bitmapScale, ($.tileSize + 4) * $.bitmapScale), 0);
@@ -7769,7 +7804,7 @@ export const game: FrameScripts = {
                 $.drawMatrix?.translate?.($.vectorX, $.vectorY);
                 $.drawMatrix?.scale?.($.bitmapScale, $.bitmapScale);
                 $.rockBitmap?.draw?.($.tileClip, $.drawMatrix);
-                safe($.webCells)[cell] = false;
+                safe($.webCells)[cell] = false as unknown as number;
                 safe($.tileValues)[cell] = 0;
             } else if ($.tileValues?.[cell] == 1) {
                 $.spawnGibs($.vectorX, $.vectorY);
@@ -7834,7 +7869,7 @@ export const game: FrameScripts = {
          * breaks machines and leaves a crater; every other thing only leaves gibs and a death sound. The eternal kind 24 also shoots
          * four shots.
          */
-        $.burstThing = function burstThing() {
+        $.burstThing = function burstThing(): void {
             if ($.current?.kind == Kind.Globin) {
                 if ($.current?.isEternal) {
                     $.shootCross($.current?.positionX, $.current?.positionY, 8, 1);
@@ -8050,7 +8085,7 @@ export const game: FrameScripts = {
          * Creates about four flies (kinds 13, 14, 18) around the handled thing, fewer if many enemies are alive, more for kind 67 and
          * for eternal ones, which get 14.1 and 18. Leaves 8 in tmp1.
          */
-        $.releaseFlies = function releaseFlies() {
+        $.releaseFlies = function releaseFlies(): void {
             if ($.current?.championType == 23) {
                 $.tmp1 = [14.1, 18, 18, 18];
             } else {
@@ -8075,7 +8110,7 @@ export const game: FrameScripts = {
          * 45 and 84 there are none without a point and pieces of kind 7 with one. Kind 25 and 55 also put a bomb into
          * `pendingExplosions`. Fewer gibs if many have been made lately.
          */
-        $.spawnGibs = function spawnGibs(gibX, gibY) {
+        $.spawnGibs = function spawnGibs(gibX: number, gibY: number): void {
             $.deathSize = 1;
             $.tmp10 = 0;
             $.tmp1 = 10;
@@ -8136,7 +8171,7 @@ export const game: FrameScripts = {
          * Creates a bomb that explodes at once and returns it. Type 6 is huge (damage 60, double size), 4 is a rocket (damage 30), 5
          * only sets `mager` on the handled thing, any other true value is a poison burst, none is a normal explosion.
          */
-        $.spawnExplosion = function spawnExplosion(blastX, blastY, blastType, poisonType) {
+        $.spawnExplosion = function spawnExplosion(blastX: number, blastY: number, blastType: boolean | number, poisonType: number): Thing {
             let bomb = $.createThing(blastX, blastY, 0, 0, 0, 0, Kind.Bomb);
             safe(bomb).poisonType = poisonType;
             safe(bomb).isEnding = true;
@@ -8170,7 +8205,7 @@ export const game: FrameScripts = {
          * The handled thing puts down a bomb and gets it back. Without a parameter it costs one of the bombs, with a pause of 30 frames,
          * and returns false without bombs. With one it is free, any but 2 is a big one, and 4 is the decoy.
          */
-        $.placeBomb = function placeBomb(specialType) {
+        $.placeBomb = function placeBomb(specialType: boolean | number): Thing | false | undefined {
             if (!($.roomFrame - $.lastBombFrame < 30) || specialType) {
                 if (specialType) {
                 } else if (_root.bombs > 0) {
@@ -8204,9 +8239,9 @@ export const game: FrameScripts = {
          * may drop something, a golden one pays out and resists two of three hits, breakblock2 grows back after 120 frames,
          * `isExplosive` explodes. Returns nothing if a golden tile resists.
          */
-        $.damageTile = function damageTile(cell, damage) {
+        $.damageTile = function damageTile(cell: Index, damage: number): boolean | undefined {
             if ($.tileValues?.[cell] > 1 && $.tileValues?.[cell] < 1.8) {
-                $.other = this["de" + cell];
+                $.other = this["de" + cell as `de${number}`];
                 if (!$.other?.isGolden || random(3) == 0) {
                     safe($.tileValues)[cell] -= 0.13;
                     if ($.other?._currentframe == 6) {
@@ -8285,7 +8320,7 @@ export const game: FrameScripts = {
             }
         };
         /** Ends the room: saves its state, remembers it as the last room, hides the map and the hud and stops the frame function. */
-        $.leaveRoom = function leaveRoom() {
+        $.leaveRoom = function leaveRoom(): void {
             _root.encodeTextSave();
             _root.previousRoom = _root.currentRoom;
             safe(_root.minimapClip)._visible = false;
@@ -8296,7 +8331,7 @@ export const game: FrameScripts = {
          * Puts the picture for the direction of the vector vectorX, vectorY into `$.tmp1`: 1 for x not above 0, 2 for x above 0, 3 for y
          * not below 0, 4 for y below 0; 4 more for kind 19 with bossVariant.
          */
-        $.pickDirectionFrame = function pickDirectionFrame() {
+        $.pickDirectionFrame = function pickDirectionFrame(): void {
             if (Math.abs($.vectorX) > Math.abs($.vectorY)) {
                 if ($.vectorX > 0) {
                     $.tmp1 = 2;
@@ -8316,7 +8351,7 @@ export const game: FrameScripts = {
          * Once per room after the boss is dead: creates the trapdoor and an item, or the chest at the end of the game, sets the unlocks
          * for the character and the chapter and counts killed bosses.
          */
-        $.rewardBossKill = function rewardBossKill() {
+        $.rewardBossKill = function rewardBossKill(): void {
             if (!$.current?.isDeathHandled && !$.bossRewardGiven) {
                 $.bossRewardGiven = true;
                 safe($.current).isDeathHandled = true;
@@ -8460,7 +8495,7 @@ export const game: FrameScripts = {
          * Computes the pause between two shots from the items and stores it in `fire` of the thing, for the player also in
          * _root.tearDelay.
          */
-        $.resetFireDelay = function resetFireDelay(thing) {
+        $.resetFireDelay = function resetFireDelay(thing: Thing): void {
             let tearsUp = $.itemCounts?.[Item.NumberOne] * 1.5 + ($.itemCounts?.[Item.WireCoatHanger] + $.itemCounts?.[Item.ThePact] + $.itemCounts?.[Item.TheSadOnion] + $.itemCounts?.[Item.OddMushroomSmall]) * 0.7 + ($.itemCounts?.[Item.Squeezy] + $.itemCounts?.[Item.WiggleWorm] - $.itemCounts?.[Item.SacredHeart] * 2.3) * 0.4 + ($.itemCounts?.[Item.TheHalo] + $.itemCounts?.[Item.TheSmallRock] + $.itemCounts?.[Item.SMBSuperFan]) * 0.2;
             if ($.itemCounts?.[Item.OddMushroomSmall]) {
                 tearsUp++;
@@ -8488,7 +8523,7 @@ export const game: FrameScripts = {
          * Shoots several enemy shots with random spread, at the player or in all directions, and returns the last one. A scale of 0
          * switches an axis off, any other one also forbids one of its two directions. Several Monstros (kind 20) shoot fewer.
          */
-        $.fireShotBurst = function fireShotBurst(shotCount, isAimed, extraArc, aimScaleX, aimScaleY) {
+        $.fireShotBurst = function fireShotBurst(shotCount: number, isAimed: boolean, extraArc: number, aimScaleX: number, aimScaleY: number): Thing {
             $.tmp1 = $.current?.positionX;
             $.tmp2 = $.current?.positionY;
             $.tmp3 = 10;
@@ -8578,7 +8613,7 @@ export const game: FrameScripts = {
          * Leaves the room and builds a new floor: with `isNewRun` everything starts from the beginning, otherwise the next chapter
          * follows, with a cutscene unless it is skipped.
          */
-        $.startNextFloor = function startNextFloor(isNewRun, skipCutscene) {
+        $.startNextFloor = function startNextFloor(isNewRun: boolean, skipCutscene: boolean): void {
             if (isNewRun) {
                 _root.playerHp = 100;
                 $.resetRun();
@@ -8605,7 +8640,7 @@ export const game: FrameScripts = {
          * triple and quad shots. Then the familiars in `shootingFamiliars` shoot too if their own pause is over. loc2 is the bomb in the
          * first part and the familiar in the second.
          */
-        $.firePlayerWeapon = function firePlayerWeapon() {
+        $.firePlayerWeapon = function firePlayerWeapon(): void {
             let loc2;
             let thirdScope: any = $;
             $.shootPoseTimer = Math.max(7, $.shootPoseTimer);
@@ -8955,7 +8990,7 @@ export const game: FrameScripts = {
          * Sets aimX, aimY of the handled thing to a step of 1 along the longer axis of vectorX, vectorY, against its sign, which is
          * towards the target. Always returns true.
          */
-        $.setChargeDirection = function setChargeDirection() {
+        $.setChargeDirection = function setChargeDirection(): boolean {
             $.tmp1 = 1;
             if (Math.abs($.vectorX) > Math.abs($.vectorY)) {
                 $.vectorY = 0;
@@ -8980,7 +9015,7 @@ export const game: FrameScripts = {
          * Puts the centre of the cell of the handled thing into tmp3, tmp4 and the position of the player in 0 to 7 frames into tmp1,
          * tmp2.
          */
-        $.predictPlayerPosition = function predictPlayerPosition() {
+        $.predictPlayerPosition = function predictPlayerPosition(): void {
             $.getTilePosition($.current?.tileIndex);
             $.tmp3 = $.vectorX;
             $.tmp4 = $.vectorY;
@@ -8992,7 +9027,7 @@ export const game: FrameScripts = {
          * Returns true and sets the direction of the charge if the player is in the same row or column within 200 and visible. Mode 2
          * does not look for obstacles, no mode uses isWideLineClear, any other isWallFreeLine.
          */
-        $.tryStartCharge = function tryStartCharge(sightMode) {
+        $.tryStartCharge = function tryStartCharge(sightMode: boolean | number): boolean | undefined {
             $.predictPlayerPosition();
             if ($.getAlignedDistance($.tmp3, $.tmp4, $.tmp1, $.tmp2, 200)) {
                 if (sightMode == 2) {
@@ -9008,7 +9043,7 @@ export const game: FrameScripts = {
             }
         };
         /** Moves the handled thing diagonally at an even speed and turns it at the walls of the room. */
-        $.driftDiagonally = function driftDiagonally() {
+        $.driftDiagonally = function driftDiagonally(): void {
             safe($.current).velocityX *= 0.7;
             safe($.current).velocityY *= 0.7;
             $.aux1 = 1;
@@ -9040,7 +9075,7 @@ export const game: FrameScripts = {
          * One frame of a familiar: its kind of movement (behind the player, around him, chasing enemies, collecting things), its
          * pictures and its gifts. Shooting familiars get their kind in `babyType` anew in every frame, by the order in the row.
          */
-        $.updateFamiliar = function updateFamiliar() {
+        $.updateFamiliar = function updateFamiliar(): void {
             safe($.current).dealsContactDamage = $.current?.kind == Kind.Familiar && ($.current?.altState && $.current?.isFly || $.current?.meatLevel || $.current?.launchState || $.current?.isGuardianAngel || $.current?.birdType || $.current?.isBlueFly || $.current?.isPeeper || $.current?.isSacrificialDagger || $.current?.isHairball || $.current?.isDaddyLonglegs);
             safe($.current).ignoresWalls = true;
             $.setTint($.current, 1, 1, 1, 0, 0, 0);
@@ -9464,6 +9499,7 @@ export const game: FrameScripts = {
                     let previousBabyType = $.lastBabyType;
                     if ($.current?.trinketFamiliar && $.current?.trinketFamiliar != 2 && $.previousBabyType != 11 && $.lastBabyType != 11) {
                         $.lastBabyType = safe($.current).babyType = 11;
+                    // @ts-expect-error Superfluous: the second comparison is always true after the first one.
                     } else if ($.current?.trinketFamiliar == 2 && $.current?.trinketFamiliar != true && $.previousBabyType != 10 && $.lastBabyType != 10) {
                         $.lastBabyType = safe($.current).babyType = 10;
                     } else if ($.itemCounts?.[Item.Abel] && $.previousBabyType != 9 && $.lastBabyType != 9) {
@@ -9659,7 +9695,7 @@ export const game: FrameScripts = {
          * Rolls the result of the slot machine, a number from 3 upwards; higher ones mostly mean nothing. Item 46 makes the blanks
          * rarer.
          */
-        $.rollSlotResult = function rollSlotResult() {
+        $.rollSlotResult = function rollSlotResult(): number {
             let result = 0;
             if ($.itemCounts?.[Item.LuckyFoot]) {
                 result = 3 + random(18);
@@ -9678,7 +9714,7 @@ export const game: FrameScripts = {
          * Puts the prize of a slot machine into tmp2 (kind to create) and the amount into tmp12. 3 is a fly, as an enemy or as a friend,
          * 9 destroys the machine and gives an item, everything unknown is a blank.
          */
-        $.applySlotResult = function applySlotResult(result) {
+        $.applySlotResult = function applySlotResult(result: number): void {
             switch (result) {
                 case 3:
                     if (random(3) == 0) {
@@ -9731,7 +9767,7 @@ export const game: FrameScripts = {
          * Runs in every frame before the things are updated: colours of the shots and pools, counters set back, fires that shoot,
          * falling bombs, blood rain, the fades at the end of a floor and the hearts that bosses drop.
          */
-        $.prepareThingsUpdate = function prepareThingsUpdate() {
+        $.prepareThingsUpdate = function prepareThingsUpdate(): void {
             $.tmp2 = 0;
             $.tmp3 = $.roomFrame % 3;
             if ($.tmp3 == 0) {
@@ -9859,7 +9895,7 @@ export const game: FrameScripts = {
                         safe($.other).damage = 0;
                     } else if ($.bombRainType) {
                         $.attachPicture($.other, 502);
-                        safe($.other).kind = Kind.Bomb;
+                        (safe($.other) as Thing).kind = Kind.Bomb;
                         safe($.other).isLightBeam = true;
                         safe($.other).isTangible = false;
                         if (!($.bombRainType < 2)) {
@@ -9906,6 +9942,7 @@ export const game: FrameScripts = {
                     $.tmp2 = 1 - $.tmp1;
                     $.tmp3 = 150 * $.tmp1;
                     $.setTint(_root, $.tmp2, $.tmp2, $.tmp2, $.tmp3, 0, 0);
+                    // @ts-expect-error Superfluous: the last comparison is always true, this is floor 6.
                     if ($.bossDeathTimer == 50 && (!_root.unlocks?.[Unlock.TheWomb] || _root.challengeNumber > 0 && _root.challengeNumber < 5) && _root.floorNumber != 7) {
                         safe(_root.unlocks)[Unlock.TheWomb] = true;
                         safe(_root.unlocks)[Unlock.Harbingers] = true;
@@ -9998,7 +10035,7 @@ export const game: FrameScripts = {
          * First part of what depends on the life of a thing: counts bosses and their health for the bar, shows the title of mini bosses,
          * and for the dying creates rewards, smaller enemies and shots.
          */
-        $.runDeathEffects = function runDeathEffects() {
+        $.runDeathEffects = function runDeathEffects(): void {
             if (($.healthByKind?.[$.current?.kind] / $.healthFactor > 199 && !$.current?.isBossClone && $.current?.kind != Kind.Scolex && $.current?.kind != Kind.EternalFly && $.current?.kind != Kind.AttackFly && $.current?.satanPhase != 5 || $.current?.kind == Kind.LarryJr || $.current?.kind == Kind.Monstro || $.current?.kind == Kind.Gemini && (!$.current?.altState || $.bossVariant != 2) || $.current?.kind == Kind.HeadlessHorseman || $.current?.kind == Kind.HorsemanHead || $.current?.miniBossLevel || $.current?.wormSegment == 6 || $.current?.kind == Kind.DukeOfFlies || !($.current?.kind < 71) && !($.current?.kind > 77)) && $.current?.kind > 0 && !$.current?.isEnding && !$.current?.hasNoBossBar && !$.current?.isScythe && !$.current?.isHorse && !$.current?.weapon && !$.momsHeart || eq($.current, $.momsHeart) || $.current?.kind == Kind.MaskOfInfamy || $.current?.kind == Kind.HeartOfInfamy || $.current?.forceHealthBar) {
                 $.bossesLeft++;
                 safe($.current).isBoss = safe($.current).isLivingBoss = !$.current?.miniBossLevel;
@@ -10452,7 +10489,7 @@ export const game: FrameScripts = {
          * Second part of the effects of death: tears split with item 104, more enemies burst into shots or others. Also remembers the
          * last velocity and position of living tears and counts down freezing and poison.
          */
-        $.runMoreDeathEffects = function runMoreDeathEffects() {
+        $.runMoreDeathEffects = function runMoreDeathEffects(): void {
             if ($.current?.kind == Kind.Tear && $.current?.isEnding && !$.current?.deathEffectDone) {
                 safe($.current).deathEffectDone = true;
                 if ($.itemCounts?.[Item.TheParasite] && !$.current?.babyKind) {
@@ -10612,7 +10649,7 @@ export const game: FrameScripts = {
          * One frame of an enemy: damage by hazards, counting for the doors, the picture of its appearance, the movement of flies and
          * then its own behaviour in runEnemyAi().
          */
-        $.updateEnemy = function updateEnemy() {
+        $.updateEnemy = function updateEnemy(): void {
             if ($.roomFrame - $.current?.frame < 10 && !$.current?.isEnding && $.current?.kind != Kind.Satan && $.current?.kind != Kind.DaddyLongLegs) {
                 $.current?.sprite?.gotoAndStop?.(4);
             }
@@ -10837,10 +10874,9 @@ export const game: FrameScripts = {
         };
         /**
          * One frame of a pickup, a machine or a beggar: sounds of landing, results of the machines, look of the pedestals, fuse of troll
-         * bombs. Writes what still lies in the room to _root.roomPickups and its symbol for the map to _root.mapPickupIcons. One
-         * property is misspelled `_curretnframe` in the original.
+         * bombs. Writes what still lies in the room to _root.roomPickups and its symbol for the map to _root.mapPickupIcons.
          */
-        $.updatePickup = function updatePickup() {
+        $.updatePickup = function updatePickup(): void {
             let otherScope: any = $;
             if ($.current?.sprite?.sprite?.sprite?._currentframe == 25 && $.current?.sprite?.sprite?._currentframe == 3 && $.roomFrame > 35) {
                 switch ($.current?.sprite?._currentframe) {
@@ -11210,6 +11246,9 @@ export const game: FrameScripts = {
             if (!$.current?.isEmpty || $.current?.isInUse) {
                 _root.roomPickups?.[_root.currentRoom]?.push?.([$.tmp1, $.current?.positionX, $.current?.positionY]);
             }
+            // BUG OF THE ORIGINAL: Misprint: `_curretnframe` instead of `_currentframe`. It is undefined and so never 7. Effect: This part
+            // of the condition is always true: the pickups with frame 7 are slowed down too, although they were to be left out.
+            // @ts-expect-error
             if (!($.current?.sprite?._currentframe < 5) && $.current?.sprite?._curretnframe != 7) {
                 safe($.current).velocityX *= 0.8;
                 safe($.current).velocityY *= 0.8;
@@ -11219,7 +11258,7 @@ export const game: FrameScripts = {
                     if ($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.current?.aimX, $.current?.aimY, 30)) {
                         safe($.current).positionX = $.current?.positionX * 0.3 + $.current?.aimX * 0.7;
                         safe($.current).positionY = $.current?.positionY * 0.3 + $.current?.aimY * 0.7;
-                        if ($.getTile($.getTileAt($.current?.positionX, $.current?.positionY)) < 1) {
+                        if ($.getTile($.getTileAt($.current?.positionX, $.current?.positionY))! < 1) {
                             safe($.current).aimX = $.current?.positionX;
                             safe($.current).aimY = $.current?.positionY;
                         }
@@ -11256,7 +11295,7 @@ export const game: FrameScripts = {
          * bombs, pickups, enemy shots and gibs; living kinds above 9 go on to `updateEnemy()`. The cases run on into each other on
          * purpose (2, 9, 8, 7).
          */
-        $.updateAllThings = function updateAllThings() {
+        $.updateAllThings = function updateAllThings(): void {
             for ($.index of keys($.things)) {
                 $.current = $.things?.[$.index];
                 $.runDeathEffects();
@@ -11639,15 +11678,15 @@ export const game: FrameScripts = {
          * health bar of the boss. The loop over `reflectedShots` creates only the last reflected shot, because `createThing()` empties
          * that list; the others are lost.
          */
-        $.runGameLogic = function runGameLogic() {
+        $.runGameLogic = function runGameLogic(): void {
             $.prepareThingsUpdate();
             if (gone($)) return;
             $.updateAllThings();
             while ($.reflectedShots?.length > 0) {
-                const arg1 = $.reflectedShots?.pop?.();
-                const arg2 = $.reflectedShots?.pop?.();
-                const arg3 = $.reflectedShots?.pop?.();
-                $.other = $.createThing($.reflectedShots?.pop?.(), arg3, 0, arg2, arg1, 0, Kind.EnemyShot, Kind.Host);
+                const arg1 = $.reflectedShots?.pop?.()!;
+                const arg2 = $.reflectedShots?.pop?.()!;
+                const arg3 = $.reflectedShots?.pop?.()!;
+                $.other = $.createThing($.reflectedShots?.pop?.()!, arg3, 0, arg2, arg1, 0, Kind.EnemyShot, Kind.Host);
                 safe($.other).heightOffset = -20;
             }
             $.reflectedShots = [];
@@ -11684,7 +11723,7 @@ export const game: FrameScripts = {
          * Fires one slow, high shot of `$.current` that explodes where it lands and returns it. It flies at Isaac unless randomDirection
          * is set. tintMode: nothing or false paints it green, 2 dark, any other value leaves the colour.
          */
-        $.fireExplodingShot = function fireExplodingShot(tintMode, randomDirection) {
+        $.fireExplodingShot = function fireExplodingShot(tintMode: boolean | number, randomDirection: boolean): Thing {
             $.other = $.fireShotBurst(1, !randomDirection, 10);
             safe($.other).carriedBomb = true;
             safe($.other?.sprite)._xscale = safe($.other?.sprite)._yscale = 160;
@@ -11732,11 +11771,13 @@ export const game: FrameScripts = {
         };
         /**
          * Attack of the boils (30) and walking boils (88) for `$.current`. While idle it picks the attack picture (frame 5) or, for 88,
-         * the walk (frame 2); while attacking it calls spitSpidersOrShots() at count 10. `!s == 88` is a bug of the original and never
-         * true for a boil.
+         * the walk (frame 2); while attacking it calls spitSpidersOrShots() at count 10.
          */
-        $.updateBoilAttack = function updateBoilAttack(isIdle, isAttacking) {
+        $.updateBoilAttack = function updateBoilAttack(isIdle: boolean, isAttacking: boolean): void {
             if (isIdle) {
+                // BUG OF THE ORIGINAL: `!x == 88` instead of `x != 88`: the `!` belongs to `x` alone, and true or false is never equal to
+                // 88. Effect: This part of the condition is never true: every boil starts its attack only with a chance of 1 in 50 per
+                // frame.
                 if (!$.current?.belongsToBoss && (!$.current?.kind as any) == 88 || random(50) == 0) {
                     if (($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 230) || random(4) == 0) && ($.current?.variant != 3 || $.lastEnemyCount < 10 && random($.lastEnemyCount) == 0 || $.current?.isEternal)) {
                         $.current?.sprite?.gotoAndStop?.(5);
@@ -11769,7 +11810,7 @@ export const game: FrameScripts = {
          * random direction. Otherwise, or with attackType 0, 3 to 4 normal shots. `tmp1 = tmp2 / tmp1` is overwritten by 0.04 at once;
          * tmp1 is reused as that factor.
          */
-        $.spitSpidersOrShots = function spitSpidersOrShots(towardsPlayer, attackType) {
+        $.spitSpidersOrShots = function spitSpidersOrShots(towardsPlayer: any, attackType: number): void {
             if (($.current?.variant == 3 || $.current?.c2 || $.current?.subtype == 31 || $.current?.kind == Kind.DukeOfFlies || $.current?.kind == Kind.FistulaSmall || $.current?.kind == Kind.Chub || $.current?.kind == Kind.Pestilence || !($.current?.kind < 100) || $.current?.kind == Kind.Sloth || $.current?.kind == Kind.BigSpider) && $.current?.kind != Kind.Clotty && attackType != 1 && attackType != 0 || attackType == 2) {
                 if ($.current?.kind == Kind.WalkingBoil || $.current?.kind == Kind.Boil) {
                     _root.playSound("boil hatch.wav");
@@ -11822,7 +11863,7 @@ export const game: FrameScripts = {
             }
         };
         /** Hurts every other thing of a kind above 10 within 60 pixels of `$.current` by 100. Used when the boss 100 lands after a jump. */
-        $.crushNearbyEnemies = function crushNearbyEnemies() {
+        $.crushNearbyEnemies = function crushNearbyEnemies(): void {
             for ($.j of keys($.things)) {
                 $.other = $.things?.[$.j];
                 if ($.other?.kind > 10 && !eq($.other, $.current)) {
@@ -11832,11 +11873,8 @@ export const game: FrameScripts = {
                 }
             }
         };
-        /**
-         * Creates a hopper (kind 29, variant 2) that starts at `$.current` and lands near Isaac. `$.tgr2.actsWhileAppearing` is a typing
-         * error of the original and does nothing.
-         */
-        $.throwHopperAtPlayer = function throwHopperAtPlayer() {
+        /** Creates a hopper (kind 29, variant 2) that starts at `$.current` and lands near Isaac. */
+        $.throwHopperAtPlayer = function throwHopperAtPlayer(): void {
             let hopper = $.spawnAtFreeSpot($.player?.positionX, $.player?.positionY, 50, 29.3);
             safe(hopper).frame = 0;
             safe(hopper).aimX = hopper?.positionX;
@@ -11845,6 +11883,9 @@ export const game: FrameScripts = {
             safe(hopper).positionY = $.current?.positionY;
             hopper?.sprite?.gotoAndStop?.(2);
             hopper?.sprite?.sprite?.gotoAndStop?.(5);
+            // BUG OF THE ORIGINAL: Misprint: `tgr2` instead of `trg2`, and the hopper is in a local variable here anyway. Nothing gets the
+            // value. Effect: None in the game: the hopper is switched to frame 2 above, and the value counts only in frame 4, while a
+            // monster appears.
             safe($.tgr2).actsWhileAppearing = true;
             safe(hopper).tmp1 = 100;
         };
@@ -11852,7 +11893,7 @@ export const game: FrameScripts = {
          * One frame of `$.current` for the kinds 85 and 94 (spiders), 96 (fly that circles its owner), 74 to 77 (boss that splits), 71
          * to 73 (boss in three sizes) and 57. Other kinds are left alone.
          */
-        $.updateSpidersAndSplitter = function updateSpidersAndSplitter() {
+        $.updateSpidersAndSplitter = function updateSpidersAndSplitter(): void {
             switch ($.current?.kind) {
                 case Kind.BigSpider:
                 case Kind.Spider:
@@ -12197,7 +12238,7 @@ export const game: FrameScripts = {
          * Fires four shots in the form of a cross that turns by 0.45 radians with each call. Shots that would fly away from Isaac are
          * left out, and none of them homes in by chance (`noHomingShots`).
          */
-        $.fireRotatingCross = function fireRotatingCross() {
+        $.fireRotatingCross = function fireRotatingCross(): void {
             if (!($.current?.firee > 0)) {
                 safe($.current).firee = 0;
             }
@@ -12223,7 +12264,7 @@ export const game: FrameScripts = {
          * One frame of `$.current` for the kinds 32, 88, 30 (boils), 91, 25 (exploding flies) and the bosses 102 (Isaac), 101, 100 and
          * 99. Other kinds are left alone.
          */
-        $.updateBoilsAndBosses = function updateBoilsAndBosses() {
+        $.updateBoilsAndBosses = function updateBoilsAndBosses(): void {
             switch ($.current?.kind) {
                 case Kind.Brain:
                     $.clampToRoom();
@@ -13029,7 +13070,7 @@ export const game: FrameScripts = {
          * One frame of Monstro (20) and Monstro II (43) for `$.current`. `currentAction` is the action: 10 appearing, 0 small hop, 1
          * spit or laser, 2 jump up, 3 come down. Other kinds are left alone.
          */
-        $.updateMonstro = function updateMonstro() {
+        $.updateMonstro = function updateMonstro(): void {
             switch ($.current?.kind) {
                 case Kind.MonstroII:
                 case Kind.Monstro:
@@ -13057,6 +13098,10 @@ export const game: FrameScripts = {
                         }
                     }
                     safe($.current).isTangible = ($.current?.sprite?._currentframe != 6 || $.current?.sprite?.sprite?._currentframe > 22 || $.current?.sprite?.sprite?._currentframe < 8) && ($.current?.sprite?._currentframe != 2 || $.current?.sprite?.sprite?._currentframe < 8) && ($.current?.sprite?._currentframe != 3 || $.current?.sprite?.sprite?._currentframe > 33) && $.current?.sprite?._currentframe != 5;
+                    // BUG OF THE ORIGINAL: Misprint: `currentframe` instead of `_currentframe`. It is undefined and so never 4. Effect:
+                    // This part of the condition is always true: as the champion 23 Monstro makes his extra step in frame 4 of his picture
+                    // too.
+                    // @ts-expect-error
                     $.monstroExtraStep = ($.current?.kind == Kind.MonstroII && $.isEvenFrame && $.current?.championType == 14 || $.current?.championType == 23 && $.current?.kind == Kind.Monstro && $.isEvenFrame && $.current?.sprite?.currentframe != 4 && !$.current?.isSmallCopy) && !$.current?.weapon;
                     if ($.current?.weapon) {
                         $.playNextFrame();
@@ -13074,7 +13119,7 @@ export const game: FrameScripts = {
                             case 3:
                                 if (!$.current?.isTangible) {
                                     $.other = $.current?.linked;
-                                    if ($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.other?.positionX, $.other?.positionY, 1000) > 0) {
+                                    if ($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.other?.positionX, $.other?.positionY, 1000)! > 0) {
                                         safe($.current).velocityX -= $.vectorX * 0.01;
                                         safe($.current).velocityY -= $.vectorY * 0.01;
                                     }
@@ -13232,7 +13277,7 @@ export const game: FrameScripts = {
                                     $.tmp1 = $.player?.positionX;
                                     $.tmp2 = $.player?.positionY;
                                     $.tmp1 = $.getTileAt($.tmp1, $.tmp2);
-                                    if ($.getTile($.tmp1) < 1) {
+                                    if ($.getTile($.tmp1)! < 1) {
                                         $.getTilePosition($.tmp1);
                                         safe($.current).aimX = $.vectorX;
                                         safe($.current).aimY = $.vectorY;
@@ -13313,7 +13358,7 @@ export const game: FrameScripts = {
                                     $.tmp1 = $.player?.positionX;
                                     $.tmp2 = $.player?.positionY;
                                     $.tmp1 = $.getTileAt($.tmp1, $.tmp2);
-                                    if ($.getTile($.tmp1) < 1) {
+                                    if ($.getTile($.tmp1)! < 1) {
                                         $.getTilePosition($.tmp1);
                                         safe($.current).aimX = $.vectorX;
                                         safe($.current).aimY = $.vectorY;
@@ -13417,7 +13462,7 @@ export const game: FrameScripts = {
          * One frame of `$.current` for the hearts and their masks (92, 93 and the bosses 98, 97) and the crawling chargers (55, 31, 23,
          * 21). Other kinds are left alone.
          */
-        $.updateMasksAndMaggots = function updateMasksAndMaggots() {
+        $.updateMasksAndMaggots = function updateMasksAndMaggots(): void {
             switch ($.current?.kind) {
                 case Kind.HeartOfInfamy:
                 case Kind.Heart:
@@ -13479,7 +13524,7 @@ export const game: FrameScripts = {
                     safe($.current).turnsOnBump = true;
                     if (!$.current?.heartFound) {
                         safe($.current).heartFound = true;
-                        safe($.current).linked = $.heartEnemies?.[$.current?.linked];
+                        safe($.current).linked = $.heartEnemies?.[$.current?.linked as unknown as number];
                     }
                     $.other = $.current?.linked;
                     if ($.other?.championType == 23) {
@@ -13650,6 +13695,8 @@ export const game: FrameScripts = {
                 case Kind.Maggot:
                     if ($.current?.kind == Kind.Maggot || $.current?.kind == Kind.Charger) {
                         if ($.current?.isEternal) {
+                            // BUG OF THE ORIGINAL: `!x != 9` instead of `x != 9`: the `!` belongs to `x` alone, and true or false is never
+                            // equal to 9. Effect: This part of the condition is always true, frame 9 is not left out.
                             if ((!$.current?.sprite?._currentframe as any) != 9 && !($.current?.cocoonTimer > 0)) {
                                 if ($.roomFrame % 4 == 0 || $.roomFrame % 2 == 0 && $.current?.chargeState) {
                                     const arg3 = $.current?.positionY + $.getRandomVectorPart(Math.random() * 8);
@@ -13670,7 +13717,7 @@ export const game: FrameScripts = {
                         safe($.current).velocityX *= 0.8;
                         safe($.current).velocityY *= 0.8;
                         if (safe($.current).cocoonTimer++ > 15) {
-                            if (!($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 100) > 0)) {
+                            if (!($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 100)! > 0)) {
                                 $.current?.sprite?.gotoAndStop?.(9);
                                 safe($.current).fire = 0;
                                 safe($.current).championType = 0;
@@ -13836,7 +13883,7 @@ export const game: FrameScripts = {
          * One frame of `$.current` for the jumping enemies (34, 54, 29, 86) and for Chub (28), whose three segments are three things.
          * Other kinds are left alone.
          */
-        $.updateHoppersAndChub = function updateHoppersAndChub() {
+        $.updateHoppersAndChub = function updateHoppersAndChub(): void {
             switch ($.current?.kind) {
                 case Kind.Leaper:
                     if (random(7) == 0) {
@@ -13865,6 +13912,7 @@ export const game: FrameScripts = {
                             }
                             if ($.current?.sprite?._currentframe == 5) {
                                 $.playNextFrame();
+                                // @ts-expect-error Right: playNextFrame has moved the playhead, the compiler does not know that.
                                 if ($.current?.sprite?._currentframe == 1) {
                                     $.current?.sprite?.gotoAndStop?.(6);
                                 }
@@ -14208,7 +14256,7 @@ export const game: FrameScripts = {
          * Calls the five functions that each handle some kinds of enemies. Only the one that knows the kind of `$.current` does
          * something.
          */
-        $.updateEnemyGroups = function updateEnemyGroups() {
+        $.updateEnemyGroups = function updateEnemyGroups(): void {
             $.updateBoilsAndBosses();
             $.updateSpidersAndSplitter();
             $.updateMonstro();
@@ -14219,7 +14267,7 @@ export const game: FrameScripts = {
          * If `$.current` moves, breaks the rock or damages the poop on the tile in front of it. The thing counts as a bomb (kind 4) for
          * that moment and gets the kind of the parameter back afterwards.
          */
-        $.smashTileAhead = function smashTileAhead(kind) {
+        $.smashTileAhead = function smashTileAhead(kind: number): void {
             if ($.getVectorLength($.current?.velocityX, $.current?.velocityY) > 1 || kind == Kind.Gemini) {
                 safe($.current).kind = Kind.Bomb;
                 $.tmp3 = Math.random() * 15;
@@ -14235,7 +14283,7 @@ export const game: FrameScripts = {
                 const arg1 = Math.max(170, Math.min(410, $.current?.positionY + $.current?.velocityY * lookAhead + $.getRandomVectorPart($.tmp3)));
                 $.tmp3 = $.getTileAt(Math.max(60, Math.min(560, $.current?.positionX + $.current?.velocityX * lookAhead + $.getRandomVectorPart($.tmp3))), arg1);
                 $.getTilePosition($.tmp3);
-                if (!($.getTile($.tmp3) < 1) && $.getTile($.tmp3) < 2) {
+                if (!($.getTile($.tmp3)! < 1) && $.getTile($.tmp3)! < 2) {
                     $.destroyCell($.tmp3, $.current?.velocityX, $.current?.velocityY);
                 } else {
                     $.damageTile($.tmp3);
@@ -14245,10 +14293,9 @@ export const game: FrameScripts = {
         };
         /**
          * One frame of `$.current` for Mom (45), the puddle of Lemon Mishap (33), 41, 44, 40, the mini-bosses (46 to 48, 50 to 52), 53
-         * and the hook 222, then updateGluttonyVisGurdy() for the next kinds. `$.randrom?.(3)` and `$.tier` are typing errors of the
-         * original: neither exists on the room.
+         * and the hook 222, then updateGluttonyVisGurdy() for the next kinds.
          */
-        $.updateMomAndSins = function updateMomAndSins() {
+        $.updateMomAndSins = function updateMomAndSins(): void {
             let otherScope: any = $;
             switch ($.current?.kind) {
                 case Kind.Mom:
@@ -14295,7 +14342,7 @@ export const game: FrameScripts = {
                         if ($.current?.sprite?._currentframe == 20) {
                             if ($.current?.sprite?.sprite?._currentframe < 24) {
                                 otherScope.other = $.current?.linked;
-                                if ($.getDistanceWithin($.current?.positionX, $.current?.positionY, otherScope.other?.positionX, otherScope.other?.positionY, 1000) > 0) {
+                                if ($.getDistanceWithin($.current?.positionX, $.current?.positionY, otherScope.other?.positionX, otherScope.other?.positionY, 1000)! > 0) {
                                     safe($.current).velocityX -= $.vectorX * 0.03;
                                     safe($.current).velocityY -= $.vectorY * 0.03;
                                 }
@@ -14407,6 +14454,10 @@ export const game: FrameScripts = {
                                 if ($.current?.sprite?.sprite?._currentframe == 3) {
                                     $.tmp0 = false;
                                     if ($.current?.championType == 23) {
+                                        // BUG OF THE ORIGINAL: Misprint: `randrom(3)` instead of `random(3)`. There is no such function,
+                                        // the call gives undefined and that is never 0. Effect: As the champion 23 Mom always calls the
+                                        // monsters of the second list, those of the first one never come.
+                                        // @ts-expect-error
                                         if ($.randrom?.(3) == 0) {
                                             $.tmp1 = [85, -16, -14, 38, -12];
                                         } else {
@@ -14911,6 +14962,9 @@ export const game: FrameScripts = {
                     break;
                 case Kind.Envy:
                     $.tmp1 = 0.25 + $.current?.splitLevel * 0.1;
+                    // BUG OF THE ORIGINAL: The thing is missing: `tier == 3` instead of `trg.tier == 3`. The room has no `tier`, so the
+                    // condition is never true. Effect: The smallest parts of Envy keep the speed 0.25 + 3 * 0.1 = 0.55 instead of the 0.35
+                    // that is meant here.
                     if ($.tier == 3) {
                         $.tmp1 = 0.35;
                     }
@@ -15147,14 +15201,14 @@ export const game: FrameScripts = {
                             }
                         } else {
                             $.runStraight(1);
-                            if (random(Math.max(60, $.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 10000))) == 0) {
+                            if (random(Math.max(60, $.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 10000)!)) == 0) {
                                 $.current?.sprite?.gotoAndStop?.(5);
                                 safe($.current).aimX = 0;
                                 safe($.current).aimY = 0;
                             } else {
                                 safe($.current).tileIndex = $.getTileAt($.current?.positionX, $.current?.positionY);
                                 if ($.tryStartCharge()) {
-                                    if ($.getTile($.getTileAt($.current?.positionX + $.current?.aimX * 3, $.current?.positionY + $.current?.aimY * 3)) < 0.9) {
+                                    if ($.getTile($.getTileAt($.current?.positionX + $.current?.aimX * 3, $.current?.positionY + $.current?.aimY * 3))! < 0.9) {
                                         if (random(2) == 0) {
                                             $.current?.sprite?.gotoAndStop?.(5);
                                             if ($.current?.isEternal && $.current?.variant != 2) {
@@ -15238,7 +15292,7 @@ export const game: FrameScripts = {
          * 49: walk, look for Isaac in line, then shots, the worm of Chubber or a laser. Gurdy takes turns between resting and an attack
          * picked by where Isaac is.
          */
-        $.updateGluttonyVisGurdy = function updateGluttonyVisGurdy() {
+        $.updateGluttonyVisGurdy = function updateGluttonyVisGurdy(): void {
             switch ($.current?.kind) {
                 case Kind.Vis:
                     if (($.roomFrame + $.current?.index) % 5 == 0) {
@@ -15250,7 +15304,7 @@ export const game: FrameScripts = {
                         if ($.current?.isChasing) {
                             $.walkTo($.current, $.chaseTargetX, $.chaseTargetY, 1.3);
                             if ($.isFifthFrame) {
-                                if ($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 60) > 0) {
+                                if ($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 60)! > 0) {
                                     safe($.current).isChasing = false;
                                 }
                             }
@@ -15295,7 +15349,7 @@ export const game: FrameScripts = {
                         if ($.current?.isEternal && $.current?.kind == Kind.Gluttony) {
                             if ($.isFifthFrame) {
                                 if (random(3) == 0) {
-                                    if (!($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 70 + random(130)) > 0)) {
+                                    if (!($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 70 + random(130))! > 0)) {
                                         safe($.current).isChasing = true;
                                     }
                                 }
@@ -15529,7 +15583,7 @@ export const game: FrameScripts = {
          * of line and more than 200 away (kind 38 with variant 2: 100 to 230 away), with true 130 to 1000 away, with 2 between 180 and
          * 700 away. The parameter is reused for the result of the test and for the tile.
          */
-        $.chooseTeleportTarget = function chooseTeleportTarget(mode) {
+        $.chooseTeleportTarget = function chooseTeleportTarget(mode: any): void {
             if (mode == 2) {
                 $.tmp2 = 120 + Math.random() * 120;
             } else {
@@ -15538,25 +15592,25 @@ export const game: FrameScripts = {
             $.tmp1 = $.current?.positionX + $.getRandomVectorPart($.tmp2);
             $.tmp2 = $.current?.positionY + $.getRandomVectorPart();
             if (mode == 2) {
-                mode = $.getDistanceWithin($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 700);
+                mode = $.getDistanceWithin($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 700)!;
                 if (mode) {
                     mode = mode > 180;
                 }
             } else if (!mode) {
                 if ($.current?.variant != 2 || $.current?.kind != Kind.Baby) {
-                    mode = !$.getAlignedDistance($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 400) && $.getDistanceWithin($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 10000) > 200;
+                    mode = !$.getAlignedDistance($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 400) && $.getDistanceWithin($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 10000)! > 200;
                 } else {
-                    mode = $.getDistanceWithin($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 10000);
+                    mode = $.getDistanceWithin($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 10000)!;
                     $.tmp4 = mode;
                     mode = mode > 100 && mode < 230;
                 }
             } else {
-                mode = $.getDistanceWithin($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 10000);
+                mode = $.getDistanceWithin($.tmp1, $.tmp2, $.player?.positionX, $.player?.positionY, 10000)!;
                 mode = mode > 130 && mode < 1000;
             }
             if (mode) {
                 mode = $.getTileAt($.tmp1, $.tmp2);
-                if ($.getTile(mode) < 0.5) {
+                if ($.getTile(mode)! < 0.5) {
                     $.getTilePosition(mode);
                     safe($.current).aimX = $.vectorX;
                     safe($.current).aimY = $.vectorY;
@@ -15568,7 +15622,7 @@ export const game: FrameScripts = {
          * first frame and hangs on it until the big one dies. Afterwards it calls updateHeartLokiPeepDuke for the next bosses, whatever
          * the kind is.
          */
-        $.updateGemini = function updateGemini() {
+        $.updateGemini = function updateGemini(): void {
             switch ($.current?.kind) {
                 case Kind.Gemini:
                     safe($.current).velocityX *= 0.8;
@@ -15659,7 +15713,7 @@ export const game: FrameScripts = {
                                 $.tmp0 = 0;
                             }
                             for ($.i = 0; $.i < 19; $.i++) {
-                                $.third = $.other?.["n" + $.i + " " + $.tmp0];
+                                $.third = $.other?.["n" + $.i + " " + $.tmp0 as `n${number} ${number}`];
                                 safe($.third)._visible = false;
                             }
                             if (!($.current?.sprite?._currentframe > 9)) {
@@ -15794,7 +15848,7 @@ export const game: FrameScripts = {
          * Pulls the small brother towards Gemini and lays the pieces of the cord (clips `n<i> <cordIndex>`) in a sagging curve between
          * the two; hides them if the brother is dead or of another kind. With the eternal Gemini both slowly heal here.
          */
-        $.updateGeminiCord = function updateGeminiCord(sibling, cordIndex) {
+        $.updateGeminiCord = function updateGeminiCord(sibling: Thing, cordIndex: number): void {
             let segment;
             if (eq($.current?.kind, sibling?.kind) && $.current?.championType != 3 && !sibling?.isEnding) {
                 if ($.current?.isEternal) {
@@ -15821,7 +15875,7 @@ export const game: FrameScripts = {
                 }
                 $.tmp3 += 120;
                 for ($.i = 0; $.i < 19; $.i++) {
-                    segment = $.current?.["n" + $.i + " " + cordIndex];
+                    segment = $.current?.["n" + $.i + " " + cordIndex as `n${number} ${number}`];
                     $.tmp1 = (16 - $.i) / 17;
                     safe(segment)._x = -$.vectorX * $.tmp1 - 6;
                     $.tmp2 = Math.abs($.i - 9) * 0.5;
@@ -15842,7 +15896,7 @@ export const game: FrameScripts = {
                 }
             } else {
                 for ($.i = 0; $.i < 19; $.i++) {
-                    segment = $.current?.["n" + $.i + " " + cordIndex];
+                    segment = $.current?.["n" + $.i + " " + cordIndex as `n${number} ${number}`];
                     safe(segment)._visible = false;
                 }
             }
@@ -15852,7 +15906,7 @@ export const game: FrameScripts = {
          * phase from its health and in each phase calls the next wave of a list of enemies, with other and longer lists once It Lives is
          * unlocked.
          */
-        $.updateHeartLokiPeepDuke = function updateHeartLokiPeepDuke() {
+        $.updateHeartLokiPeepDuke = function updateHeartLokiPeepDuke(): void {
             switch ($.current?.kind) {
                 case Kind.MomsHeart:
                     if ($.current?.isEternal) {
@@ -16295,7 +16349,7 @@ export const game: FrameScripts = {
                     }
                     if ($.bossVariant) {
                         for ($.j = 0; $.j < 15; $.j++) {
-                            $.other = $.current?.sprite?.sprite?.["s" + $.j];
+                            $.other = $.current?.sprite?.sprite?.["s" + $.j as `s${number}`];
                             $.setTint($.other, 0.7, 0.1, 0.1, 30, 0, 0);
                         }
                     }
@@ -16437,7 +16491,7 @@ export const game: FrameScripts = {
          * calls a leech and explodes on frame 26 of the stomp. The second foot (`third` set) hands its damage on to the first one and
          * ends the fight when that one has no health left.
          */
-        $.updateSatanFoot = function updateSatanFoot() {
+        $.updateSatanFoot = function updateSatanFoot(): void {
             safe($.current)._visible = $.current?.sprite?._currentframe != 1;
             if ($.current?.sprite?._currentframe < 8) {
                 $.current?.sprite?.gotoAndStop?.(9);
@@ -16494,7 +16548,7 @@ export const game: FrameScripts = {
          * segment of them comes here as a thing of its own: the first one leaps and dives, the others follow its recorded path, the last
          * one is the dust on the ground.
          */
-        $.updateSatanHorsemenScolex = function updateSatanHorsemenScolex() {
+        $.updateSatanHorsemenScolex = function updateSatanHorsemenScolex(): void {
             switch ($.current?.kind) {
                 case Kind.Satan:
                     if (!$.current?.voiceStage) {
@@ -16958,6 +17012,9 @@ export const game: FrameScripts = {
                             $.wander();
                             if ((random(40) == 0 || Math.abs($.current?.positionY - $.player?.positionY) < 20 && $.lastEnemyCount < 3 && $.current?.championType == 23) && ($.lastEnemyCount < 3 || $.current?.championType)) {
                                 $.current?.sprite?.gotoAndStop?.(5);
+                            // BUG OF THE ORIGINAL: Misprint: `speczo` instead of `specoz`, the type of a champion. Nothing sets it, so the
+                            // comparison is always true. Effect: The exception for the champion 23 has no effect, he charges here like the
+                            // others.
                             } else if ((Math.abs($.current?.positionY - $.player?.positionY) < 20 && (Math.abs($.current?.positionX - $.player?.positionX) > 100 || $.current?.championType != 23) || $.current?.championType == 7 && random(4) == 0) && random(5) == 0 && $.current?.speczo != 23) {
                                 _root.playSound("Monster_Yell_A_" + random(3) + ".mp", 100);
                                 $.faceSideways($.player?.positionX - $.current?.positionX);
@@ -17097,6 +17154,7 @@ export const game: FrameScripts = {
                             safe($.current)._visible = true;
                             safe($.current).velocityX = safe($.current).velocityY = 0;
                             safe($.current).heightOffset = 0;
+                            // @ts-expect-error Right: playNextFrame has moved the playhead, the compiler does not know that.
                             if ($.current?.sprite?._currentframe == 1) {
                                 safe($.current).chargeState = 3;
                                 safe($.current)._visible = false;
@@ -17336,10 +17394,9 @@ export const game: FrameScripts = {
         };
         /**
          * Runs the functions of the other bosses first (Gemini, heart, Loki, Peep, Duke, Satan, horsemen, Scolex) and then handles Death
-         * with his scythes and his horse (66), War and Conquest (65) and The Fallen and Krampus (81). When The Fallen splits, the health
-         * maximum of the third part is written to the second one by mistake, that is in the original.
+         * with his scythes and his horse (66), War and Conquest (65) and The Fallen and Krampus (81).
          */
-        $.updateBosses = function updateBosses() {
+        $.updateBosses = function updateBosses(): void {
             $.updateGemini();
             $.updateSatanHorsemenScolex();
             switch ($.current?.kind) {
@@ -17359,7 +17416,7 @@ export const game: FrameScripts = {
                             } else {
                                 $.current?.sprite?.gotoAndStop?.(13);
                             }
-                            safe($.current).launchFrame = $.roomFrame - $.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 1000) * 0.1 + 80;
+                            safe($.current).launchFrame = $.roomFrame - $.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 1000)! * 0.1 + 80;
                         } else if ($.current?.sprite?._currentframe < 11) {
                             $.current?.sprite?.gotoAndStop?.(13);
                         }
@@ -17827,6 +17884,9 @@ export const game: FrameScripts = {
                                     safe($.third)._xscale = safe($.other)._yscale = 75;
                                 }
                                 safe($.other).maxHp = safe($.other).hp *= 0.5;
+                                // BUG OF THE ORIGINAL: `trg2.mhp` a second time instead of `trg3.mhp`, copied from the line above. Effect:
+                                // The third part of The Fallen keeps the full maximum: its share of the health bar is only half full, and
+                                // it gets to the phase that depends on the health sooner.
                                 safe($.other).maxHp = safe($.third).hp *= 0.5;
                             }
                             if ($.current?.sprite?.sprite?._currentframe == 65) {
@@ -17911,7 +17971,7 @@ export const game: FrameScripts = {
          * Keeps `$.current` inside of a rectangle, without arguments inside of the floor (60..575, 150..410). Returns true if it stands
          * on the edge now; The Hollow (19 with a boss variant) also bounces off.
          */
-        $.clampToRoom = function clampToRoom(maxX, minX, maxY, minY) {
+        $.clampToRoom = function clampToRoom(maxX: number, minX: number, maxY: number, minY: number): boolean {
             if (maxX == undefined) {
                 maxX = 575;
                 minX = 60;
@@ -17937,7 +17997,7 @@ export const game: FrameScripts = {
          * Sets how far the picture of the handled chain segment (kind 19) is shifted sideways to make up for its tilt: 0.3 of its
          * rotation. updatePhysics subtracts it from _x.
          */
-        $.setTiltOffset = function setTiltOffset() {
+        $.setTiltOffset = function setTiltOffset(): void {
             safe($.current).tiltOffsetX = $.current?._rotation * 0.3;
         };
         /**
@@ -17945,7 +18005,7 @@ export const game: FrameScripts = {
          * kinds 10, 11, 12, 15, 16, 17, 19, 22, 24, 26, 26.5, 27, 35, 38, 42, 56, 58, 59, 60, 87, 89 and 90; several cases fall through
          * on purpose (90 into 26 into 12, 35 into 10). Returns nothing.
          */
-        $.runEnemyAi = function runEnemyAi() {
+        $.runEnemyAi = function runEnemyAi(): void {
             let otherScope: any = $;
             $.updateEnemyGroups();
             $.updateMomAndSins();
@@ -17966,7 +18026,7 @@ export const game: FrameScripts = {
                     safe($.current).passesThroughEnemies = true;
                     safe($.current).ignoresWalls = true;
                     $.markTile();
-                    if ($.getTile($.current?.tileIndex) > 1.8) {
+                    if ($.getTile($.current?.tileIndex)! > 1.8) {
                     }
                     if (!$.bossVariant) {
                         $.clampToRoom();
@@ -18134,7 +18194,7 @@ export const game: FrameScripts = {
                                 safe($.current).ignoresWalls = false;
                             }
                             $.tmp1 = $.getTileAt($.current?.positionX, $.current?.positionY);
-                            if ($.getTile($.tmp1) > 1) {
+                            if ($.getTile($.tmp1)! > 1) {
                                 safe($.current).velocityX += $.getRandomVectorPart(2);
                                 safe($.current).velocityY += $.getRandomVectorPart(2);
                             }
@@ -18457,7 +18517,7 @@ export const game: FrameScripts = {
                         }
                     }
                     break;
-                case 17:
+                case Kind.Unnamed17:
                     $.wander();
                     if (($.roomFrame + $.current?.index) % 3 == 0) {
                         $.drawStain($.current?.positionX, $.current?.positionY, 1 + random(10), Math.random() * 0.9 + 0.5);
@@ -18571,7 +18631,11 @@ export const game: FrameScripts = {
                         }
                         if ($.current?.sprite?._currentframe == 1 && $.current?.aimX != undefined) {
                             $.current?.sprite?.gotoAndStop?.(7);
-                            if (!($.getDistanceWithin($.current, $.targetTileX, $.current?.aimY, $.player?.positionX, $.player?.positionY, 810000) > 80)) {
+                            // BUG OF THE ORIGINAL: A comma instead of a dot: `trg, xpp` instead of `trg.xpp`. So there is one argument
+                            // more, and the first one is a thing instead of a number. Effect: The distance is always undefined: the baby
+                            // drops the place it has chosen every time, instead of only if it is near Isaac.
+                            // @ts-expect-error
+                            if (!($.getDistanceWithin($.current, $.targetTileX, $.current?.aimY, $.player?.positionX, $.player?.positionY, 810000)! > 80)) {
                                 safe($.current).aimX = undefined;
                                 for ($.j = 0; $.j < 100; $.j++) {
                                     if ($.current?.aimX == undefined) {
@@ -18924,6 +18988,7 @@ export const game: FrameScripts = {
                     safe($.current).unusedIgnoresEnemies = true;
                     if ($.current?.linked == undefined) {
                         otherScope.other = safe($.current).linked = $.createThing($.current?.positionX, $.current?.positionY, 0, 0, 0, 0, Kind.Maw);
+                        // @ts-expect-error Right: the line above has set `linked`, the compiler does not know that.
                         safe($.current?.linked).passesThroughEnemies = true;
                         safe(otherScope.other).linked = $.current;
                         if (otherScope.other?.isEternal) {
@@ -18988,7 +19053,7 @@ export const game: FrameScripts = {
                                         $.vectorX = -$.vectorX;
                                     }
                                     for ($.i = 0; $.i < 9; $.i++) {
-                                        $.third = $.current?.sprite?.["n" + $.i];
+                                        $.third = $.current?.sprite?.["n" + $.i as `n${number}`];
                                         $.tmp1 = (7 - $.i) / 8;
                                         safe($.third)._x = -$.vectorX * $.tmp1;
                                         $.tmp2 = Math.abs($.i - 4);
@@ -19033,7 +19098,7 @@ export const game: FrameScripts = {
                     }
                     if ($.current?.kind == Kind.Globin && $.current?.isEternal) {
                         if ($.current?.sprite?._currentframe != 5) {
-                            if ($.getAlignedDistance($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 300) && random(100) == 0 || $.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 80) > 0 && random(1000) == 0) {
+                            if ($.getAlignedDistance($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 300) && random(100) == 0 || $.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 80)! > 0 && random(1000) == 0) {
                                 safe($.current).splatterPending = true;
                                 if ($.current?.variant == 2) {
                                     $.current?.sprite?.gotoAndStop?.(6);
@@ -19171,11 +19236,9 @@ export const game: FrameScripts = {
         /**
          * One frame of physics for all things: moves them by their speed (slowed or frozen if needed), plays the deaths and removes what
          * is finished, finds pairs that may touch with the help of small bitmaps and collides them, pushes things out of blocked tiles,
-         * then places the clips and their depths. The search for a door before a tile is broken overwrites the handled thing with the
-         * last door, and in the last of the five attempts to damage a tile the strength is passed to the wrong call; both are bugs of
-         * the original.
+         * then places the clips and their depths.
          */
-        $.updatePhysics = function updatePhysics() {
+        $.updatePhysics = function updatePhysics(): void {
             for ($.index of keys($.things)) {
                 $.current = $.things?.[$.index];
                 $.tmp1 = 1;
@@ -19271,6 +19334,7 @@ export const game: FrameScripts = {
                             }
                         case Kind.Rubble:
                         case Kind.Gib:
+                            // @ts-expect-error Superfluous: always true, bombs are not in the list above.
                             if ($.current?.kind != Kind.Bomb) {
                                 if ((random(30) == 0 || $.current?.alwaysSplatters) && (!$.current?.didStartSplash || !$.current?.isTooth)) {
                                     $.drawStain($.current?.positionX, $.current?.positionY, $.current?.splatColor + 1 + random(10), Math.random() * 0.8 + 0.1);
@@ -19374,6 +19438,9 @@ export const game: FrameScripts = {
                     if ($.current?.kind == Kind.Boil) {
                         $.boilCount--;
                     }
+                    // BUG OF THE ORIGINAL: The loop goes on by one although the next thing has moved up to the place of the removed one.
+                    // Effect: The thing behind a removed one is left out, so of two finished neighbours the second one disappears a frame
+                    // later.
                     $.things?.splice?.($.index, 1);
                     removeMovieClip($.current);
                     $.current?.swapDepths?.(87);
@@ -19507,7 +19574,7 @@ export const game: FrameScripts = {
                                     safe($.current).velocityY *= 0.6;
                                 }
                                 $.tmp1 = $.getTileAt($.current?.positionX, $.current?.positionY);
-                                if ($.getTile($.tmp1) > 1 && !($.ponyGraceTimer > 0)) {
+                                if ($.getTile($.tmp1)! > 1 && !($.ponyGraceTimer > 0)) {
                                     $.ignoredTile = $.tmp1;
                                 }
                             }
@@ -19607,6 +19674,9 @@ export const game: FrameScripts = {
                             $.tmp1 = $.getTileAt($.current?.positionX, $.current?.positionY);
                             let isBreakable = true;
                             for ($.i = 0; $.i < $.doors?.length; $.i++) {
+                                // BUG OF THE ORIGINAL: The search for a door uses `trg`, which holds the thing that is moved in this loop,
+                                // and does not put it back. Effect: What breaks rocks is not handled further in this frame, the last door
+                                // is instead: the rock flies apart without a direction and the thing does not bounce off it.
                                 $.current = $.doors?.[$.i];
                                 if (eq($.current?.doorCell, $.tmp1)) {
                                     isBreakable = false;
@@ -19651,6 +19721,9 @@ export const game: FrameScripts = {
                                 if (!$.damageTile($.getTileAt($.current?.positionX + 10, $.current?.positionY), $.aux1)) {
                                     if (!$.damageTile($.getTileAt($.current?.positionX, $.current?.positionY + 10), $.aux1)) {
                                         if (!$.damageTile($.getTileAt($.current?.positionX - 10, $.current?.positionY), $.aux1)) {
+                                            // BUG OF THE ORIGINAL: The bracket is in the wrong place: the strength is passed to `getTileAt`
+                                            // instead of `damageTile`. Effect: The last of the five tiles around a tear is never damaged
+                                            // with the strength of a strong tear.
                                             $.damageTile($.getTileAt($.current?.positionX, $.current?.positionY - 10, $.aux1));
                                         }
                                     }
@@ -19678,6 +19751,10 @@ export const game: FrameScripts = {
                             }
                             $.tmp9 = $.tmp8 * 1.8 - 0.1;
                             if ($.tmp9 < -10) {
+                                // BUG OF THE ORIGINAL: `_root` is missing: the function belongs to the main timeline, the room has none of
+                                // this name. Effect: None any more: the movie has no sounds `bh` and `mh` either, so these bumps would be
+                                // silent anyway.
+                                // @ts-expect-error
                                 $.playSound?.("mh");
                             }
                             if ($.current?.kind == Kind.GurdyJr) {
@@ -19863,7 +19940,7 @@ export const game: FrameScripts = {
          * Lets Isaac show a thumb: down (frame 10) if the parameter is true, up (frame 9) otherwise, with the voice if hasEmotionSound
          * is on.
          */
-        $.showThumb = function showThumb(isDown) {
+        $.showThumb = function showThumb(isDown: boolean): void {
             if (isDown) {
                 if ($.hasEmotionSound) {
                     _root.playSound("thumbs down.wav");
@@ -19880,7 +19957,7 @@ export const game: FrameScripts = {
          * Plays the laser sound of the handled thing, which depends on its kind, unless it had a laser within the last 27 frames. Every
          * call renews that time, so a lasting beam is heard once.
          */
-        $.playLaserSound = function playLaserSound() {
+        $.playLaserSound = function playLaserSound(): void {
             if (!($.current?.laserSoundFrame + 27 > $.roomFrame)) {
                 if ($.current?.kind == Kind.Satan) {
                     _root.playSound("hand lasers.mp");
@@ -19898,7 +19975,7 @@ export const game: FrameScripts = {
          * Splits the vector (x, y) into a part along the axis and a part along the other direction and returns the factor of the axis
          * (Cramer's rule).
          */
-        $.getComponentAlong = function getComponentAlong(x, y, axisX, axisY, otherX, otherY) {
+        $.getComponentAlong = function getComponentAlong(x: number, y: number, axisX: number, axisY: number, otherX: number, otherY: number): number {
             return (x * otherY - y * otherX) / (axisX * otherY - otherX * axisY);
         };
         /**
@@ -19906,7 +19983,7 @@ export const game: FrameScripts = {
          * (bosses only if Isaac is the shooter). The angle is in radians, 0 points down. Walls do not stop it. Leaves cosine and sine of
          * the angle in vectorX and vectorY.
          */
-        $.fireLaserAtAngle = function fireLaserAtAngle(angle) {
+        $.fireLaserAtAngle = function fireLaserAtAngle(angle: number): void {
             $.playLaserSound();
             $.vectorX = Math.cos(angle);
             $.vectorY = Math.sin(angle);
@@ -19937,7 +20014,7 @@ export const game: FrameScripts = {
          * unless Isaac has the Ouija Board (5 = Technology 2, 2 = a familiar whose damage is already set). With dealsDamage false only
          * the length and the strength are worked out; left out it counts as true.
          */
-        $.fireLaser = function fireLaser(shooter, thinBeamMode, dealsDamage) {
+        $.fireLaser = function fireLaser(shooter: Thing, thinBeamMode: boolean | number, dealsDamage: boolean): void {
             if (!thinBeamMode) {
                 $.playLaserSound();
             }
@@ -20052,7 +20129,7 @@ export const game: FrameScripts = {
          * after pushing it for some frames, notes the tile for the doors with a lock and lays or removes The Ladder. Expects Isaac to be
          * the handled thing.
          */
-        $.interactWithTileAhead = function interactWithTileAhead() {
+        $.interactWithTileAhead = function interactWithTileAhead(): void {
             $.pushedTile = false;
             if ($.unlockProgress > 0) {
                 $.unlockProgress -= 0.2;
@@ -20153,11 +20230,12 @@ export const game: FrameScripts = {
         };
         /**
          * Random choice in an if-else chain: the first call gets the number of options, the following calls none, each returns true with
-         * 1 / (options that are left). Because of an extra decrement the first call already uses one option less, so the last option of
-         * a chain is never reached.
+         * 1 / (options that are left).
          */
-        $.rollNextOption = function rollNextOption(optionCount) {
+        $.rollNextOption = function rollNextOption(optionCount: number): boolean {
             if (optionCount) {
+                // BUG OF THE ORIGINAL: The number is lowered by one here and once more below. Effect: The last option of every such chain
+                // never comes, the others share its chance.
                 $.optionsLeft = optionCount - 1;
             }
             $.optionsLeft--;
@@ -20167,7 +20245,7 @@ export const game: FrameScripts = {
          * Finds the name of a tarot or playing card (numbers 7 to 28 and 70 to 74). Shows it as the big text or, with the second
          * parameter, only returns it.
          */
-        $.showCardName = function showCardName(card, returnsName) {
+        $.showCardName = function showCardName(card: Card, returnsName: boolean): string | undefined {
             let cardName: any = ["X Wheel of fortune", "XV The Devil", "XIII Death", "XI Strength", "0 The Fool", "I The Magician", "IX The hermit", "XVIII The Moon", "XII The hanged Man", "XX Judgement", "VII The Chariot", "VI The Lovers", "XXI The World", "VIII Justice", "XVI Temperance", "IV The Emperor", "XVI The Tower", "V The Hierophant", "II The High Priestess", "III The Empress", "XIX The Sun", "XVII The Stars"];
             safe(cardName)[63] = "2 of Spades";
             safe(cardName)[64] = "2 of Clubs";
@@ -20182,14 +20260,14 @@ export const game: FrameScripts = {
             }
         };
         /** Plays the sound of a good pill. */
-        $.playPowerupSound = function playPowerupSound() {
+        $.playPowerupSound = function playPowerupSound(): void {
             _root.playSound("Powerup_spewer.wav", 100);
         };
         /**
          * Creates a gas cloud (kind 4.5) at Isaac and hurts and poisons all enemies closer than 85 plus their radius. Also turns off
          * showing the used item. The local is first the cloud, then each thing.
          */
-        $.releasePoisonGas = function releasePoisonGas() {
+        $.releasePoisonGas = function releasePoisonGas(): void {
             let thing = $.createThing($.player?.positionX, $.player?.positionY, 0, 0, 0, 0, Kind.Bomb);
             safe(thing).isEnding = true;
             safe(thing)._xscale = safe(thing)._yscale = 70;
@@ -20214,7 +20292,7 @@ export const game: FrameScripts = {
          * If the pony waits for a direction, takes the one in vectorX/vectorY, keeps only one axis of it and starts the charge. The
          * shooting keys have the opposite sign to the walking keys, for them the parameter turns the direction around.
          */
-        $.startPonyCharge = function startPonyCharge(isReversed) {
+        $.startPonyCharge = function startPonyCharge(isReversed: boolean): void {
             if ($.ponyChargeTimer == 100 || eq($.ponyStartFrame, $.roomFrame)) {
                 if (isReversed) {
                     $.vectorX = -$.vectorX;
@@ -20244,7 +20322,7 @@ export const game: FrameScripts = {
          * remembers it for the run. Leaves the number of the effect in tmp1 and in tmp2 whether it is the good version (stored as a
          * fraction of 0.2, always good with Lucky Foot or PHD).
          */
-        $.choosePillEffect = function choosePillEffect() {
+        $.choosePillEffect = function choosePillEffect(): void {
             $.tmp10 = !$.itemCounts?.[Item.LuckyFoot] && !$.itemCounts?.[Item.PHD];
             $.tmp1 = _root.pillEffects?.[_root.heldPillOrCard];
             while ($.tmp1 == undefined) {
@@ -20301,7 +20379,7 @@ export const game: FrameScripts = {
             }
         };
         /** Returns twice the amount, at least 2. For the playing cards with a 2. */
-        $.doubleAmount = function doubleAmount(amount) {
+        $.doubleAmount = function doubleAmount(amount: number): number {
             return Math.max(amount * 2, 2);
         };
         /**
@@ -20309,7 +20387,7 @@ export const game: FrameScripts = {
          * the charge is spent. Dead Sea Scrolls replaces the item by a random one for the time of the call. For Teleport! the second
          * branch repeats the condition of the first, so it never leads to the devil room.
          */
-        $.useActiveItem = function useActiveItem() {
+        $.useActiveItem = function useActiveItem(): void {
             $.itemUseDelay--;
             if ($.isSpaceDown && $.roomFrame > 10 && $.player?._visible && !($.itemUseDelay > 0)) {
                 if (!$.isSpaceHandled) {
@@ -20414,7 +20492,7 @@ export const game: FrameScripts = {
                                 $.showsUsedItem = false;
                                 break;
                             case ActiveItem.CrystalBall:
-                                safe($.itemCounts)[Item.TheCompass] = safe($.itemCounts)[Item.TreasureMap] = true;
+                                safe($.itemCounts)[Item.TheCompass] = safe($.itemCounts)[Item.TreasureMap] = true as unknown as number;
                                 _root.isFloorRevealed = true;
                                 _root.hasDarknessCurse = false;
                                 $.drawMinimap();
@@ -20553,7 +20631,7 @@ export const game: FrameScripts = {
                                             if (eq(_root.challengeRoom, _root.currentRoom)) {
                                                 safe($.other).isFinished = true;
                                             }
-                                            safe($.other).item = 199;
+                                            (safe($.other) as Thing).item = 199;
                                             if ($.other?.sprite?._currentframe == 10) {
                                                 $.other?.sprite?.sprite?.gotoAndPlay?.(1);
                                             }
@@ -20561,7 +20639,7 @@ export const game: FrameScripts = {
                                                 safe($.other).isFinished = true;
                                             }
                                         } else {
-                                            safe($.other).item = $.pickItem();
+                                            (safe($.other) as Thing).item = $.pickItem();
                                             if ($.other?.sprite?._currentframe == 10) {
                                                 $.other?.sprite?.sprite?.gotoAndPlay?.(1);
                                             }
@@ -20800,8 +20878,8 @@ export const game: FrameScripts = {
          * leaving through doors, bombs, cards and pills, the active item, looks of head and body, shooting with all special weapons,
          * speed and walking. Ends the room (jumps to the frame reset) when he goes through a door.
          */
-        $.updatePlayer = function updatePlayer() {
-            let index;
+        $.updatePlayer = function updatePlayer(): void {
+            let index: Index;
             $.current = $.player;
             $.tmp2 = $.current?.positionX;
             $.tmp3 = $.current?.positionY;
@@ -21117,7 +21195,7 @@ export const game: FrameScripts = {
                                     } else {
                                         safe($.player).hp = 1000;
                                     }
-                                    safe($.itemCounts)[Item.TheCompass] = safe($.itemCounts)[Item.TreasureMap] = true;
+                                    safe($.itemCounts)[Item.TheCompass] = safe($.itemCounts)[Item.TreasureMap] = true as unknown as number;
                                     _root.isFloorRevealed = true;
                                     _root.hasDarknessCurse = false;
                                     $.drawMinimap();
@@ -21162,7 +21240,7 @@ export const game: FrameScripts = {
                                     $.spawnAtFreeSpot($.player?.positionX, $.player?.positionY, 45, Kind.BombPickup);
                                     break;
                                 case Card.TheWorld:
-                                    safe($.itemCounts)[Item.TheCompass] = safe($.itemCounts)[Item.TreasureMap] = true;
+                                    safe($.itemCounts)[Item.TheCompass] = safe($.itemCounts)[Item.TreasureMap] = true as unknown as number;
                                     _root.isFloorRevealed = true;
                                     _root.hasDarknessCurse = false;
                                     $.drawMinimap();
@@ -21996,11 +22074,11 @@ export const game: FrameScripts = {
          * Tries random points around (x, y) until one is free, the radius grows by 5 with each try and starts again above 500. Snaps to
          * the middle of a tile and returns the spot in vectorX, vectorY; one try in 100 ignores the pickups nearby.
          */
-        $.findFreeSpot = function findFreeSpot(x, y, radius, keepAway) {
+        $.findFreeSpot = function findFreeSpot(x: number, y: number, radius: number, keepAway: boolean): void {
             let spotX = -100;
             let spotY = -100;
             let isFree = true;
-            while ($.blocksWalker(spotX, spotY) || !($.getTile($.getTileAt(spotX, spotY)) < 0.2)) {
+            while ($.blocksWalker(spotX, spotY) || !($.getTile($.getTileAt(spotX, spotY))! < 0.2)) {
                 isFree = true;
                 if (radius > 500) {
                     radius = 0;
@@ -22015,7 +22093,7 @@ export const game: FrameScripts = {
                         if (eq(thing, $.player) && keepAway) {
                             minDistance = 150;
                         }
-                        if ($.getDistanceWithin(spotX, spotY, thing?.positionX, thing?.positionY, minDistance) > 0) {
+                        if ($.getDistanceWithin(spotX, spotY, thing?.positionX, thing?.positionY, minDistance)! > 0) {
                             isFree = false;
                             spotX = -100;
                             spotY = -100;
@@ -22045,7 +22123,7 @@ export const game: FrameScripts = {
          * Looks for a free spot around (x, y), marks its tile as taken, creates a thing of this kind there and returns it. In the
          * challenge room enemies keep away from other things.
          */
-        $.spawnAtFreeSpot = function spawnAtFreeSpot(x, y, radius, kind) {
+        $.spawnAtFreeSpot = function spawnAtFreeSpot(x: number, y: number, radius: number, kind: number): Thing {
             $.findFreeSpot(x, y, radius, kind > 9 && eq(_root.currentRoom, _root.challengeRoom));
             safe($.tileValues)[$.getTileAt($.vectorX, $.vectorY)] = 0.9;
             if ($.scatterSpawn) {
@@ -22058,7 +22136,7 @@ export const game: FrameScripts = {
          * Draws the room once into a bitmap that lies above everything while the game is paused. The scratch variable tmp1 is used as an
          * offset of the height, whatever is in it.
          */
-        $.takePauseSnapshot = function takePauseSnapshot() {
+        $.takePauseSnapshot = function takePauseSnapshot(): void {
             if ($.pauseSnapshot == undefined) {
                 $.current = $.createEmptyMovieClip("bggg2", 35670000);
                 $.pauseSnapshot = new flash.display.BitmapData($.roomBitmapWidth, $.roomBitmapHeight - $.tmp1, true, 0);
@@ -22073,7 +22151,7 @@ export const game: FrameScripts = {
          * Reads the arrow keys or WASD (Q and Z instead of A and W with the option for AZERTY) into vectorX, vectorY and notes if one of
          * them is down. The option for the left hand swaps the two sets, and the vector of the letters has the opposite sign.
          */
-        $.readDirectionKeys = function readDirectionKeys(useArrows) {
+        $.readDirectionKeys = function readDirectionKeys(useArrows: boolean): void {
             $.vectorX = $.vectorY = $.distance = 0;
             $.isDirectionKeyDown = false;
             if (_root.saveFile?.data?.left) {
@@ -22131,14 +22209,14 @@ export const game: FrameScripts = {
             }
         };
         /** True in one of 7 cases; with boosted additionally in one of 2. */
-        $.rollTrinketDrop = function rollTrinketDrop(boosted) {
+        $.rollTrinketDrop = function rollTrinketDrop(boosted: boolean): boolean {
             return random(7) == 0 || boosted && random(2) == 0;
         };
         /**
          * Puts the kind of pickup that the held trinket favours into tmp2: card for Ace of Spades, pill for Safety Cap, bomb for Match
          * Stick, key or locked chest for Rusted Key, heart for Child's Heart. Each of them has to win the roll of rollTrinketDrop.
          */
-        $.pickTrinketDrop = function pickTrinketDrop(boosted) {
+        $.pickTrinketDrop = function pickTrinketDrop(boosted: boolean): void {
             if ($.hasTrinket(Trinket.ChildsHeart) || $.hasTrinket(Trinket.RustedKey) || $.hasTrinket(Trinket.MatchStick) || $.hasTrinket(Trinket.SafetyCap) || $.hasTrinket(Trinket.AceOfSpades)) {
                 if ($.rollTrinketDrop(boosted) && $.hasTrinket(Trinket.AceOfSpades)) {
                     $.tmp2 = 5.3;
@@ -22158,7 +22236,7 @@ export const game: FrameScripts = {
             }
         };
         /** In one of 2 cases replaces a random one of the six pill looks of this run by the given one. Defined twice with the same body. */
-        $.mixInPillLook = function mixInPillLook(look) {
+        $.mixInPillLook = function mixInPillLook(look: number): void {
             if (random(2) == 0) {
                 safe(_root.pillLooks)[random(6)] = look;
             }
@@ -22167,7 +22245,7 @@ export const game: FrameScripts = {
          * Returns the frame of the picture of a held pill or card: pills 1 to 6 have the look that belongs to them in this run, all
          * others are returned as they are.
          */
-        $.getPillFrame = function getPillFrame(card) {
+        $.getPillFrame = function getPillFrame(card: Card): number {
             if (card < 7) {
                 card = _root.pillLooks?.[card - 1];
             }
@@ -22178,7 +22256,7 @@ export const game: FrameScripts = {
          * negative tmp10 stops after one. With current set to 2 it is a bombed tinted rock: hearts become soul hearts and it can give
          * The Small Rock.
          */
-        $.throwOutPickups = function throwOutPickups(kind, count) {
+        $.throwOutPickups = function throwOutPickups(kind: Kind, count: number): void {
             for ($.i = 0; $.i < count; $.i++) {
                 $.tmp13 = 0;
                 while ($.tmp13++ < 10) {
@@ -22195,7 +22273,7 @@ export const game: FrameScripts = {
                 if (kind == Kind.ChestPickup || kind == Kind.GoldenChestPickup) {
                     $.vectorX = 0;
                     $.vectorY = 0;
-                    if ($.current != 2) {
+                    if (($.current as Thing | number) != 2) {
                         $.chestY += 10;
                     }
                 }
@@ -22204,16 +22282,16 @@ export const game: FrameScripts = {
                 if (kind == Kind.ItemPickup) {
                     safe(pickup).frame -= 15;
                     safe($.current).isFinished = true;
-                    if ($.current == 2 && _root.unlocks?.[Unlock.SmallRock] && !$.itemCounts?.[Item.TheSmallRock]) {
+                    if (($.current as Thing | number) == 2 && _root.unlocks?.[Unlock.SmallRock] && !$.itemCounts?.[Item.TheSmallRock]) {
                         safe(pickup).altState = false;
                         safe(pickup).item = Item.TheSmallRock;
                     }
                 }
-                if (kind == Kind.Pickup && $.current == 2) {
+                if (kind == Kind.Pickup && ($.current as Thing | number) == 2) {
                     safe(pickup).subtype = 3;
                 }
                 if (kind == Kind.ChestPickup || kind == Kind.GoldenChestPickup) {
-                    if ($.current != 2) {
+                    if (($.current as Thing | number) != 2) {
                         safe(pickup)._xscale = $.current?._xscale * 0.8;
                         safe(pickup)._yscale = pickup?._xscale;
                     }
@@ -22922,7 +23000,7 @@ export const game: FrameScripts = {
                 $.current?.gotoAndStop?.(3);
             }
             for ($.index = 0; $.index < $.tmp0; $.index++) {
-                otherScope.other = $.current?.["h" + $.index];
+                otherScope.other = ($.current as unknown as Page)?.["h" + $.index as `h${number}`];
                 if ($.index > 2) {
                     safe(otherScope.other).cacheAsBitmap = true;
                 }
@@ -22955,7 +23033,7 @@ export const game: FrameScripts = {
                     }
                 }
             }
-            otherScope.other = $.current?.h0;
+            otherScope.other = ($.current as unknown as Page)?.h0;
             if (!$.tmp2) {
                 if ($.player?.hp < 1 && !($.player?.maxHp < 1)) {
                     if ($.roomFrame % 10 == 0) {
@@ -23653,7 +23731,7 @@ export const game: FrameScripts = {
                 if ($.openingContainer != undefined) {
                     $.current = $.openingContainer;
                     $.openingContainer = undefined;
-                    if ($.current != 2) {
+                    if (($.current as Thing | number) != 2) {
                         $.chestX = $.current?.positionX;
                         $.chestY = $.current?.positionY;
                     }
@@ -23734,7 +23812,7 @@ export const game: FrameScripts = {
                                     if ($.tmp2 > 0) {
                                         $.tmp0 = $.tmp2;
                                         $.tmp2 = 0;
-                                    } else if ((_root.unlocks?.[Unlock.SmallRock] && random(10) == 0 && $.current == 2 || random(5) == 0 && $.current?.sprite?._currentframe == 6) && $.j == 0 && ($.current != 2 || !$.itemCounts?.[Item.TheSmallRock]) || _root.floorNumber == 11) {
+                                    } else if ((_root.unlocks?.[Unlock.SmallRock] && random(10) == 0 && ($.current as Thing | number) == 2 || random(5) == 0 && $.current?.sprite?._currentframe == 6) && $.j == 0 && (($.current as Thing | number) != 2 || !$.itemCounts?.[Item.TheSmallRock]) || _root.floorNumber == 11) {
                                         $.tmp1 = 70;
                                         $.distance = $.getDistanceWithin($.chestX, $.chestY, $.player?.positionX, $.player?.positionY, $.tmp1);
                                         if ($.distance < $.tmp1) {
@@ -23745,7 +23823,7 @@ export const game: FrameScripts = {
                                         $.tmp0 = 5.1;
                                         safe($.current).isFinished = true;
                                         $.itemFromChest = true;
-                                    } else if (random(5) == 0 && $.j == 0 && $.current != 2) {
+                                    } else if (random(5) == 0 && $.j == 0 && ($.current as Thing | number) != 2) {
                                         $.tmp1 = 70;
                                         $.distance = $.getDistanceWithin($.chestX, $.chestY, $.player?.positionX, $.player?.positionY, $.tmp1);
                                         if ($.distance < $.tmp1) {
@@ -23762,23 +23840,23 @@ export const game: FrameScripts = {
                                             $.tmp0 = 5.35;
                                         }
                                         $.tmp10 = -100;
-                                    } else if ($.tmp1 < 0.35 && $.current != 2) {
+                                    } else if ($.tmp1 < 0.35 && ($.current as Thing | number) != 2) {
                                         $.tmp0 = 5.02;
                                         $.tmp12 = random(3) + 1;
-                                    } else if ($.tmp1 < 0.55 || $.tmp1 < 0.6 && $.current == 2) {
+                                    } else if ($.tmp1 < 0.55 || $.tmp1 < 0.6 && ($.current as Thing | number) == 2) {
                                         $.tmp0 = 5;
                                         if (random(2) == 0) {
                                             $.tmp10--;
                                         }
                                     } else if ($.tmp1 < 0.7) {
                                         $.tmp0 = 5.03;
-                                        if ($.current == 2) {
+                                        if (($.current as Thing | number) == 2) {
                                             $.tmp10 = -100;
                                         }
                                     } else if ($.tmp1 < 0.71 && $.j == 0) {
                                         $.tmp0 = 5.05;
                                         $.tmp10 = -100;
-                                    } else if (($.tmp1 < 0.72 || $.current == 2 && $.tmp1 < 0.9) && $.j == 0) {
+                                    } else if (($.tmp1 < 0.72 || ($.current as Thing | number) == 2 && $.tmp1 < 0.9) && $.j == 0) {
                                         $.tmp0 = 5.06;
                                         $.tmp10 = -100;
                                     } else {
@@ -23929,7 +24007,7 @@ export const game: FrameScripts = {
                 $.spawnAtFreeSpot($.player?.positionX, $.player?.positionY, 40, Kind.CoinPickup);
             }
             if ($.pickupsToDrop?.length > 0) {
-                const arg9 = $.pickupsToDrop?.pop?.();
+                const arg9 = $.pickupsToDrop?.pop?.()!;
                 $.spawnAtFreeSpot($.player?.positionX, $.player?.positionY, 40, arg9);
             }
             if ($.portableSlotTimer != undefined) {
@@ -23972,7 +24050,7 @@ export const game: FrameScripts = {
                     }
                     for ($.j = 0; $.j < 6; $.j++) {
                         $.tmp4 = false;
-                        otherScope.other = $.current?.sprite?.sprite?.sprite?.["hat" + $.j];
+                        otherScope.other = $.current?.sprite?.sprite?.sprite?.["hat" + $.j as `hat${number}`];
                         $.tmp3 = _root.costumeSlots?.[$.j];
                         if (_root.activeItemId == 86 && $.j == 0) {
                             $.tmp3 = 18;
@@ -24201,7 +24279,7 @@ export const game: FrameScripts = {
             }
             _root.cainsEyeActive = false;
             if ($.hasTrinket(Trinket.CainsEye) && random(4) == 0) {
-                _root.cainsEyeActive = safe($.itemCounts)[Item.TheCompass] = true;
+                _root.cainsEyeActive = safe($.itemCounts)[Item.TheCompass] = true as unknown as number;
             }
             _root.altFloorOffset = 0;
             if (random(2) == 0 && _root.floorNumber < 9 || _root.heavenlyLight == 2) {
@@ -24295,6 +24373,9 @@ export const game: FrameScripts = {
                     if ($.countNeighborRooms(_root.bossRoom - 1) == 1 && _root.bossRoom % 10 > 1) {
                         $.tmp1 = _root.bossRoom - 1;
                     }
+                    // BUG OF THE ORIGINAL: Wrong name: `bosslv1` is set nowhere, the three conditions next to it use `bossl`, the cell of
+                    // the boss room. The comparison is never true. Effect: On a floor with two bosses the second boss room is never tried
+                    // below the first one.
                     if ($.countNeighborRooms(_root.bossRoom + 10) == 1 && _root.bosslv1 < 70) {
                         $.tmp1 = _root.bossRoom + 10;
                     }

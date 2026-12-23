@@ -167,10 +167,10 @@ function chain(edges: Edge[], tol: number): {pts: number[]; closed: boolean}[] {
     return res;
 }
 
-const G = (libtess as any).gluEnum, W = (libtess as any).windingRule;
+const G = libtess.gluEnum, W = libtess.windingRule;
 
 function tessellate(contours: number[][], winding: number): {pts: number[]; idx: number[]} {
-    const t = new (libtess as any).GluTesselator();
+    const t = new libtess.GluTesselator();
     const pts: number[] = [];
     const idx: number[] = [];
     const seen = new Map<string, number>();

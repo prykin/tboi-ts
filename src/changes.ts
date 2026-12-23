@@ -1,7 +1,7 @@
 // What this version does differently from the original game on purpose. `src/game` stays as it was generated, its scripts are wrapped here.
 import {random} from "./flash/avm1";
 import {_root, HIT, scripts} from "./flash/display";
-import type {ButtonNode} from "./flash/display";
+import type {ButtonNode, Node} from "./flash/display";
 import {IDENTITY_CX, invert, mul} from "./flash/geom";
 import type {Cx, Mat} from "./flash/geom";
 import {assets, IDENTITY} from "./flash/library";
@@ -9,6 +9,7 @@ import type {PlaceCmd, SpriteDef} from "./flash/library";
 import {STRIDE} from "./flash/pack";
 import {heldBy, lastOfBoth, SharedObject} from "./flash/system";
 import {walk} from "./gamepad";
+import type {Page, Room, Root} from "./game/types";
 import {unlocksDoNotStop} from "./unlock";
 
 /** Changes the opacity of vertices, the callback gets their place in twips. */
@@ -51,14 +52,14 @@ function greyOptions(): void {
     const root = scripts.clips.get(0)!;
     scripts.clips.set(0, {
         ...root,
-        1($) {
+        1($: Root) {
             root[1]($);
             const {setQuality, onEnterFrame} = $;
             $.setQuality = (level?: string) => level && setQuality(level);
             $.onEnterFrame = function () {
                 // H works only after a frame in which it was not pressed
                 $.sizeKeyReleased = false;
-                onEnterFrame.call($);
+                onEnterFrame!.call($);
             };
         },
     });
@@ -96,11 +97,11 @@ function greySecrets(): void {
     const menu = scripts.clips.get(7272)!;
     scripts.clips.set(7272, {
         ...menu,
-        1($) {
+        1($: Page) {
             menu[1]($);
-            const frame = $.onEnterFrame, button = $.__.children.find(n => n.id === 7266) as ButtonNode;
+            const frame = $.onEnterFrame, button = $.__.children.find((n: Node) => n.id === 7266) as ButtonNode;
             $.onEnterFrame = function () {
-                frame.call($);
+                frame!.call($);
                 button.enabled = _root.foundSecrets?.length > 0;
                 button.cx = button.enabled ? IDENTITY_CX : GREY;
             };
@@ -116,7 +117,7 @@ function showMagdalene(): void {
     const pictures = scripts.clips.get(1299)!;
     scripts.clips.set(1299, {
         ...pictures,
-        1($) {
+        1($: Page) {
             if ($._parent === _root.secretViewer) $.stop();
             else pictures[1]($);
         },
@@ -132,7 +133,7 @@ function spinRandom(): void {
     const page = scripts.clips.get(7160)!;
     scripts.clips.set(7160, {
         ...page,
-        1($) {
+        1($: Page) {
             page[1]($);
             const {pickRandomCharacter, onEnterFrame} = $;
             let spin: {at: number; to: number; left: number; frame: number} | undefined;
@@ -166,7 +167,7 @@ function spinRandom(): void {
                     $.chosenCharacter = spin.at;
                     if (!spin.left && Math.abs($.turnSpeed) < 3) start(spin.to);
                 }
-                onEnterFrame.call($);
+                onEnterFrame!.call($);
             };
         },
     });
@@ -180,11 +181,11 @@ function lastShot(): void {
     const room = scripts.clips.get(6765)!;
     scripts.clips.set(6765, {
         ...room,
-        1($) {
+        1($: Room) {
             room[1]($);
             const {readDirectionKeys} = $;
             let x: number | undefined, y: number | undefined;
-            $.readDirectionKeys = function (shoot?: boolean) {
+            $.readDirectionKeys = function (shoot: boolean) {
                 readDirectionKeys(shoot);
                 if (!shoot) return;
                 // the options can swap the hands and switch to a French keyboard
@@ -207,10 +208,10 @@ function walkByStick(): void {
     const room = scripts.clips.get(6765)!;
     scripts.clips.set(6765, {
         ...room,
-        1($) {
+        1($: Room) {
             room[1]($);
             const {readDirectionKeys, startPonyCharge} = $;
-            $.readDirectionKeys = function (shoot?: boolean) {
+            $.readDirectionKeys = function (shoot: boolean) {
                 readDirectionKeys(shoot);
                 if (shoot || walk.speed === 1 || heldBy("keyboard", _root.saveFile?.data?.left ? [37, 38, 39, 40] : [65, 68, 81, 83, 87, 90])) return;
                 $.vectorX *= walk.speed;

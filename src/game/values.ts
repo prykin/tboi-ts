@@ -3,7 +3,8 @@
 
 /**
  * What a thing in `$.things` is. The names of the enemies are proved by the markers in the plans of the rooms and by the pictures `b10`
- * and so on. In calls of createThing the fraction is the form of the thing: 5.02 is a coin, 26.2 the third kind of maw.
+ * and so on. In calls of createThing the fraction is the form of the thing: 5.02 is a coin, 26.2 the third kind of maw. The game has no
+ * name for 17, a red clot with a bone.
  */
 export enum Kind {
     Player = 1,
@@ -41,6 +42,7 @@ export enum Kind {
     Pooter = 14,
     Clotty = 15,
     Mulligan = 16,
+    Unnamed17 = 17,
     AttackFly = 18,
     LarryJr = 19,
     Monstro = 20,

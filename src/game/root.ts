@@ -3,11 +3,13 @@
 import type {FrameScripts} from "../flash/scripts";
 import {ContextMenu, Key, SharedObject, Sound, _root, eq, flash, fscommand, getTimer, keys, mdm, random, removeMovieClip, safe} from "../flash";
 import {RoomCell, Unlock} from "./values";
+import type {MovieClip} from "../flash/movieclip";
+import type {Page, Picture, Root, SoundClip, Thing} from "./types";
 
 export const root: FrameScripts = {
-    1($) {
+    1($: Root) {
         /** Closes the program: through the Windows shell (mdm), without it with fscommand quit. */
-        $.quitGame = function quitGame() {
+        $.quitGame = function quitGame(): void {
             if (!$.withoutShell) {
                 mdm.Application.exit();
             } else {
@@ -18,7 +20,7 @@ export const root: FrameScripts = {
          * Makes a value fit for the text save: true becomes 1, everything that is not greater than 0 becomes 0, other numbers stay.
          * Returns it.
          */
-        $.toNumberFlag = function toNumberFlag(value) {
+        $.toNumberFlag = function toNumberFlag(value: any): number {
             if (value == true) {
                 value = 1;
             }
@@ -31,7 +33,7 @@ export const root: FrameScripts = {
          * Adds a comma and one field of the save to the text in tmp1. The elements of a list are joined with an apostrophe; false and
          * undefined become 0.
          */
-        $.appendToSave = function appendToSave(value) {
+        $.appendToSave = function appendToSave(value: any): void {
             if (value?.length > 0) {
                 $.tmp1 += "," + $.toNumberFlag(value?.[0]);
                 for ($.j = 1; $.j < value?.length; $.j++) {
@@ -48,9 +50,9 @@ export const root: FrameScripts = {
          * Returns the next field of the text save (tmp1 counts them) as a number, boolean or undefined, with asList as a list of
          * numbers.
          */
-        $.readFromSave = function readFromSave(asList) {
+        $.readFromSave = function readFromSave(asList: boolean): any {
             $.tmp1++;
-            let field = $.saveFields?.[$.tmp1];
+            let field: any = $.saveFields?.[$.tmp1];
             if (asList) {
                 field = field?.split?.("'");
                 for ($.j of keys(field)) {
@@ -83,7 +85,7 @@ export const root: FrameScripts = {
          * Puts the unlocks (as changed digits of the cipher) and the counters of the save into one line of text, textSave, for
          * serial.txt. The field frog is written twice, so both sides skip the first one.
          */
-        $.encodeTextSave = function encodeTextSave() {
+        $.encodeTextSave = function encodeTextSave(): void {
             $.unlockDigits = new Array(400);
             for ($.index = 0; $.index < 400; $.index++) {
                 safe($.unlockDigits)[$.index] = $.cipherDigits?.[$.index];
@@ -126,7 +128,7 @@ export const root: FrameScripts = {
          * Reads serial.txt next to the program. Counters are taken over only once and only by a young save (so.data.cocks marks that),
          * unlocks whose digits match are added each time. Does nothing without the Windows shell.
          */
-        $.loadTextSave = function loadTextSave() {
+        $.loadTextSave = function loadTextSave(): void {
             if (!$.withoutShell) {
                 let appPath = mdm.Application.path;
                 let text = mdm.FileSystem.loadFile(appPath + "serial.txt");
@@ -178,7 +180,7 @@ export const root: FrameScripts = {
          * becomes the next music (nextMusic) and lets the current one fade out; the boss intro is replaced by the music of Mom, Mom's
          * Heart and Satan. Returns the clip that owns the sound, or undefined.
          */
-        $.playSound = function playSound(soundName, volume, always) {
+        $.playSound = function playSound(soundName: string, volume: number, always: boolean): SoundClip | undefined {
             $.lastSoundName = soundName;
             if (_root.soundsThisFrame?.[soundName] == undefined || always) {
                 safe(_root.soundsThisFrame)[soundName] = true;
@@ -268,7 +270,7 @@ export const root: FrameScripts = {
             }
         };
         /** Opens the SharedObject 'so', fills in what is missing and takes over options, unlocks and found items to the main timeline. */
-        $.loadSave = function loadSave() {
+        $.loadSave = function loadSave(): void {
             $.saveFile = SharedObject.getLocal("so", "/");
             if ($.saveFile?.data?.qqal == undefined) {
                 $.setQuality("MEDIUM");
@@ -378,7 +380,7 @@ export const root: FrameScripts = {
          * achievement. Then gives the unlocks that follow from the number of wins (2 to 10) and from other unlocks (1..3 also open
          * 15..17, 54 opens 56 and 57).
          */
-        $.checkUnlocks = function checkUnlocks() {
+        $.checkUnlocks = function checkUnlocks(): void {
             $.unlockDelay--;
             if ($.unlockDelay < 0) {
                 safe(_root.unlockWindow).chargeState = false;
@@ -451,7 +453,7 @@ export const root: FrameScripts = {
          * Every frame: allows each sound again, handles the M key, chooses the music for the screen or room, fades the old music out and
          * the new one in, loops sounds and removes the finished ones. The branch for the music m25 can never run.
          */
-        $.updateSound = function updateSound() {
+        $.updateSound = function updateSound(): void {
             _root.soundsThisFrame = [];
             if (Key.isDown(77)) {
                 if ($.muteKeyReleased) {
@@ -466,7 +468,7 @@ export const root: FrameScripts = {
                 _root.nextMusic = undefined;
             }
             safe($.saveFile?.data).moff = _root.musicOff;
-            if (_root.music?.soundName == "bossintro.mp3" && _root.music?.sound?.position > 4000) {
+            if (_root.music?.soundName == "bossintro.mp3" && _root.music?.sound?.position! > 4000) {
                 $.musicFadesOut = true;
             }
             if (_root.room?.flyCount > 0) {
@@ -527,6 +529,8 @@ export const root: FrameScripts = {
                         } else {
                             $.playSound("m28-1.mp3");
                         }
+                    // BUG OF THE ORIGINAL: The same condition as in the branch above, the super secret room, instead of another room.
+                    // Effect: The music `m25` is never played.
                     } else if ($.tmp9) {
                         if ($.musicIntro) {
                             $.playSound("m25-0.mp3");
@@ -754,19 +758,19 @@ export const root: FrameScripts = {
                         safe($.current).isFinished = true;
                     }
                 }
-                if ($.current?.loopsMusic && $.current?.sound?.duration - $.musicLoopMargin < $.current?.sound?.position) {
+                if ($.current?.loopsMusic && $.current?.sound?.duration! - $.musicLoopMargin < $.current?.sound?.position!) {
                     $.current?.sound?.stop?.();
                     $.current?.sound?.start?.($.musicLoopStart, 0);
                 }
-                if (eq(_root.music, $.current) && $.current?.sound?.duration - $.musicLoopMargin < $.current?.sound?.position) {
+                if (eq(_root.music, $.current) && $.current?.sound?.duration! - $.musicLoopMargin < $.current?.sound?.position!) {
                     $.current?.sound?.stop?.();
                     safe($.current).isFinished = true;
                     _root.music = undefined;
                 }
-                if (eq(_root.music, $.current) && $.current?.isWinJingle && $.current?.sound?.duration - 2500 < $.current?.sound?.position) {
+                if (eq(_root.music, $.current) && $.current?.isWinJingle && $.current?.sound?.duration! - 2500 < $.current?.sound?.position!) {
                     _root.music = undefined;
                 }
-                if (eq(_root.jingle, $.current) && $.current?.sound?.duration - 1000 < $.current?.sound?.position) {
+                if (eq(_root.jingle, $.current) && $.current?.sound?.duration! - 1000 < $.current?.sound?.position!) {
                     _root.jingle = undefined;
                 }
                 if (eq($.current?.sound?.duration, $.current?.sound?.position) && !$.current?.loopsMusic && !$.current?.loopsForever || $.current?.isFinished) {
@@ -801,7 +805,7 @@ export const root: FrameScripts = {
          * Every frame of the first screen: the shown percentage follows the loaded bytes smoothly, over 99.5 the intro begins. Holding A
          * only raises the speed limit. Removes itself after the first frame of the timeline.
          */
-        $.updatePreloader = function updatePreloader() {
+        $.updatePreloader = function updatePreloader(): void {
             $.loadedBytes = _root.getBytesLoaded();
             $.totalBytes = _root.getBytesTotal();
             $.aux1 = Math.round($.loadedBytes / $.totalBytes * 100);
@@ -823,7 +827,7 @@ export const root: FrameScripts = {
          * Applies full screen or the chosen window size with the shell and scales the main timeline to it, with true it switches full
          * screen first. The parameter is used again for the resolution of the screen.
          */
-        $.applyWindowSize = function applyWindowSize(toggleFullscreen) {
+        $.applyWindowSize = function applyWindowSize(toggleFullscreen: any): void {
             if ($.withoutShell) {
                 $.windowSize = true;
                 _root._yscale = _root._xscale = 125;
@@ -912,7 +916,7 @@ export const root: FrameScripts = {
          * Starts the program FlashAchievements next to the game with one or more names of achievements. Without the shell nothing
          * happens; on a Mac it alternates between two ways to pass the names.
          */
-        $.reportAchievements = function reportAchievements(names) {
+        $.reportAchievements = function reportAchievements(names: unknown): void {
             let process;
             if (!$.withoutShell) {
                 let appPath = mdm.Application.path;
@@ -934,7 +938,7 @@ export const root: FrameScripts = {
          * Switches the option of the clicked ON/OFF text by its instance name: b0 full screen, b1 mute, b2 music, b3 left handed keys,
          * b4 azerty keys, b5 hard mode.
          */
-        $.toggleOption = function toggleOption(option) {
+        $.toggleOption = function toggleOption(option: MovieClip): void {
             switch (option?._name) {
                 case "b4":
                     safe($.saveFile?.data).frog = !$.saveFile?.data?.frog;
@@ -956,13 +960,13 @@ export const root: FrameScripts = {
             }
         };
         /** Saves the size of the window (2 large, true medium, false small), shows it in the options and applies it. */
-        $.setWindowSize = function setWindowSize(windowSize) {
+        $.setWindowSize = function setWindowSize(windowSize: boolean | number): void {
             safe($.saveFile?.data).wind = _root.windowSize = windowSize;
             $.refreshOptions();
             $.applyWindowSize();
         };
         /** Saves the resolution for full screen and applies it if full screen is on. Only on Windows. */
-        $.setResolution = function setResolution(resolutionIndex) {
+        $.setResolution = function setResolution(resolutionIndex: number): void {
             if ($.isWindows) {
                 $.tmp2 = $.resolutions?.[resolutionIndex];
                 safe($.saveFile?.data).res = _root.resolution = resolutionIndex;
@@ -976,7 +980,7 @@ export const root: FrameScripts = {
          * Shows the current options on the open page of the pause menu (ON, OFF, underlined size and resolution) and hard mode in the
          * main menu.
          */
-        $.refreshOptions = function refreshOptions() {
+        $.refreshOptions = function refreshOptions(): void {
             $.current = _root.pauseMenu;
             _root.pauseMenu?.fullscreenSwitch?.gotoAndStop?.(1);
             _root.pauseMenu?.muteSwitch?.gotoAndStop?.(1);
@@ -1014,16 +1018,16 @@ export const root: FrameScripts = {
             }
             $.current?.r0?.gotoAndStop?.(_root.resolution);
             for ($.index = 1; $.index < 8; $.index++) {
-                $.other = $.current?.["r" + $.index];
+                $.other = $.current?.["r" + $.index as `r${number}`];
                 $.other?.gotoAndStop?.($.index);
                 safe($.other?.chosenMark)._visible = eq($.index, _root.resolution);
             }
         };
         /** Marks the current picture quality among HIGH, MED, LOW and AUTO of the options. */
-        $.refreshQualityButtons = function refreshQualityButtons() {
+        $.refreshQualityButtons = function refreshQualityButtons(): void {
             $.tmp1 = ["HIGH", "MEDIUM", "LOW", "AUTO"];
             for ($.j = 0; $.j < 4; $.j++) {
-                $.current = _root.pauseMenu?.["bq" + $.j];
+                $.current = _root.pauseMenu?.["bq" + $.j as `bq${number}`];
                 if (eq($.tmp1?.[$.j], $.quality) || $.j == 3 && $.quality == undefined) {
                     $.current?.gotoAndStop?.(1);
                 } else {
@@ -1035,7 +1039,7 @@ export const root: FrameScripts = {
          * Sets the picture quality and saves it. Without a level it goes on to the next one: AUTO, HIGH, MEDIUM, LOW, AUTO. AUTO draws
          * with MEDIUM.
          */
-        $.setQuality = function setQuality(level) {
+        $.setQuality = function setQuality(level: string): void {
             $.quality = $.saveFile?.data?.qqal;
             if (level) {
                 $.quality = level;
@@ -1062,7 +1066,7 @@ export const root: FrameScripts = {
          * and makes sceneCover opaque, which onEnterFrame would fade away. There is no clip with that name in the movie, so nothing gets
          * black.
          */
-        $.coverSceneChange = function coverSceneChange() {
+        $.coverSceneChange = function coverSceneChange(): void {
             if (!($._currentframe < 3) && $._currentframe < 10) {
                 $.tmp1 = $._currentframe;
             } else {
@@ -1075,7 +1079,7 @@ export const root: FrameScripts = {
             }
         };
         /** Gives a clip a color transform. The game uses its own copy, this one is never called. */
-        $.tintClip = function tintClip(clip, red, green, blue, redOffset, greenOffset, blueOffset) {
+        $.tintClip = function tintClip(clip: Thing | Picture | Page, red: number, green: number, blue: number, redOffset: number, greenOffset: number, blueOffset: number): void {
             let color = new flash.geom.ColorTransform();
             safe(color).redMultiplier = red;
             safe(color).greenMultiplier = green;
@@ -1087,7 +1091,7 @@ export const root: FrameScripts = {
             safe(transform).colorTransform = color;
         };
         /** Without effect: counts _root.itb down, which nobody sets or reads. */
-        $.tickUnusedCountdown = function tickUnusedCountdown() {
+        $.tickUnusedCountdown = function tickUnusedCountdown(): void {
             $.other = $.hud?.item;
             if (!($.itb < 0)) {
                 if ($.itb % 5 == 0) {
@@ -1098,9 +1102,9 @@ export const root: FrameScripts = {
         /**
          * Without an amount one step of the fade: the screen gets brighter by the time that has passed. An amount above 0 sets the
          * darkness; 150 starts a new game: the menu closes, the screen gets black and the timeline goes to 'game'. In the Cathedral it
-         * fades from white. The limit of 15 is written to tmp5 and has no effect.
+         * fades from white.
          */
-        $.fadeScreen = function fadeScreen(amount) {
+        $.fadeScreen = function fadeScreen(amount: number): void {
             let transform;
             if (amount != 150) {
                 if (amount > 0) {
@@ -1123,6 +1127,8 @@ export const root: FrameScripts = {
                 amount = getTimer() - $.lastFadeTime;
                 amount /= 15;
                 if (amount > 15 || !(amount > 0)) {
+                    // BUG OF THE ORIGINAL: The limit is written to `tmp5` instead of the amount. Effect: There is no limit: after a hitch
+                    // the fade leaps on by the whole time that has passed.
                     $.tmp5 = 15;
                 }
                 if ($.isStartingGame) {
@@ -1330,6 +1336,7 @@ export const root: FrameScripts = {
         } else {
             _root.debugText = $.macVersion = mdm.System.macVerString;
             $.windowsVersion = mdm.System.winVerString;
+            // @ts-expect-error Right: the version is a text such as "6.1", Flash compares it as a number.
             $.isWindows = ($.macVersion + " ")?.indexOf?.("type Function") > 0 || $.windowsVersion > 0;
             _root.debugText = $.isWindows + " " + $.windowsVersion;
             /**
@@ -1378,23 +1385,23 @@ export const root: FrameScripts = {
         $.contextMenu?.hideBuiltInItems?.();
         _root.menu = $.contextMenu;
     },
-    2($) {
+    2($: MovieClip) {
         _root.coverSceneChange();
         $.stop();
     },
-    3($) {
+    3($: MovieClip) {
         _root.coverSceneChange();
     },
-    4($) {
+    4($: Root) {
         $.coverSceneChange();
         safe(_root.oldRoomClip)._visible = false;
         _root.exitDoor = undefined;
     },
-    5($) {
+    5($: MovieClip) {
         _root.coverSceneChange();
         _root.isNewRun = true;
     },
-    41($) {
+    41($: Root) {
         _root.pauseMenu = undefined;
         if (_root.showsFloorCutscene) {
             _root.showsFloorCutscene = false;

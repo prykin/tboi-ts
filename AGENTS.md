@@ -12,10 +12,13 @@ reference only.
 - `tools/ffdec`: FFDec in Docker. Everything that touches Flash runs in containers, only `node_modules` is installed locally.
 - `tools/swf`, `tools/extract.ts`: SWF XML to runtime assets.
 - `tools/avm1`, `tools/convert.ts`, `tools/verify.ts`: AVM1 decompiler, TypeScript emitter and the check against the bytecode.
-- `tools/names`: the dictionary of names, enumerations and comments, `index.ts` explains it. `restore.ts` puts the old names back for the
-  check and decides on its own whose name it is, `outside.ts` looks for old names in the code that is not generated.
+- `tools/names`: the dictionary of names, enumerations, types and comments, `index.ts` explains it. `restore.ts` puts the old names back for
+  the check and decides on its own whose name it is, `outside.ts` looks for old names in the code that is not generated. `types.ts` has the
+  types of the variables, `bugs.ts` the mistakes of the original, `annotate.ts` puts both into the generated code.
+- `ORIGINAL-BUGS.md`: **generated** from `tools/names/bugs.ts` by `npm run convert`.
 - `src/game`: **generated**, do not edit by hand while `npm run convert` is still in use. `game.ts` is sprite 6765 with all the gameplay,
-  `root.ts` the main timeline, `clips.ts` and `buttons.ts` the rest, `values.ts` the enumerations, `names.ts` the names of placed clips.
+  `root.ts` the main timeline, `clips.ts` and `buttons.ts` the rest, `values.ts` the enumerations, `types.ts` the interfaces of the clips,
+  `names.ts` the names of placed clips.
 - `src/flash`: the player. `display.ts` timelines and action order, `movieclip.ts` the script side of clips, `render.ts` WebGL2,
   `bitmap.ts` BitmapData, `pack.ts` the packed geometry (also used by `tools/extract.ts`), `sound.ts` WebAudio, `player.ts` main loop and
   input, `window.ts` window size, full screen and cursor, `storage.ts` saves, `avm1.ts` language semantics.
@@ -31,7 +34,8 @@ reference only.
   `DisplayObject`, internal state lives behind the non-enumerable `__`.
 - Comparisons such as `!(a > b)` instead of `a <= b`, `eq()`, `safe()`, `keys()` and `if (gone($)) return;` are deliberate AVM1 semantics.
   See the comments in `tools/avm1/emit.ts` before simplifying them.
-- Lines that look like bugs (`!x == 88`) are bugs of the original game and stay.
+- Lines that look like bugs (`!x == 88`) are bugs of the original game and stay. Each of them needs an entry in `tools/names/bugs.ts` with the
+  cause and the effect, both proved by the code or the running game. Superfluous conditions without an effect are no bugs.
 - `_root` is scaled by the game (640×480 inside 800×600), so every coordinate conversion has to include its matrix.
 - The game has to recognize its Windows shell (`mdm`), otherwise it disables full screen and the window sizes.
 - The logic has 30 frames per second, pictures are drawn at the rate of the display. Blended positions (`tween`, `shownMatrix()`, `lead`)
@@ -49,9 +53,16 @@ reference only.
 
 - A name has to be proved by the present code, a text or a picture of the game. The branch `first-steps` and the `.as` files of FFDec are only
   hints: names, types and even the context are wrong there in places. Without a proof the old name stays.
-- `$` and `_root` are `any`, so the compiler does not notice a wrong name in `src/*.ts`, the bot or the tests: `npm run verify` looks for old
-  names there, but only behind `_root`, `$`, `root()` and `game()`. After a change compare `bot.trace()` with the version before.
+- The compiler finds wrong names in `src/*.ts` and the bot as long as `$` has its class there (`1($: Room)`). It does not see the tests in
+  `tools/browsers`: `npm run verify` looks for old names there. After a change compare `bot.trace()` with the version before.
 - Names in the saves (`saveFile.data`), instance names given as text (`"b10"`, `attachMovie`) and the ones in `library.json` do not change.
+
+## Rules of the types
+
+- Types are annotations only: `verify` removes them before it compares, so they can be wrong without a mismatch. The compiler tells whether
+  they fit together, not whether they are true. A new type needs a proof from the code or the running game.
+- `strict` stays on. No new `any`: use `Scratch`, `Index` and `Unset` for what they mean, and `"number <- boolean"` if the game mixes types.
+- An entry of `casts`, `exceptions` or `bugs` that fits nowhere, or in more places than it says, is reported by `npm run convert`.
 
 ## Checks
 

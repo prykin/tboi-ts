@@ -5,13 +5,13 @@ export const enums: Record<string, Enumeration> = {
     Kind: {
         about: "What a thing in `$.things` is. The names of the enemies are proved by the markers in the plans of the rooms " +
             "and by the pictures `b10` and so on. In calls of createThing the fraction is the form of the thing: 5.02 is a " +
-            "coin, 26.2 the third kind of maw.",
+            "coin, 26.2 the third kind of maw. The game has no name for 17, a red clot with a bone.",
         members: {
             Player: 1, Tear: 2, Familiar: 3, Bomb: 4, GasCloud: 4.5, Pickup: 5, HeartPickup: 5.01, CoinPickup: 5.02, KeyPickup: 5.03,
             BombPickup: 5.04, ChestPickup: 5.05, GoldenChestPickup: 5.06, PocketPickup: 5.07, MachineOrBeggar: 5.08, Trapdoor: 5.09,
             ItemPickup: 5.1, ShopItem: 5.15, CardPickup: 5.3, BloodBank: 5.31, Beggar: 5.32, ShellGame: 5.33, EndChest: 5.34,
             TrinketPickup: 5.35, DevilBeggar: 5.37, FortuneTeller: 5.38, Rubble: 7, Gib: 8, EnemyShot: 9, Gaper: 10, Gusher: 11,
-            Horf: 12, Fly: 13, Pooter: 14, Clotty: 15, Mulligan: 16, AttackFly: 18, LarryJr: 19, Monstro: 20, Maggot: 21, Hive: 22,
+            Horf: 12, Fly: 13, Pooter: 14, Clotty: 15, Mulligan: 16, Unnamed17: 17, AttackFly: 18, LarryJr: 19, Monstro: 20, Maggot: 21, Hive: 22,
             Charger: 23, Globin: 24, BoomFly: 25, Maw: 26, HangingMaw: 26.5, Host: 27, Chub: 28, Hopper: 29, Boil: 30, Spitty: 31,
             Brain: 32, Puddle: 33, HolyPuddle: 33.1, Leaper: 34, MrMaw: 35, Gurdy: 36, Crosshair: 37, Baby: 38, Vis: 39, Guts: 40,
             Knight: 41, StoneGrimace: 42, MonstroII: 43, Poky: 44, Mom: 45, Sloth: 46, Lust: 47, Wrath: 48, Gluttony: 49, Greed: 50,

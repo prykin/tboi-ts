@@ -66,6 +66,10 @@ progress from `serial.txt`.
 - **Names** come from a dictionary, `tools/names`, because the original calls its variables `trg2`, `xbew` or `f1`. It is applied while the
   code is generated, and `npm run verify` puts the old names back before it compares, so a new name can not change what the game does. See
   [Names](#names).
+- **Types** come from the same dictionary. They are only annotations, the check removes them, and everything passes `strict`. See
+  [Types](#types).
+- **Mistakes of the original** stay in the code, with a note `BUG OF THE ORIGINAL` that tells the cause and the effect. All of them are listed
+  in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md).
 - **Frames.** The logic runs at the 30 frames per second of the original, the picture at the rate of the display. Between two frames of the
   logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
   sharp. Only the picture knows about this, scripts see the same positions as in Flash. Safari draws every page at 60 pictures per second
@@ -97,6 +101,8 @@ progress from `serial.txt`.
 | `tools/names/functions.ts` | functions with their parameters and local variables, and what they do |
 | `tools/names/values.ts` | numbers with a meaning (`Kind.Monstro`, `Item.D20`) and the variables that hold them |
 | `tools/names/clips.ts` | what the clips in `src/game/clips.ts` are |
+| `tools/names/types.ts` | types of the variables; those of the functions are in `functions.ts` |
+| `tools/names/bugs.ts` | mistakes of the original: where, why, and what they lead to |
 
 To change a name, edit the dictionary, then `npm run convert` and `npm run verify`. Both complain about names that collide or are not used, and
 the check also finds old names in the code around the generated one (`src/*.ts`, `src/flash`, the bot and the tests), which does not follow by
@@ -105,6 +111,20 @@ itself. `src/game/names.ts` tells the player how the clips are called that the m
 A name has to be proved by the code, by a text or by a picture of the game. What has several meanings, none at all, or is a typing error of
 the original keeps its old name. Many functions share the same scratch variables, whatever they need them for: `tmp1`, `aux1`, `vectorX`,
 `current` (the thing whose turn it is) and `other`.
+
+## Types
+
+`src/game/types.ts` has one interface for each kind of clip: `Root` (the main timeline), `Room` (all of the gameplay), `Thing` (everything in a
+room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a thing, and its parts), `Hud`, `Page` (menus), `SoundClip` and
+`SaveData`. The types were proved twice, by following each value through the code and by looking at all clips while the bot played.
+
+- `get x(): number; set x(value: number | boolean)` means that the game calculates with a number but puts true or false there in some places.
+- Three names stand for `any`: `Scratch` is a variable with another meaning in each function, `Index` a number that `for..in` turns into text,
+  and `Unset` a leftover that nothing sets.
+- Any variable is undefined before it is set for the first time, as in Flash. The types tell only what it holds after that, therefore the
+  generated code reads everything with `?.`.
+- A `@ts-expect-error` is either a mistake of the original, then the note is above it, or it tells why the line is right (`Right: …`) or without
+  an effect (`Superfluous: …`).
 
 ## Checking against the original
 

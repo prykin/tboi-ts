@@ -5,6 +5,7 @@ import type {Node} from "./flash/display";
 import {addBox, emptyBox, invert, mul} from "./flash/geom";
 import type {Box, Mat} from "./flash/geom";
 import {assets, IDENTITY, unpack} from "./flash/library";
+import type {MovieClip} from "./flash/movieclip";
 import {buttonUnderMouse, click, point} from "./flash/player";
 import {STRIDE} from "./flash/pack";
 
@@ -82,7 +83,7 @@ let active = false;
 
 // ---------------------------------------------------------------- pages
 
-const frame = (clip: any): number => clip?._currentframe ?? 1;
+const frame = (clip: MovieClip | undefined): number => clip?._currentframe ?? 1;
 const playing = (): boolean => _root._currentframe === 2;
 
 /** Whether a menu gets the buttons of the gamepad and not the game. */
@@ -94,7 +95,7 @@ export function menuOpen(): boolean {
 export const menuTurns = (): boolean => !!PAGES[name]?.turns;
 
 /** The page that is open now, its clip and where that comes to rest; undefined while there is nothing to choose. */
-function current(): {name: string; clip: any; at?: [number, number]} | undefined {
+function current(): {name: string; clip: MovieClip; at?: [number, number]} | undefined {
     const {pauseMenu, mainMenu, secretViewer} = _root;
     if (playing()) return frame(pauseMenu) > 1 ? {name: `pause${frame(pauseMenu)}`, clip: pauseMenu} : undefined;
     if (_root._currentframe !== 5) return undefined;
@@ -104,8 +105,8 @@ function current(): {name: string; clip: any; at?: [number, number]} | undefined
     const page = mainMenu?.menuPages;
     // 4 is the fade to the game
     if (!page || page.page === 4) return undefined;
-    const save = (page.__ as Container).children.find(n => n.id === 7262)?.object as any;
-    if (page.page === 2 && frame(save) > 1) return {name: "delete", clip: save};
+    const save = (page.__ as Container).children.find(n => n.id === 7262)?.object as MovieClip | undefined;
+    if (save && page.page === 2 && frame(save) > 1) return {name: "delete", clip: save};
     return {name: page.page >= 0 && page.page <= 3 ? String(page.page) : "main", clip: page, at: [page.tmp1 * 20, page.tmp2 * 20]};
 }
 

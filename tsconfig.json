@@ -9,9 +9,7 @@
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "strict": false,
-    "strictNullChecks": true,
-    "noImplicitOverride": false,
+    "strict": true,
     "allowUnreachableCode": true,
     "allowUnusedLabels": true
   },

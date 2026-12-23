@@ -190,7 +190,7 @@ export class Sound {
         if (ctx && n?.t === "sound") decode(n.file).catch(() => {});
     }
 
-    loadSound(name: any): void {
+    loadSound(name: any, _streaming?: any): void {
         this.attachSound(name);
     }
 

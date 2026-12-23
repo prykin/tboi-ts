@@ -22,7 +22,7 @@ export function slide(now: number): void {
         if (node) [at, speed] = [[node.m[4], node.m[5]], [0, 0]];
     }
     // the place where the page comes to rest is known after its first frame
-    if (!node || clip.tmp1 === undefined) return;
+    if (!clip || !node || clip.tmp1 === undefined) return;
     for (const i of [0, 1] as const) {
         const goal = (i ? clip.tmp2 : clip.tmp1) * 20, way = at[i] - goal, pull = speed[i] + SPRING * way, rest = Math.exp(-SPRING * dt);
         at[i] = goal + (way + pull * dt) * rest;

@@ -19,6 +19,9 @@ const twips = (px: number) => Math.trunc(px * 20 + (px < 0 ? -1e-9 : 1e-9));
 
 export class DisplayObject {
     declare readonly __: Node;
+    /** The movie knows its address in Flash, here nothing sets it. */
+    declare readonly _url?: string;
+    declare onEnterFrame?: () => void;
 
     constructor(node: Node) {
         Object.defineProperty(this, "__", {value: node});
@@ -200,7 +203,7 @@ export class MovieClip extends DisplayObject {
         if (d === d && d >= 0) p.swap(n, d | 0);
     }
 
-    attachBitmap(bitmap: BitmapData, depth: any): void {
+    attachBitmap(bitmap: BitmapData, depth: any, _snapping?: any, _smoothing?: any): void {
         if (bitmap) this.__.insert(new BitmapNode(bitmap), toNumber(depth) | 0);
     }
 
