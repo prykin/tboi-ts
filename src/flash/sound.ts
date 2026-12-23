@@ -54,6 +54,17 @@ function load(file: string): Promise<Blob> {
     return p;
 }
 
+/** The bytes of a file. If it did not arrive or the browser can not read its blob any more, it is fetched once again. */
+async function read(file: string): Promise<ArrayBuffer> {
+    const p = load(file);
+    try {
+        return await (await p).arrayBuffer();
+    } catch {
+        if (files.get(file) === p) files.delete(file);
+        return (await load(file)).arrayBuffer();
+    }
+}
+
 function decode(file: string): Promise<AudioBuffer> {
     const ready = decoded.get(file);
     if (ready) {
@@ -63,7 +74,7 @@ function decode(file: string): Promise<AudioBuffer> {
         return Promise.resolve(ready);
     }
     let p = pending.get(file);
-    if (!p) pending.set(file, p = load(file).then(b => b.arrayBuffer()).then(b => ctx!.decodeAudioData(b)).then(b => {
+    if (!p) pending.set(file, p = read(file).then(b => ctx!.decodeAudioData(b)).then(b => {
         decoded.set(file, b);
         let size = 0;
         for (const [k, x] of [...decoded].reverse()) if (x.duration > SHORT_SECONDS) {

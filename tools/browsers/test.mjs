@@ -23,9 +23,17 @@ const browser = await engines[name.replace("-mute", "")].launch({headless: false
 const context = await browser.newContext({viewport: null});
 const page = await context.newPage();
 const problems = [];
+/** From the wish to open another page until it is there. WebKit breaks off the sounds that are just being read then. */
+let leaving = false;
+page.on("framenavigated", () => leaving = false);
 // Chromium complains about reading the canvas for screenshots, Firefox about downloads that a reload interrupts
-page.on("console", m => ["error", "warning"].includes(m.type()) && !/ReadPixels|Navigated away/.test(m.text()) && problems.push(`${m.text().slice(0, 300)} ${m.location().url}`));
+page.on("console", m => ["error", "warning"].includes(m.type()) && !/ReadPixels|Navigated away/.test(m.text())
+    && !(leaving && /^Can not (play|load) sound/.test(m.text())) && problems.push(`${m.text().slice(0, 300)} ${m.location().url}`));
 page.on("pageerror", e => problems.push(String(e.stack ?? e).slice(0, 300)));
+const go = url => {
+    leaving = true;
+    return url ? page.goto(`http://localhost:4173/${url}`) : page.reload();
+};
 const ready = () => page.waitForFunction(() => window.flash?.display._root?.so, undefined, {timeout: 60000});
 const until = (f, arg, timeout = 20000) => page.waitForFunction(f, arg, {timeout}).then(() => true, () => false);
 
@@ -44,7 +52,7 @@ const skip = n => page.evaluate(n => {
 }, n);
 
 async function open() {
-    await page.goto("http://localhost:4173/");
+    await go("?");
     const gate = await until(() => window.flash || document.querySelector("#message")?.textContent === "Click to start", undefined, 60000);
     const waits = await page.evaluate(() => !window.flash);
     if (waits) await page.mouse.click(300, 300);
@@ -111,7 +119,7 @@ async function windowAndSaves() {
 
     // the save remembers full screen when the tab is closed in it, the page starts in its window all the same
     await page.evaluate(() => flash.display._root.so.data.full = true);
-    await page.reload();
+    await go();
     await until(() => window.flash || document.querySelector("#message")?.textContent === "Click to start", undefined, 60000);
     if (await page.evaluate(() => !window.flash)) await page.mouse.click(300, 300);
     await ready();
@@ -235,7 +243,7 @@ async function windowAndSaves() {
     check("progress survives a reload", after.wins === 3 && after.deads === 12 && before.unlocked === after.unlocked && !after.cookies, after);
     if (existsSync("/original/serial.txt")) {
         const serial = readFileSync("/original/serial.txt", "utf8");
-        await page.goto("http://localhost:4173/assets/library.json");
+        await go("assets/library.json");
         await page.evaluate(s => {
             localStorage.clear();
             localStorage.setItem("tboi:file:serial.txt", s);
@@ -243,7 +251,7 @@ async function windowAndSaves() {
         await open();
         const r = await progress(), f = serial.split(",");
         check("serial.txt of the Steam version is restored", r.wins === Number(f[4]) && r.deads === Number(f[10]) && r.unlocked > 0, r);
-        await page.goto("http://localhost:4173/assets/library.json");
+        await go("assets/library.json");
         await page.evaluate(() => localStorage.clear());
         await open();
     }
@@ -261,6 +269,25 @@ async function controls() {
         window.pad = {connected: true, mapping: "standard", index: 0, axes: [0, 0, 0, 0], buttons};
         Object.defineProperty(navigator, "getGamepads", {value: () => [window.pad]});
     });
+    // a sound whose blob the browser can not read any more, that one has not been played yet
+    const {chars, exports} = JSON.parse(readFileSync("/app-assets/library.json", "utf8"));
+    const sound = await page.evaluate(async size => {
+        const read = Blob.prototype.arrayBuffer, decode = AudioContext.prototype.decodeAudioData;
+        let reads = 0, decoded = 0;
+        Blob.prototype.arrayBuffer = function () {
+            return this.size !== size || reads++ ? read.call(this) : Promise.reject(new DOMException("test", "NotReadableError"));
+        };
+        AudioContext.prototype.decodeAudioData = function (b, ...a) {
+            const ours = b.byteLength === size;
+            return decode.call(this, b, ...a).finally(() => decoded += ours);
+        };
+        flash.display._root.soundy("Choir_unlock.wav");
+        for (let i = 0; i < 100 && !decoded; i++) await new Promise(r => setTimeout(r, 50));
+        Blob.prototype.arrayBuffer = read;
+        AudioContext.prototype.decodeAudioData = decode;
+        return {reads, decoded};
+    }, readFileSync(`/app-assets/sounds/${chars[exports["Choir_unlock.wav"]].file}`).length);
+    check("a sound that can not be read is fetched again", sound.reads === 2 && sound.decoded === 1, sound);
     const start = await player();
     await page.keyboard.press("KeyD");
     check("the shortest key press moves Isaac", await until(x => flash.display._root.a.player.xp > x + 1, start.x), {from: start.x, to: (await player()).x});
@@ -370,7 +397,7 @@ async function menus() {
     });
     const steps = [];
     /** Presses the buttons one after the other; `expected` is the state after each of them. */
-    const go = async expected => {
+    const press = async expected => {
         for (const [button, wanted] of expected) {
             await page.evaluate(i => pad.buttons[i].value = 1, names[button]);
             await frames(2);
@@ -395,16 +422,33 @@ async function menus() {
         };
     });
     await until(() => flash.display._root._currentframe === 2 && flash.display._root.a.fra > 5);
-    const pause = await go([["start", "2/2 850"], ["up", "2/2 1056"], ["A", "2/5 b0"], ["down", "2/5 b1"], ["right", "2/5 b2"], ["down", "2/5 1305"],
+    const pause = await press([["start", "2/2 850"], ["up", "2/2 1056"], ["A", "2/5 b0"], ["down", "2/5 b1"], ["right", "2/5 b2"], ["down", "2/5 1305"],
         ["A", "2/8 b3"], ["B", "2/5 1305"], ["B", "2/2 1056"], ["B", "2/1 "], ["start", "2/2 850"], ["left", "2/2 853"], ["A", "2/6 1379"], ["left", "2/6 1376"]]);
     check("gamepad: the pause and its options", pause, steps);
     steps.length = 0;
-    const menu = await go([["A", "5/p-1 7084"], ["right", "5/p-1 7252"], ["A", "5/p-1 7277"], ["B", "5/p-1 7252"], ["left", "5/p-1 7084"], ["down", "5/p-1 7270"],
-        ["left", "5/p-1 7099"], ["A", "5/p1 7168"], ["B", "5/p-1 7099"], ["up", "5/p-1 7084"], ["A", "5/p3 7164"], ["up", "5/p3 b5"], ["down", "5/p3 7164"], ["down", "5/p3 7157"], ["up", "5/p3 7164"]]);
+    const menu = await press([["A", "5/p-1 7084"], ["right", "5/p-1 7252"], ["A", "5/p-1 7277"], ["B", "5/p-1 7252"], ["left", "5/p-1 7084"], ["down", "5/p-1 7270"],
+        ["left", "5/p-1 7099"], ["A", "5/p1 7168"], ["B", "5/p-1 7099"]]);
+    // with some secrets the way to them is open
+    const secrets = () => page.evaluate(() => {
+        const {lockor, men, unl2} = flash.display._root;
+        return `${men.men.ax} ${lockor[men.men.ax] === unl2.d?._currentframe}`;
+    }), seen = [];
+    // not the first one: its picture jumps to the last secret of the session, in the original too
+    await page.evaluate(() => flash.display._root.lockor.push(19, 2, 27));
+    const opens = await press([["A", "5/p1 7266"], ["A", "5/p1 7282"]]);
+    seen.push(await secrets());
+    for (const way of ["right", "right", "right", "left"]) {
+        await press([[way, "5/p1 7282"]]);
+        seen.push(await secrets());
+    }
+    await press([["B", "5/p1 7266"], ["A", "5/p1 7282"], ["A", "5/p1 7266"], ["B", "5/p-1 7099"]]);
+    await page.evaluate(() => flash.display._root.lockor.length = 0);
+    check("gamepad: the found secrets", opens && !steps.length && seen.join() === "0 true,1 true,2 true,0 true,2 true", {steps, seen});
+    const characters = await press([["up", "5/p-1 7084"], ["A", "5/p3 7164"], ["up", "5/p3 b5"], ["down", "5/p3 7164"], ["down", "5/p3 7157"], ["up", "5/p3 7164"]]);
     const turned = await page.evaluate(() => flash.display._root.men.men.cha.skiner);
-    await go([["right", "5/p3 7164"]]);
+    await press([["right", "5/p3 7164"]]);
     const turns = await page.evaluate(n => flash.display._root.men.men.cha.skiner === n + 1, turned);
-    await go([["left", "5/p3 7164"]]);
+    await press([["left", "5/p3 7164"]]);
     // the mouse takes over and the gamepad again
     await page.mouse.move(300, 200);
     await page.mouse.move(320, 210);
@@ -419,8 +463,8 @@ async function menus() {
     await page.mouse.move(x, y);
     await frames(2);
     const hover = await state();
-    await go([["down", "5/p3 7164"]]);
-    check("gamepad: the pages of the main menu", menu && turns && mouse === "5/p3 " && hover === "5/p3 7168" && !steps.length, {steps, turns, mouse, hover});
+    await press([["down", "5/p3 7164"]]);
+    check("gamepad: the pages of the main menu", menu && characters && turns && mouse === "5/p3 " && hover === "5/p3 7168" && !steps.length, {steps, turns, mouse, hover});
     await page.screenshot({path: `/out/${name}-menu.png`});
     // nobody but Isaac is there in a new save, and on a slow machine the character may have turned further
     const last = await page.evaluate(() => {
