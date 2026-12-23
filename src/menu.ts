@@ -42,7 +42,7 @@ interface Page {
 }
 
 const PAGES: Record<string, Page> = {
-    // the pages of the main menu by `pos`
+    // the pages of the main menu by `page`
     main: {level: 0, first: ["7084"], start: "7084", ways: {
         7084: ["7167", "", "7252"], 7167: [undefined, undefined, "7084"], 7252: ["7084"], 7099: [undefined, "7084"], 7096: [undefined, "7084"],
     }},
@@ -87,7 +87,7 @@ const playing = (): boolean => _root._currentframe === 2;
 
 /** Whether a menu gets the buttons of the gamepad and not the game. */
 export function menuOpen(): boolean {
-    return _root._currentframe === 5 || playing() && frame(_root.paus) > 1;
+    return _root._currentframe === 5 || playing() && frame(_root.pauseMenu) > 1;
 }
 
 /** Whether left and right are keys of the game on this page. */
@@ -95,18 +95,18 @@ export const menuTurns = (): boolean => !!PAGES[name]?.turns;
 
 /** The page that is open now, its clip and where that comes to rest; undefined while there is nothing to choose. */
 function current(): {name: string; clip: any; at?: [number, number]} | undefined {
-    const {paus, men, unl2} = _root;
-    if (playing()) return frame(paus) > 1 ? {name: `pause${frame(paus)}`, clip: paus} : undefined;
+    const {pauseMenu, mainMenu, secretViewer} = _root;
+    if (playing()) return frame(pauseMenu) > 1 ? {name: `pause${frame(pauseMenu)}`, clip: pauseMenu} : undefined;
     if (_root._currentframe !== 5) return undefined;
-    if (frame(men?.ex) > 1) return {name: "exit", clip: men.ex};
-    if (frame(paus) > 1) return {name: `pause${frame(paus)}`, clip: paus};
-    if (frame(unl2) > 1) return {name: "secrets", clip: unl2};
-    const page = men?.men;
+    if (frame(mainMenu?.exitPrompt) > 1) return {name: "exit", clip: mainMenu.exitPrompt};
+    if (frame(pauseMenu) > 1) return {name: `pause${frame(pauseMenu)}`, clip: pauseMenu};
+    if (frame(secretViewer) > 1) return {name: "secrets", clip: secretViewer};
+    const page = mainMenu?.menuPages;
     // 4 is the fade to the game
-    if (!page || page.pos === 4) return undefined;
+    if (!page || page.page === 4) return undefined;
     const save = (page.__ as Container).children.find(n => n.id === 7262)?.object as any;
-    if (page.pos === 2 && frame(save) > 1) return {name: "delete", clip: save};
-    return {name: page.pos >= 0 && page.pos <= 3 ? String(page.pos) : "main", clip: page, at: [page.f1 * 20, page.f2 * 20]};
+    if (page.page === 2 && frame(save) > 1) return {name: "delete", clip: save};
+    return {name: page.page >= 0 && page.page <= 3 ? String(page.page) : "main", clip: page, at: [page.tmp1 * 20, page.tmp2 * 20]};
 }
 
 /** The clips around the on and off of the options, the challenges and the things in the collection have such names. */

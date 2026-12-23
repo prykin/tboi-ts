@@ -5,7 +5,9 @@ import {decompile} from "./avm1/decompile.ts";
 import type {Expr, Stmt} from "./avm1/ast.ts";
 import {eachStmtExpr} from "./avm1/ast.ts";
 import type {Env} from "./avm1/emit.ts";
-import {Emitter, leavesDirectly} from "./avm1/emit.ts";
+import {comment, Emitter, leavesDirectly} from "./avm1/emit.ts";
+import {boundNames, enums, problems} from "./names/index.ts";
+import {clipsAbout} from "./names/clips.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const actions = JSON.parse(readFileSync(root + "extracted/actions.json", "utf8"));
@@ -107,6 +109,7 @@ const warnings: string[] = [];
 function env(id: number): Env {
     const i = infos.get(id);
     return {
+        timeline: id, enums: new Set(),
         ownFunctions: i?.stable ?? new Set(), rootFunctions: rootInfo.stable, leaving: {own: i?.leaving ?? new Set(), root: rootInfo.leaving},
         isRoot: id === 0, pure: pure.get(id) ?? new Set(), rootPure: pure.get(0)!, imports: new Set(), warnings,
     };
@@ -124,9 +127,9 @@ function frameMethods(id: number, e: Env, indent: number): string {
     return parts.join("\n");
 }
 
-const header = (imports: Set<string>, types: string) => {
-    const l = [...imports].sort();
-    return `import type {${types}} from "../flash/scripts";\n${l.length ? `import {${l.join(", ")}} from "../flash";\n` : ""}\n`;
+const header = (e: Env, types: string) => {
+    const l = [...e.imports].sort(), v = [...e.enums].sort();
+    return `import type {${types}} from "../flash/scripts";\n${l.length ? `import {${l.join(", ")}} from "../flash";\n` : ""}${v.length ? `import {${v.join(", ")}} from "./values";\n` : ""}\n`;
 };
 const generated = "// Converted from ActionScript 2 bytecode by tools/convert.ts.\n";
 
@@ -136,19 +139,20 @@ mkdirSync(outDir, {recursive: true});
 for (const [id, file, title] of [[0, "root", "Main timeline."], [GAME, "game", `Sprite ${GAME}: one room of the game, all gameplay logic.`]] as const) {
     const e = env(id);
     const body = frameMethods(id, e, 1);
-    writeFileSync(`${outDir}${file}.ts`, `// ${title}\n${generated}${header(e.imports, "FrameScripts")}export const ${file}: FrameScripts = {\n${body}\n};\n`);
+    writeFileSync(`${outDir}${file}.ts`, `// ${title}\n${generated}${header(e, "FrameScripts")}export const ${file}: FrameScripts = {\n${body}\n};\n`);
 }
 
 {
-    const imports = new Set<string>();
+    const shared = env(-1);
     const parts: string[] = [];
     for (const id of [...timelines.keys()].filter(i => i !== 0 && i !== GAME).sort((a, b) => a - b)) {
         const e = env(id);
-        e.imports = imports;
+        e.imports = shared.imports;
+        e.enums = shared.enums;
         const body = frameMethods(id, e, 2);
-        if (body) parts.push(`    ${names.has(id) ? `// "${names.get(id)}"\n    ` : ""}${id}: {\n${body}\n    },`);
+        if (body) parts.push(`    ${comment(clipsAbout[id], 1)}${names.has(id) ? `// "${names.get(id)}"\n    ` : ""}${id}: {\n${body}\n    },`);
     }
-    writeFileSync(`${outDir}clips.ts`, `// Frame scripts of all other movie clips, by character id.\n${generated}${header(imports, "FrameScripts")}export const clips: Record<number, FrameScripts> = {\n${parts.join("\n")}\n};\n`);
+    writeFileSync(`${outDir}clips.ts`, `// Frame scripts of all other movie clips, by character id.\n${generated}${header(shared, "FrameScripts")}export const clips: Record<number, FrameScripts> = {\n${parts.join("\n")}\n};\n`);
 }
 
 {
@@ -171,7 +175,31 @@ for (const [id, file, title] of [[0, "root", "Main timeline."], [GAME, "game", `
         });
         parts.push(`    ${id}: [\n${items.join("\n")}\n    ],`);
     }
-    writeFileSync(`${outDir}buttons.ts`, `// Button handlers by character id; \`$\` is the clip that contains the button.\n${generated}${header(e.imports, "ButtonScript")}export const buttons: Record<number, ButtonScript[]> = {\n${parts.join("\n")}\n};\n`);
+    writeFileSync(`${outDir}buttons.ts`, `// Button handlers by character id; \`$\` is the clip that contains the button.\n${generated}${header(e, "ButtonScript")}export const buttons: Record<number, ButtonScript[]> = {\n${parts.join("\n")}\n};\n`);
+}
+
+{
+    const list = Object.entries(enums).map(([name, {about, members}]) =>
+        `${comment(about, 0)}export enum ${name} {\n${Object.entries(members).map(([n, v]) => `    ${n} = ${v},`).join("\n")}\n}\n`);
+    writeFileSync(`${outDir}values.ts`, `// Numbers with a meaning, from tools/names/values.ts.\n${generated}${list.length ? "\n" + list.join("\n") : "export {};\n"}`);
+
+    // clips that the timelines or scripts create under a name, and variables that text fields show
+    const bound = new Set<string>();
+    for (const c of [library.root, ...Object.values<any>(library.chars)]) {
+        if (c.variable) bound.add(c.variable);
+        if (c.t === "sprite") for (const f of c.f) for (const p of f) if (p.n) bound.add(p.n);
+    }
+    for (const frames of timelines.values()) for (const scripts of frames.values()) for (const l of scripts) everyExpr(l, e => {
+        for (const a of e.k === "method" || e.k === "call" ? e.args : []) if (a.k === "const" && typeof a.v === "string") bound.add(a.v);
+    });
+    const {root: r, game: g, other: o} = boundNames(bound);
+    writeFileSync(`${outDir}names.ts`, `// Clips and text variables that have another name in the scripts than in the movie, by the clip they are in.\n${generated}
+export const names: Record<"root" | "game" | "other", Record<string, string>> = ${JSON.stringify({root: r, game: g, other: o}, undefined, 4).replace(/"(\w+)":/g, "$1:")};\n`);
+    const wrong = problems();
+    if (wrong.length) {
+        console.log("Problems of the dictionary:\n" + wrong.map(w => "  " + w).join("\n"));
+        process.exitCode = 1;
+    }
 }
 
 console.log(`${timelines.size} timelines, ${Object.keys(actions.buttons).length} buttons -> ${outDir}`);

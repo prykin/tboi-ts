@@ -2,7 +2,7 @@
 // so that the game can use any variable name on a clip.
 import {BitmapData} from "./bitmap";
 import type {ClipNode, Node} from "./display";
-import {BitmapNode, ClipNode as ClipNodeClass, rootNode, _root as root, createNode} from "./display";
+import {BitmapNode, ClipNode as ClipNodeClass, rootNode, _root as root, createNode, scripts} from "./display";
 import {invert} from "./geom";
 import {assets} from "./library";
 import {input} from "./input";
@@ -235,7 +235,8 @@ function deadPrototype(path: string): object {
     const find = (): any => {
         let o: any = root;
         for (const name of path.split(".").slice(1)) {
-            o = Object.prototype.hasOwnProperty.call(o, name) ? o[name] : undefined;
+            const key = scripts.variable(o.__.id, name);
+            o = Object.prototype.hasOwnProperty.call(o, key) ? o[key] : undefined;
             if (!(o instanceof DisplayObject) || o.__.removed) return undefined;
         }
         return o;

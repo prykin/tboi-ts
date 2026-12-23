@@ -63,6 +63,9 @@ progress from `serial.txt`.
 - **Code** is generated from the bytecode and not from the `.as` files of FFDec, because the latter are wrong in several places.
   `npm run verify` runs the bytecode and the TypeScript symbolically along the same paths, which are steered towards every branch, and
   compares every side effect.
+- **Names** come from a dictionary, `tools/names`, because the original calls its variables `trg2`, `xbew` or `f1`. It is applied while the
+  code is generated, and `npm run verify` puts the old names back before it compares, so a new name can not change what the game does. See
+  [Names](#names).
 - **Frames.** The logic runs at the 30 frames per second of the original, the picture at the rate of the display. Between two frames of the
   logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
   sharp. Only the picture knows about this, scripts see the same positions as in Flash. Safari draws every page at 60 pictures per second
@@ -86,6 +89,23 @@ progress from `serial.txt`.
 - **Window.** The game runs with `allowscale=false` and picks its own scale for each window size and display mode. `src/flash/window.ts`
   keeps that size and shows it as large as the page allows.
 
+## Names
+
+| File | Content |
+| --- | --- |
+| `tools/names/properties.ts` | variables of the clips, by their owner: the main timeline, the room, sounds, everything else |
+| `tools/names/functions.ts` | functions with their parameters and local variables, and what they do |
+| `tools/names/values.ts` | numbers with a meaning (`Kind.Monstro`, `Item.D20`) and the variables that hold them |
+| `tools/names/clips.ts` | what the clips in `src/game/clips.ts` are |
+
+To change a name, edit the dictionary, then `npm run convert` and `npm run verify`. Both complain about names that collide or are not used, and
+the check also finds old names in the code around the generated one (`src/*.ts`, `src/flash`, the bot and the tests), which does not follow by
+itself. `src/game/names.ts` tells the player how the clips are called that the movie places on its own.
+
+A name has to be proved by the code, by a text or by a picture of the game. What has several meanings, none at all, or is a typing error of
+the original keeps its old name. Many functions share the same scratch variables, whatever they need them for: `tmp1`, `aux1`, `vectorX`,
+`current` (the thing whose turn it is) and `other`.
+
 ## Checking against the original
 
 - http://localhost:5173/tools/progress/ adds two characters and five items to the progress of the browser and opens the game.
@@ -105,6 +125,10 @@ progress from `serial.txt`.
   up display and report figures whose parts do not stay together or that are not on the way between the last frames of the logic.
   `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.
+
+  `bot.trace([[1, false], [2, true]])` plays the same game every time, here chapter 1 and the alternative chapter 2, and returns a checksum of
+  everything on the screen for each room. Two versions of the code that are meant to do the same have to give the same list. It deletes the
+  saves, so it runs only on http://test.localhost:5173/?nowait&paused and has to be the first thing there.
 
   `LOOP_GUARD=1 npm run dev` turns endless loops in the game code into errors, otherwise they hang the page.
 - `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: start by a click, sound, saves, full screen, cursor, the

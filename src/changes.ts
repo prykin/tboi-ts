@@ -53,11 +53,11 @@ function greyOptions(): void {
         ...root,
         1($) {
             root[1]($);
-            const {qua, onEnterFrame} = $;
-            $.qua = (level?: string) => level && qua(level);
+            const {setQuality, onEnterFrame} = $;
+            $.setQuality = (level?: string) => level && setQuality(level);
             $.onEnterFrame = function () {
                 // H works only after a frame in which it was not pressed
-                $.unff2 = false;
+                $.sizeKeyReleased = false;
                 onEnterFrame.call($);
             };
         },
@@ -101,7 +101,7 @@ function greySecrets(): void {
             const frame = $.onEnterFrame, button = $.__.children.find(n => n.id === 7266) as ButtonNode;
             $.onEnterFrame = function () {
                 frame.call($);
-                button.enabled = _root.lockor?.length > 0;
+                button.enabled = _root.foundSecrets?.length > 0;
                 button.cx = button.enabled ? IDENTITY_CX : GREY;
             };
         },
@@ -117,7 +117,7 @@ function showMagdalene(): void {
     scripts.clips.set(1299, {
         ...pictures,
         1($) {
-            if ($._parent === _root.unl2) $.stop();
+            if ($._parent === _root.secretViewer) $.stop();
             else pictures[1]($);
         },
     });
@@ -134,37 +134,37 @@ function spinRandom(): void {
         ...page,
         1($) {
             page[1]($);
-            const {rander, onEnterFrame} = $;
+            const {pickRandomCharacter, onEnterFrame} = $;
             let spin: {at: number; to: number; left: number; frame: number} | undefined;
             const start = (character: number) => {
                 spin = undefined;
-                $.done = false;
-                $.rand = [character, character];
-                rander();
+                $.isFinished = false;
+                $.unlockedCharacters = [character, character];
+                pickRandomCharacter();
             };
-            $.rander = function () {
-                if ($.done) return;
-                if (!($.rand?.length > 1)) return start(0);
-                const n = $.chars, at = ($.skiner % n + n) % n, to = $.rand[random($.rand.length)];
+            $.pickRandomCharacter = function () {
+                if ($.isFinished) return;
+                if (!($.unlockedCharacters?.length > 1)) return start(0);
+                const n = $.characterCount, at = ($.chosenCharacter % n + n) % n, to = $.unlockedCharacters[random($.unlockedCharacters.length)];
                 spin = {at, to, left: n + (to - at + n) % n, frame: 0};
                 // the arrow keys have to wait
-                $.done = true;
-                $._parent.pos = 3;
+                $.isFinished = true;
+                $._parent.page = 3;
             };
             $.onEnterFrame = function () {
-                if (spin && $._parent.pos !== 3) {
+                if (spin && $._parent.page !== 3) {
                     // Back, or the game was started with the character that is in front right now
                     spin = undefined;
-                    $.done = false;
+                    $.isFinished = false;
                 }
                 if (spin) {
                     // one character further every other frame, the game makes a smooth turn of it
                     if (spin.left && spin.frame++ % 2 === 0) {
-                        spin.at = (spin.at + 1) % $.chars;
+                        spin.at = (spin.at + 1) % $.characterCount;
                         spin.left--;
                     }
-                    $.skiner = spin.at;
-                    if (!spin.left && Math.abs($.rbew) < 3) start(spin.to);
+                    $.chosenCharacter = spin.at;
+                    if (!spin.left && Math.abs($.turnSpeed) < 3) start(spin.to);
                 }
                 onEnterFrame.call($);
             };
@@ -182,21 +182,21 @@ function lastShot(): void {
         ...room,
         1($) {
             room[1]($);
-            const {dirkey} = $;
+            const {readDirectionKeys} = $;
             let x: number | undefined, y: number | undefined;
-            $.dirkey = function (shoot?: boolean) {
-                dirkey(shoot);
+            $.readDirectionKeys = function (shoot?: boolean) {
+                readDirectionKeys(shoot);
                 if (!shoot) return;
                 // the options can swap the hands and switch to a French keyboard
-                const {left, frog} = _root.so?.data ?? {}, [l, r, u, d] = !left ? [37, 39, 38, 40] : frog ? [81, 68, 90, 83] : [65, 68, 87, 83];
+                const {left, frog} = _root.saveFile?.data ?? {}, [l, r, u, d] = !left ? [37, 39, 38, 40] : frog ? [81, 68, 90, 83] : [65, 68, 87, 83];
                 const beforeX = x, beforeY = y;
                 x = lastOfBoth(l, r);
                 y = lastOfBoth(u, d);
-                if (x) $.xenf = x === r ? 1 : -1;
-                if (y) $.yenf = y === d ? 1 : -1;
+                if (x) $.vectorX = x === r ? 1 : -1;
+                if (y) $.vectorY = y === d ? 1 : -1;
                 // the game takes the direction that has begun later if there are two
-                if (x && x !== beforeX) $.lastx = $.fra;
-                if (y && y !== beforeY) $.lasty = $.fra;
+                if (x && x !== beforeX) $.idleShootXFrame = $.roomFrame;
+                if (y && y !== beforeY) $.idleShootYFrame = $.roomFrame;
             };
         },
     });
@@ -209,23 +209,23 @@ function walkByStick(): void {
         ...room,
         1($) {
             room[1]($);
-            const {dirkey, horss} = $;
-            $.dirkey = function (shoot?: boolean) {
-                dirkey(shoot);
-                if (shoot || walk.speed === 1 || heldBy("keyboard", _root.so?.data?.left ? [37, 38, 39, 40] : [65, 68, 81, 83, 87, 90])) return;
-                $.xenf *= walk.speed;
-                $.yenf *= walk.speed;
+            const {readDirectionKeys, startPonyCharge} = $;
+            $.readDirectionKeys = function (shoot?: boolean) {
+                readDirectionKeys(shoot);
+                if (shoot || walk.speed === 1 || heldBy("keyboard", _root.saveFile?.data?.left ? [37, 38, 39, 40] : [65, 68, 81, 83, 87, 90])) return;
+                $.vectorX *= walk.speed;
+                $.vectorY *= walk.speed;
             };
             // a charge on the pony goes with the direction only
-            $.horss = function (shoot?: boolean) {
-                const {xenf, yenf} = $;
+            $.startPonyCharge = function (shoot?: boolean) {
+                const {vectorX, vectorY} = $;
                 if (!shoot) {
-                    $.xenf = Math.sign(xenf);
-                    $.yenf = Math.sign(yenf);
+                    $.vectorX = Math.sign(vectorX);
+                    $.vectorY = Math.sign(vectorY);
                 }
-                horss(shoot);
-                $.xenf = xenf;
-                $.yenf = yenf;
+                startPonyCharge(shoot);
+                $.vectorX = vectorX;
+                $.vectorY = vectorY;
             };
         },
     });
@@ -255,8 +255,8 @@ export function applyChanges(): void {
         ...b,
         run($) {
             b.run($);
-            const menu = _root.men?.men;
-            if (menu) menu.fra = 1;
+            const menu = _root.mainMenu?.menuPages;
+            if (menu) menu.frame = 1;
         },
     })));
 }

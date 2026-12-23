@@ -16,6 +16,8 @@ export const DEPTH_BIAS = 16384;
 export const scripts = {
     clips: new Map<number, FrameScripts>(),
     buttons: new Map<number, ButtonScript[]>(),
+    /** How the scripts call a clip or a text variable `name` inside of the clip with this id; `_name` and paths keep the one of the movie. */
+    variable: (_id: number, name: string): string => name,
 };
 
 // ---------------------------------------------------------------- action queue
@@ -352,9 +354,9 @@ export class EditNode extends Node {
     sync(): void {
         const name = this.def.variable, owner = this.parent?.object as any;
         if (!name || !owner) return;
-        const v = owner[name];
+        const key = scripts.variable(this.parent!.id, name), v = owner[key];
         if (v === undefined && !this.bound) {
-            owner[name] = this.layout.text;
+            owner[key] = this.layout.text;
         } else {
             this.layout.set(v === undefined ? "" : toText(v));
         }
@@ -592,18 +594,18 @@ export class ClipNode extends Container {
     /** Named children are readable as variables of the clip unless a script variable hides them. */
     override bind(n: Node): void {
         if (!n.object || !n.name) return;
-        const o = this.object as any, prev = this.bound.get(n.name);
-        if (prev ? prev.depth < n.depth : Object.prototype.hasOwnProperty.call(o, n.name)) return;
-        if (!prev || o[n.name] === prev.object) o[n.name] = n.object;
+        const o = this.object as any, prev = this.bound.get(n.name), key = scripts.variable(this.id, n.name);
+        if (prev ? prev.depth < n.depth : Object.prototype.hasOwnProperty.call(o, key)) return;
+        if (!prev || o[key] === prev.object) o[key] = n.object;
         this.bound.set(n.name, n);
     }
 
     override unbind(n: Node): void {
         if (this.bound.get(n.name) !== n) return;
         this.bound.delete(n.name);
-        const o = this.object as any;
-        if (o[n.name] !== n.object) return;
-        delete o[n.name];
+        const o = this.object as any, key = scripts.variable(this.id, n.name);
+        if (o[key] !== n.object) return;
+        delete o[key];
         const next = this.children.find(c => c.name === n.name && c.object);
         if (next) this.bind(next);
     }

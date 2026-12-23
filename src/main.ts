@@ -9,6 +9,7 @@ import {onClose} from "./flash/window";
 import {buttons} from "./game/buttons";
 import {clips} from "./game/clips";
 import {game} from "./game/game";
+import {names} from "./game/names";
 import {root} from "./game/root";
 import {applyChanges} from "./changes";
 import {fade, fadeTicked} from "./fade";
@@ -41,6 +42,8 @@ async function main(): Promise<void> {
     scripts.clips.set(6765, game);
     for (const [id, s] of Object.entries(clips)) scripts.clips.set(Number(id), s);
     for (const [id, s] of Object.entries(buttons)) scripts.buttons.set(Number(id), s);
+    const variables = {root: new Map(Object.entries(names.root)), game: new Map(Object.entries(names.game)), other: new Map(Object.entries(names.other))};
+    scripts.variable = (id, name) => (id === 0 ? variables.root : id === 6765 ? variables.game : variables.other).get(name) ?? name;
     applyChanges();
     const renderer = createRenderer(canvas);
     const audio = createAudio();
@@ -60,6 +63,8 @@ async function main(): Promise<void> {
             advance: (now: number) => advance(canvas, now),
         },
     });
+    // tools/bot.ts plays the same game twice only if it has every frame from the first one on
+    if (import.meta.env.MODE !== "production" && params.has("paused")) control.paused = true;
     control.poll = pollGamepads;
     control.ticked = () => {
         lead();
@@ -85,7 +90,7 @@ async function main(): Promise<void> {
     setInterval(() => fps.textContent = control.paused ? "" : `${Math.round(stats.fps)} fps, logic ${Math.round(stats.ticks)}`, 500);
     // Draws the floor, walls and blood at four times the size. The game does this itself outside of its Windows shell; inside it the
     // bitmaps match a window of 800×600 and would be blurred in a larger one. Nothing else depends on this flag.
-    display._root.nozinc = true;
+    display._root.runsWithoutShell = true;
 }
 
 main().catch(e => {

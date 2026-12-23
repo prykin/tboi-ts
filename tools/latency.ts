@@ -12,7 +12,7 @@ function shownX(): number {
     let x = 0, y = 0;
     tween.on = true;
     tween.k = flash().stats.shown;
-    for (let p = flash().display._root.a.player.__; p; p = p.parent) {
+    for (let p = flash().display._root.room.player.__; p; p = p.parent) {
         const m = p.shownMatrix();
         [x, y] = [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
     }
@@ -35,12 +35,12 @@ export async function measure(presses = 40, taps = 40): Promise<any> {
     if (flash().display._root._currentframe !== 2) await start(5);
     flash().control.paused = false;
     Math.random = random;
-    const p = flash().display._root.a.player;
+    const p = flash().display._root.room.player;
     const idle = async () => {
         await wait(350);
-        p.xp = 320;
-        p.yp = 280;
-        p.xbew = p.ybew = 0;
+        p.positionX = 320;
+        p.positionY = 280;
+        p.velocityX = p.velocityY = 0;
         await wait(120 + random() * 33);
     };
     // from the key press to the first picture where the player has moved

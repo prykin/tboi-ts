@@ -10,16 +10,16 @@ let reached = 1;
 
 /** Frames since the window has appeared, 0 if there is none or if it goes already. */
 export function unlockShown(): number {
-    const frame = _root.unl?._currentframe ?? 1;
+    const frame = _root.unlockWindow?._currentframe ?? 1;
     return frame > 1 && frame < GOES ? frame : 0;
 }
 
 export function closeUnlock(): void {
     queueAction(rootNode, () => {
         if (!unlockShown()) return;
-        _root.unl.gotoAndPlay(GOES);
+        _root.unlockWindow.gotoAndPlay(GOES);
         // the next one comes right after it
-        if (_root.loslol > 10) _root.loslol = 10;
+        if (_root.unlockDelay > 10) _root.unlockDelay = 10;
     });
 }
 
@@ -31,14 +31,14 @@ export function unlocksDoNotStop(): void {
             room[1]($);
             const {onEnterFrame} = $;
             $.onEnterFrame = function () {
-                const {unl} = _root;
-                reached = unl?._currentframe ?? 1;
+                const {unlockWindow} = _root;
+                reached = unlockWindow?._currentframe ?? 1;
                 // the game stops unless the window is in its first frame
-                if (unl) Object.defineProperty(unl, "_currentframe", {value: 1, configurable: true});
+                if (unlockWindow) Object.defineProperty(unlockWindow, "_currentframe", {value: 1, configurable: true});
                 try {
                     onEnterFrame.call($);
                 } finally {
-                    if (unl) delete unl._currentframe;
+                    if (unlockWindow) delete unlockWindow._currentframe;
                 }
             };
         },
@@ -48,7 +48,7 @@ export function unlocksDoNotStop(): void {
         1($) {
             window[1]($);
             // Isaac has walked on while it was shown; `nogo` is set where the game wants no window
-            if (reached > 1 && reached < GOES && !$.nogo) $.gotoAndPlay(Math.max(SHOWN, reached));
+            if (reached > 1 && reached < GOES && !$.isUnlockShown) $.gotoAndPlay(Math.max(SHOWN, reached));
             reached = 1;
         },
     });

@@ -15,16 +15,16 @@ let at: [number, number] = [0, 0], speed: [number, number] = [0, 0];
 
 /** Called in front of every picture with its time in milliseconds. */
 export function slide(now: number): void {
-    const clip = _root._currentframe === 5 ? _root.men?.men : undefined, node: Node | undefined = clip?.__, dt = Math.min(LONGEST, Math.max(0, now - last) / 1000);
+    const clip = _root._currentframe === 5 ? _root.mainMenu?.menuPages : undefined, node: Node | undefined = clip?.__, dt = Math.min(LONGEST, Math.max(0, now - last) / 1000);
     last = now;
     if (page !== node) {
         page = node;
         if (node) [at, speed] = [[node.m[4], node.m[5]], [0, 0]];
     }
     // the place where the page comes to rest is known after its first frame
-    if (!node || clip.f1 === undefined) return;
+    if (!node || clip.tmp1 === undefined) return;
     for (const i of [0, 1] as const) {
-        const goal = (i ? clip.f2 : clip.f1) * 20, way = at[i] - goal, pull = speed[i] + SPRING * way, rest = Math.exp(-SPRING * dt);
+        const goal = (i ? clip.tmp2 : clip.tmp1) * 20, way = at[i] - goal, pull = speed[i] + SPRING * way, rest = Math.exp(-SPRING * dt);
         at[i] = goal + (way + pull * dt) * rest;
         speed[i] = (speed[i] - SPRING * pull * dt) * rest;
         if (Math.abs(at[i] - goal) < 1 && Math.abs(speed[i]) < 20) [at[i], speed[i]] = [goal, 0];

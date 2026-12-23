@@ -58,7 +58,7 @@ function door(m: Mat): number {
  * the lintel of the new one.
  */
 function pass(room: Node, isaac: Node): void {
-    const m = isaac.lead ?? isaac.m, frame: number = _root.a.fra;
+    const m = isaac.lead ?? isaac.m, frame: number = _root.room.roomFrame;
     if (last && last.room !== room) {
         const from = last.isaac.before?.m, x = Math.sign(Math.round(room.m[4] / 6000)), y = Math.sign(Math.round(room.m[5] / 6000));
         passage = undefined;
@@ -81,11 +81,11 @@ function pass(room: Node, isaac: Node): void {
     }
     const {copy, start, shift, at} = passage, axis = shift[0] ? 0 : 1, lintel = LINTEL[passage.side] * 20;
     // the game puts him to his place at the end of the first frame and pushes him out of the lower wall in the last one
-    const to = [_root.playerx * 20, Math.min(_root.playery, WALLS[3] + 2) * 20], q = (frame + 1) / WAIT;
+    const to = [_root.playerStartX * 20, Math.min(_root.playerEntryY, WALLS[3] + 2) * 20], q = (frame + 1) / WAIT;
     const place: [number, number] = q < 1 ? [start[0] + (to[0] - start[0]) * q, start[1] + (to[1] - start[1]) * q] : [m[4], m[5]];
     // his feet are at his place, so he is hidden between the lintels a little further down than in the middle
     const gate = (lintel + LINTEL[(passage.side + 2) % 4] * 20 + shift[axis]) / 2 + (axis ? 400 : 0), old = (place[axis] > gate) === (start[axis] > gate);
-    if (old && !_root.olda?._visible) {
+    if (old && !_root.oldRoomClip?._visible) {
         // the rooms have changed without sliding
         passage = undefined;
         return pass(room, isaac);
@@ -98,25 +98,25 @@ function pass(room: Node, isaac: Node): void {
     passage.frame = frame;
     doorway.isaac = isaac;
     doorway.copy = copy;
-    doorway.room = old ? _root.olda?.__ : room;
+    doorway.room = old ? _root.oldRoomClip?.__ : room;
     doorway.area = front(old ? (passage.side + 2) % 4 : passage.side);
 }
 
 export function lead(): void {
     ahead();
-    const isaac: Node | undefined = _root.a?.player?.__;
+    const isaac: Node | undefined = _root.room?.player?.__;
     if (isaac?.parent) pass(isaac.parent, isaac);
     else last = passage = doorway.isaac = doorway.copy = undefined;
 }
 
 function ahead(): void {
-    const room = _root.a, player = room?.player, node: Node | undefined = player?.__;
-    if (!node?.parent || !room.unpause || !Number.isFinite(player.xbew + player.ybew)) {
+    const room = _root.room, player = room?.player, node: Node | undefined = player?.__;
+    if (!node?.parent || !room.isRunning || !Number.isFinite(player.velocityX + player.velocityY)) {
         promised = undefined;
         before.clear();
         return;
     }
-    const now: [number, number] = [player.xp, player.yp], v = [player.xbew, player.ybew];
+    const now: [number, number] = [player.positionX, player.positionY], v = [player.velocityX, player.velocityY];
     for (const i of [0, 1]) {
         const miss = promised?.player === player ? promised!.at[i] - now[i] : 0;
         blocked[i] = Math.abs(miss) > 0.25 ? Math.sign(miss) : 0;

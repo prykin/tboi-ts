@@ -6,10 +6,17 @@
 //   foo()             -> $.foo?.()         calls of undefined are ignored
 //   for (k in o)      -> for (k of keys(o)) newest key first
 //   f(a(), b())       -> const arg1 = b(); f(a(), arg1)   arguments are evaluated from last to first
+// The names come from the dictionary in tools/names.
+import type {FunctionNames, Receiver} from "../names/index.ts";
+import {enumOf, enumOfArgument, functionNames, memberOf, ownerOf, rename, SOUND_LIST, SOUNDS} from "../names/index.ts";
 import type {Expr, Func, Stmt} from "./ast.ts";
 import {eachExpr, eachStmtExpr, isPure, sameExpr} from "./ast.ts";
 
 export interface Env {
+    /** Id of the clip that owns the scripts, 0 for the main timeline. */
+    timeline: number;
+    /** Enumerations used by the module. */
+    enums: Set<string>;
     /** Functions defined once on this timeline and never overwritten. */
     ownFunctions: Set<string>;
     rootFunctions: Set<string>;
@@ -48,22 +55,43 @@ class Scope {
     readonly parent: Scope | undefined;
     /** Names whose `var` does not dominate all uses: looked up through a variable that switches from the clip to a local object. */
     readonly late = new Map<string, string>();
+    private readonly dictionary: FunctionNames | undefined;
+    /** New names of parameters and variables. */
+    private readonly renamed = new Map<string, string>();
 
-    constructor(f: Func, parent: Scope | undefined) {
+    constructor(f: Func, parent: Scope | undefined, dictionary: FunctionNames | undefined, property: (name: string) => string) {
         this.parent = parent;
+        this.dictionary = dictionary;
         this.names = new Set();
         const used = new Set<string>();
-        for (const p of f.params) {
-            const n = Scope.legal(p.name, used);
+        f.params.forEach((p, i) => {
+            const n = Scope.legal(dictionary?.params?.[i] ?? p.name, used);
             used.add(n);
             if (p.reg) this.regs.set(p.reg, n);
             else this.names.add(p.name);
-        }
+            this.renamed.set(p.name, n);
+            if (dictionary?.values?.[p.name]) this.values.set(n, dictionary.values[p.name]);
+        });
         this.used = used;
-        for (const n of lateVars(f.body)) if (!this.names.has(n)) this.late.set(n, Scope.legal(n + "Scope", used));
+        // these are read from the clip as long as the variable is not there, so they have the name of the property
+        for (const n of lateVars(f.body)) if (!this.names.has(n)) this.late.set(n, Scope.legal(property(n) + "Scope", used));
     }
 
     readonly used: Set<string>;
+    /** Enumerations of parameters and variables, by their new names. */
+    readonly values = new Map<string, string>();
+
+    /** New name of a parameter or variable. */
+    local(name: string): string {
+        let r = this.renamed.get(name);
+        if (!r) {
+            r = Scope.legal(this.dictionary?.locals?.[name] ?? name, this.used);
+            this.used.add(r);
+            this.renamed.set(name, r);
+            if (this.dictionary?.values?.[name]) this.values.set(r, this.dictionary.values[name]);
+        }
+        return r;
+    }
 
     static legal(n: string, used: Set<string>): string {
         if (RESERVED.has(n)) n += "_";
@@ -73,7 +101,7 @@ class Scope {
 
     reg(n: number): string {
         let r = this.regs.get(n);
-        if (!r) this.regs.set(n, r = Scope.legal("loc" + n, this.used));
+        if (!r) this.regs.set(n, r = this.local("loc" + n));
         return r;
     }
 }
@@ -219,12 +247,12 @@ export class Emitter {
             case "var": {
                 const late = this.scope!.late.get(s.name);
                 if (late) {
-                    this.line(d, `${late} = {${s.name}: ${this.expr(s.e, P.assign)}};`);
+                    this.line(d, `${late} = {${this.own(s.name)}: ${this.expr(s.e, P.assign)}};`);
                     break;
                 }
                 const e = this.expr(s.e, P.assign), known = this.scope!.names.has(s.name);
                 this.scope!.names.add(s.name);
-                this.line(d, `${known ? "" : "let "}${s.name} = ${e};`);
+                this.line(d, `${known ? "" : "let "}${this.scope!.local(s.name)} = ${e};`);
                 break;
             }
             case "expr": {
@@ -274,7 +302,7 @@ export class Emitter {
             case "switch":
                 this.line(d, `switch (${this.expr(s.e, 0)}) {`);
                 for (const c of s.cases) {
-                    for (const t of c.tests) this.line(d + 1, `case ${this.expr(t, 0)}:`);
+                    for (const t of c.tests) this.line(d + 1, `case ${this.expr(this.named(t, s.e), 0)}:`);
                     if (c.isDefault) this.line(d + 1, "default:");
                     this.stmts(c.body, d + 2);
                 }
@@ -313,9 +341,10 @@ export class Emitter {
     private func(f: Func, name: string, d: number): string {
         const outerScope = this.scope, outerOut = this.out.slice(), outerWhere = this.where, outerTemps = this.temps;
         this.temps = 0;
-        const scope = this.scope = new Scope(f, outerScope);
+        const dictionary = functionNames(this.env.timeline, name);
+        const scope = this.scope = new Scope(f, outerScope, dictionary, n => this.own(n));
         if (name) this.where = name;
-        const params = f.params.map(p => p.reg ? scope.regs.get(p.reg)! : p.name);
+        const params = f.params.map(p => p.reg ? scope.regs.get(p.reg)! : scope.local(p.name));
         const paramRegs = new Set(f.params.map(p => p.reg));
         // registers that are not parameters are local variables
         const regs = new Set<number>();
@@ -338,7 +367,7 @@ export class Emitter {
         this.scope = outerScope;
         this.where = outerWhere;
         this.temps = outerTemps;
-        const id = name && isIdent(name) && !RESERVED.has(name) ? " " + name : " ";
+        const id = name && isIdent(name) && !RESERVED.has(name) ? " " + this.own(name) : " ";
         return `function${id}(${params.join(", ")}) {${body ? "\n" + body + "\n" + "    ".repeat(d) : ""}}`;
     }
 
@@ -395,14 +424,79 @@ export class Emitter {
         return name === "_currentframe" || name === "_totalframes";
     }
 
+    // ------------------------------------------------------------ names
+
+    /** New name of a property of the clip that owns the scripts. */
+    private own(name: string): string {
+        return rename(ownerOf(this.env.timeline), propName(name));
+    }
+
+    /** Whose properties `o` has, see tools/names. */
+    private receiver(o: Expr): Receiver {
+        if (o.k === "special") return o.name === "_root" ? "root" : o.name === "this" ? ownerOf(this.env.timeline) : o.name === "arguments" ? "fixed" : "other";
+        if (o.k === "var") {
+            if (this.isVar(o.name) || this.scope?.late.has(o.name)) return "other";
+            if (BUILTINS.has(o.name)) return "fixed";
+            return this.env.isRoot ? this.held(o.name) : "other";
+        }
+        if (o.k === "member" && this.isSoundList(o.o)) return "sound";
+        if (o.k !== "member" || o.p.k !== "const") return "other";
+        const r = this.receiver(o.o);
+        if (r === "fixed" || o.p.v === "data") return "fixed";
+        return r === "root" ? this.held(String(o.p.v)) : "other";
+    }
+
+    /** What is in a variable of the main timeline. */
+    private held(name: string): Receiver {
+        return name === "a" ? "game" : SOUNDS.has(rename("root", name)) ? "sound" : "other";
+    }
+
+    private isSoundList(o: Expr): boolean {
+        if (o.k === "var") return this.env.isRoot && !this.isVar(o.name) && rename("root", o.name) === SOUND_LIST;
+        return o.k === "member" && o.p.k === "const" && this.receiver(o.o) === "root" && rename("root", String(o.p.v)) === SOUND_LIST;
+    }
+
+    /** The numbers in a list whose elements belong to an enumeration. */
+    private elements(list: Expr, values: Expr[]): Expr[] {
+        const type = list.k === "member" && list.p.k === "const" ? enumOf(this.receiver(list.o), `${list.p.v}[n]`) : undefined;
+        return type ? values.map(x => this.named(x, type)) : values;
+    }
+
+    /** Enumeration that the value of `e` belongs to. */
+    private enumeration(e: Expr): string | undefined {
+        if (e.k === "member" && e.p.k === "const" && typeof e.p.v === "string") return enumOf(this.receiver(e.o), e.p.v);
+        if (e.k === "reg" || e.k === "var" && this.isVar(e.name)) {
+            const n = this.expr(e, 0);
+            for (let s = this.scope; s; s = s.parent) if (s.values.has(n)) return s.values.get(n);
+            return undefined;
+        }
+        return e.k === "var" ? enumOf(ownerOf(this.env.timeline), e.name) : undefined;
+    }
+
+    /** A number that is used together with `other`, as a member of its enumeration. */
+    private named(e: Expr, other: Expr | string | undefined): Expr {
+        if (e.k !== "const" || typeof e.v !== "number") return e;
+        const type = typeof other === "string" || !other ? other : this.enumeration(other), name = type && memberOf(type, e.v);
+        if (!name) return e;
+        this.env.enums.add(type);
+        return {k: "temp", name: `${type}.${name}`};
+    }
+
     private access(o: Expr, p: Expr, optional: boolean): string {
         const obj = this.expr(o, P.call);
         const q = optional ? "?." : "";
         if (p.k === "const" && typeof p.v === "string") {
-            const n = propName(p.v);
+            const n = rename(this.receiver(o), propName(p.v));
             return isIdent(n) ? `${obj}${optional ? "?." : "."}${n}` : `${obj}${q}[${JSON.stringify(n)}]`;
         }
-        return `${obj}${q}[${this.expr(p, 0)}]`;
+        return `${obj}${q}[${this.index(o, p)}]`;
+    }
+
+    /** The number in `ups[54]` is an item if the indices of `ups` are items. */
+    private index(o: Expr, p: Expr): string {
+        const list = o.k === "member" && o.p.k === "const" ? `${o.p.v}[]` : o.k === "var" && !this.isVar(o.name) ? `${o.name}[]` : "";
+        const owner = o.k === "member" ? this.receiver(o.o) : ownerOf(this.env.timeline);
+        return this.expr(list ? this.named(p, enumOf(owner, list)) : p, 0);
     }
 
     private target(t: Expr): string {
@@ -410,10 +504,10 @@ export class Emitter {
         if (this.definite(t.o)) return this.access(t.o, t.p, false);
         const fake = `${this.use("safe")}(${this.expr(t.o, 0)})`;
         if (t.p.k === "const" && typeof t.p.v === "string") {
-            const n = propName(t.p.v);
+            const n = rename(this.receiver(t.o), propName(t.p.v));
             return isIdent(n) ? `${fake}.${n}` : `${fake}[${JSON.stringify(n)}]`;
         }
-        return `${fake}[${this.expr(t.p, 0)}]`;
+        return `${fake}[${this.index(t.o, t.p)}]`;
     }
 
     private statement(e: Expr): string {
@@ -424,10 +518,14 @@ export class Emitter {
 
     private assign(e: Extract<Expr, {k: "assign"}>): string {
         const t = this.target(e.target), v = e.e;
-        if (v.k === "fn") return `${t} = ${this.func(v.f, v.f.name || (e.target.k === "member" && e.target.p.k === "const" ? String(e.target.p.v) : e.target.k === "var" ? e.target.name : ""), this.depth())}`;
+        if (v.k === "fn") {
+            const target = e.target.k === "member" && e.target.p.k === "const" ? String(e.target.p.v) : e.target.k === "var" ? e.target.name : "", name = v.f.name || target;
+            return `${comment(functionNames(this.env.timeline, name)?.about, this.depth())}${t} = ${this.func(v.f, name, this.depth())}`;
+        }
         if (v.k === "bin" && ["+", "-", "*", "/", "%"].includes(v.op) && sameExpr(v.a, e.target) && isPure(e.target))
             return `${t} ${v.op}= ${this.expr(v.b, P.assign)}`;
-        return `${t} = ${this.expr(v, P.assign)}`;
+        if (v.k === "array") return `${t} = ${this.expr({...v, items: this.elements(e.target, v.items)}, P.assign)}`;
+        return `${t} = ${this.expr(this.named(v, e.target), P.assign)}`;
     }
 
     private depth(): number {
@@ -438,8 +536,8 @@ export class Emitter {
 
     baseDepth = 2;
 
-    private args(a: Expr[]): string {
-        return a.map(x => this.expr(x, P.assign)).join(", ");
+    private args(a: Expr[], owner: Receiver = "fixed", name = ""): string {
+        return a.map((x, i) => this.expr(this.named(x, enumOfArgument(owner, name, i)), P.assign)).join(", ");
     }
 
     private print(e: Expr): Out {
@@ -457,22 +555,23 @@ export class Emitter {
                 return ["arguments", P.atom];
             case "reg": return [this.scope!.reg(e.n), P.atom];
             case "var":
-                if (this.isVar(e.name)) return [RESERVED.has(e.name) ? e.name + "_" : e.name, P.atom];
-                if (this.scope?.late.has(e.name)) return [`${this.scope.late.get(e.name)}.${e.name}`, P.call];
+                for (let s = this.scope; s; s = s.parent) if (s.names.has(e.name)) return [s.local(e.name), P.atom];
+                if (this.scope?.late.has(e.name)) return [`${this.scope.late.get(e.name)}.${this.own(e.name)}`, P.call];
                 if (BUILTINS.has(e.name)) return [JS_GLOBALS.has(e.name) ? e.name : this.use(e.name), P.atom];
-                return [`$.${propName(e.name)}`, P.call];
+                return [`$.${this.own(e.name)}`, P.call];
             case "member": return [this.access(e.o, e.p, !this.definite(e.o)), P.call];
             case "store": throw new Error("Unconsumed register store");
             case "enum": throw new Error("Unconsumed enumeration");
             case "op": return [`${this.use(e.name)}(${this.args(e.args)})`, P.call];
             case "call": {
-                const a = this.args(e.args);
+                const a = this.args(e.args, ownerOf(this.env.timeline), e.name);
                 if (GLOBAL_FUNCTIONS.has(e.name)) return [`${this.use(e.name)}(${a})`, P.call];
                 const known = this.env.ownFunctions.has(e.name) || CLIP_METHODS.has(e.name);
-                return [`$.${e.name}${known ? "" : "?."}(${a})`, P.call];
+                return [`$.${this.own(e.name)}${known ? "" : "?."}(${a})`, P.call];
             }
             case "method": {
-                const a = this.args(e.args);
+                const adds = e.p.k === "const" && (e.p.v === "push" || e.p.v === "unshift");
+                const a = this.args(adds ? this.elements(e.o, e.args) : e.args, this.receiver(e.o), e.p.k === "const" ? String(e.p.v) : "");
                 if (e.p.k !== "const" || typeof e.p.v !== "string") return [`${this.access(e.o, e.p, !this.definite(e.o))}?.(${a})`, P.call];
                 const n = e.p.v;
                 const builtin = e.o.k === "var" && BUILTINS.has(e.o.name) || this.definite(e.o) && e.o.k === "member";
@@ -481,7 +580,7 @@ export class Emitter {
             }
             case "new": return [`new ${this.expr(e.e, P.call)}(${this.args(e.args)})`, P.call];
             case "array": return [`[${this.args(e.items)}]`, P.atom];
-            case "object": return [`{${e.props.map(([k, v]) => `${isIdent(k) ? k : JSON.stringify(k)}: ${this.expr(v, P.assign)}`).join(", ")}}`, P.atom];
+            case "object": return [`{${e.props.map(([k, v]) => `${isIdent(k) ? rename("other", propName(k)) : JSON.stringify(k)}: ${this.expr(v, P.assign)}`).join(", ")}}`, P.atom];
             case "fn": return [this.func(e.f, e.f.name, this.depth()), P.assign];
             case "assign": return [this.assign(e), P.assign];
             case "update": return e.prefix
@@ -522,14 +621,27 @@ export class Emitter {
     }
 
     private eq(e: Extract<Expr, {k: "bin"}>): string {
-        return `${this.use("eq")}(${this.expr(e.a, P.assign)}, ${this.expr(e.b, P.assign)})`;
+        return `${this.use("eq")}(${this.expr(this.named(e.a, e.b), P.assign)}, ${this.expr(this.named(e.b, e.a), P.assign)})`;
     }
 
     private binary(op: string, e: Extract<Expr, {k: "bin"}>, p: number): string {
         // `!x == 2`: slips of the original author, the types do not overlap
         if (p === P.eq && e.a.k === "not" && e.b.k === "const" && typeof e.b.v === "number") return `(${this.expr(e.a, 0)} as any) ${op} ${this.expr(e.b, p + 1)}`;
-        return `${this.expr(e.a, p)} ${op} ${this.expr(e.b, p + 1)}`;
+        const [a, b] = p === P.eq ? [this.named(e.a, e.b), this.named(e.b, e.a)] : [e.a, e.b];
+        return `${this.expr(a, p)} ${op} ${this.expr(b, p + 1)}`;
     }
+}
+
+/** A comment in front of something printed at this depth. */
+export function comment(text: string | undefined, depth: number): string {
+    if (!text) return "";
+    const pad = "    ".repeat(depth), lines = [""];
+    for (const word of text.split(/\s+/)) {
+        const last = lines[lines.length - 1];
+        if (last && pad.length + 3 + last.length + word.length > 136) lines.push(word);
+        else lines[lines.length - 1] = last ? last + " " + word : word;
+    }
+    return (lines.length === 1 ? [`/** ${lines[0]} */`] : ["/**", ...lines.map(l => " * " + l), " */"]).join("\n" + pad) + "\n" + pad;
 }
 
 /** `_root.gotoAndStop()`, `_parent.nextFrame()` and calls of functions that do this. */

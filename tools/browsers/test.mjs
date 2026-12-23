@@ -34,14 +34,14 @@ const go = url => {
     leaving = true;
     return url ? page.goto(`http://localhost:4173/${url}`) : page.reload();
 };
-const ready = () => page.waitForFunction(() => window.flash?.display._root?.so, undefined, {timeout: 60000});
+const ready = () => page.waitForFunction(() => window.flash?.display._root?.saveFile, undefined, {timeout: 60000});
 const until = (f, arg, timeout = 20000) => page.waitForFunction(f, arg, {timeout}).then(() => true, () => false);
 
 /** Holds F until the game has seen it, the software rendering here takes long for a frame. */
 async function pressF() {
-    const full = await page.evaluate(() => !!flash.display._root.so.data.full);
+    const full = await page.evaluate(() => !!flash.display._root.saveFile.data.full);
     await page.keyboard.down("KeyF");
-    await until(old => !!flash.display._root.so.data.full !== old, full);
+    await until(old => !!flash.display._root.saveFile.data.full !== old, full);
     await page.keyboard.up("KeyF");
     await page.waitForTimeout(400);
 }
@@ -67,7 +67,7 @@ const shot = async file => writeFileSync(`/out/${name}-${file}.png`, Buffer.from
 /** Exit Game closes a tab that was opened by a link or a script. Browsers keep the others, there it has to stop the game and say so. */
 async function exit() {
     const leave = p => p.evaluate(() => {
-        flash.display.queueAction(flash.display.rootNode, () => flash.display._root.nooo());
+        flash.display.queueAction(flash.display.rootNode, () => flash.display._root.quitGame());
         flash.control.paused = false;
         flash.step();
     }).catch(() => {});
@@ -75,7 +75,7 @@ async function exit() {
         flash.control.paused = true;
         window.open("/?nowait");
     })]);
-    await tab.waitForFunction(() => window.flash?.display._root?.nooo, undefined, {timeout: 60000});
+    await tab.waitForFunction(() => window.flash?.display._root?.quitGame, undefined, {timeout: 60000});
     const closes = tab.waitForEvent("close", {timeout: 20000}).then(() => true, () => false);
     await leave(tab);
     check("Exit Game closes a tab opened by a link", await closes);
@@ -90,11 +90,11 @@ async function exit() {
 
 async function windowAndSaves() {
     const state = () => page.evaluate(() => ({
-        element: !!document.fullscreenElement, full: !!flash.display._root.so.data.full, scale: flash.display._root._xscale,
+        element: !!document.fullscreenElement, full: !!flash.display._root.saveFile.data.full, scale: flash.display._root._xscale,
         page: [innerWidth, innerHeight], screen: [screen.width, screen.height],
     }));
     await pressF();
-    const entered = await until(() => document.fullscreenElement && flash.display._root.so.data.full);
+    const entered = await until(() => document.fullscreenElement && flash.display._root.saveFile.data.full);
     check("F enters full screen", entered, await state());
     await page.waitForTimeout(500);
     await shot("full");
@@ -106,7 +106,7 @@ async function windowAndSaves() {
     const back = await until(() => getComputedStyle(document.querySelector("#stage")).cursor !== "none", undefined, 1500);
     check("a resting cursor disappears in full screen", moved !== "none" && hidden && back, {moved, hidden, back});
     await pressF();
-    check("F leaves it", await until(() => !document.fullscreenElement && !flash.display._root.so.data.full), await state());
+    check("F leaves it", await until(() => !document.fullscreenElement && !flash.display._root.saveFile.data.full), await state());
     await page.waitForTimeout(2500);
     check("but not in a window", await cursor() !== "none", await cursor());
     await pressF();
@@ -115,10 +115,10 @@ async function windowAndSaves() {
     await page.evaluate(() => document.exitFullscreen());
     await until(() => !document.fullscreenElement);
     await skip(110); // the game ignores a lost focus for its first 100 frames
-    check("the game follows when the browser leaves it", await until(() => !flash.display._root.so.data.full, undefined, 60000), await state());
+    check("the game follows when the browser leaves it", await until(() => !flash.display._root.saveFile.data.full, undefined, 60000), await state());
 
     // the save remembers full screen when the tab is closed in it, the page starts in its window all the same
-    await page.evaluate(() => flash.display._root.so.data.full = true);
+    await page.evaluate(() => flash.display._root.saveFile.data.full = true);
     await go();
     await until(() => window.flash || document.querySelector("#message")?.textContent === "Click to start", undefined, 60000);
     if (await page.evaluate(() => !window.flash)) await page.mouse.click(300, 300);
@@ -137,48 +137,48 @@ async function windowAndSaves() {
         flash.control.paused = true;
         run($ => $.gotoAndStop(5));
         steps(30);
-        run($ => $.men.men.pos = 5);
+        run($ => $.mainMenu.menuPages.page = 5);
         steps(60);
         // the topmost button in the middle of another one: Controls lies below the area around the paper that closes the options
         const find = (n, id) => n.id === id ? n : (n.children ?? []).reduce((r, c) => r ?? find(c, id), undefined);
         const hits = (id, below, x = 1600, y = 400) => {
-            const b = find(root.paus.__, id), inv = m => {
+            const b = find(root.pauseMenu.__, id), inv = m => {
                 const d = m[0] * m[3] - m[1] * m[2];
                 return (u, v) => [(m[3] * (u - m[4]) - m[2] * (v - m[5])) / d, (m[0] * (v - m[5]) - m[1] * (u - m[4])) / d];
             };
-            const o = find(root.paus.__, below).m;
+            const o = find(root.pauseMenu.__, below).m;
             return b.hitArea(...inv(b.m)(o[0] * x + o[2] * y + o[4], o[1] * x + o[3] * y + o[5]));
         };
         const covered = hits(1308, 1305), itself = hits(1305, 1305);
         // Back of the control options covers itself but not the grey ON for the gamepad
-        run(() => root.paus.gotoAndStop(8));
+        run(() => root.pauseMenu.gotoAndStop(8));
         steps(1);
         const back = [hits(1386, 1386, 700, 500), !hits(1386, 1309, 400, 200)].every(Boolean);
-        run(() => root.paus.gotoAndStop(5));
+        run(() => root.pauseMenu.gotoAndStop(5));
         steps(1);
-        const rows = ["bq0", "bq1", "bq2", "bq3", "r1", "r2", "r3", "r4", "r5", "r6", "wq0", "wq1", "wq2"].map(n => root.paus[n].__.children);
-        const grey = rows.every(r => r.some(b => b.hitArea) && !r.some(b => b.def?.r?.some(x => x.s & 8))) && !root.paus.r1.as;
+        const rows = ["bq0", "bq1", "bq2", "bq3", "r1", "r2", "r3", "r4", "r5", "r6", "largeSizeButton", "mediumSizeButton", "smallSizeButton"].map(n => root.pauseMenu[n].__.children);
+        const grey = rows.every(r => r.some(b => b.hitArea) && !r.some(b => b.def?.r?.some(x => x.s & 8))) && !root.pauseMenu.r1.chosenMark;
         // the keys for the detail and the window size do nothing either
-        const chosen = () => [root.so.data.qqal, root.so.data.wind, root._xscale].join(), old = chosen();
+        const chosen = () => [root.saveFile.data.qqal, root.saveFile.data.wind, root._xscale].join(), old = chosen();
         for (const code of ["KeyI", "KeyH"]) for (const type of ["keydown", "keyup"]) {
             window.dispatchEvent(new KeyboardEvent(type, {code}));
             steps(2);
         }
         const fixed = chosen() === old;
         // Delete Save
-        root.so.data.cols[5] = root.so.data.cols[6] = true;
-        run($ => $.men.men.fra = 1);
+        root.saveFile.data.cols[5] = root.saveFile.data.cols[6] = true;
+        run($ => $.mainMenu.menuPages.frame = 1);
         steps(2);
-        const before = root.itex2, secrets = () => find(root.men.__, 7266).enabled;
-        root.lockor.unshift(19);
+        const before = root.itemsFound, secrets = () => find(root.mainMenu.__, 7266).enabled;
+        root.foundSecrets.unshift(19);
         steps(1);
         const found = secrets();
-        run($ => $.men.men.pos = 2);
-        find(root.men.__, 7262).object.gotoAndStop(2);
+        run($ => $.mainMenu.menuPages.page = 2);
+        find(root.mainMenu.__, 7262).object.gotoAndStop(2);
         steps(2);
-        find(root.men.__, 1382).dispatch("release");
+        find(root.mainMenu.__, 1382).dispatch("release");
         steps(3);
-        return {covered, itself, back, grey, fixed, found, none: !secrets(), before, after: root.itex2, deleted: !root.so.data.cols.some(Boolean)};
+        return {covered, itself, back, grey, fixed, found, none: !secrets(), before, after: root.itemsFound, deleted: !root.saveFile.data.cols.some(Boolean)};
     });
     check("Controls can be clicked, detail, resolutions and window size are grey", menu.itself && !menu.covered && menu.back && menu.grey && menu.fixed, menu);
     check("View found secrets is grey without secrets", menu.found && menu.none, menu);
@@ -192,33 +192,33 @@ async function windowAndSaves() {
             for (let i = 0; i < n; i++, time += 1000 / 30) flash.step();
         };
         flash.clock.now = () => time;
-        run($ => $.men.men.pos = 3);
+        run($ => $.mainMenu.menuPages.page = 3);
         steps(60);
-        const root = display._root, {men} = root.men, {cha} = men, characters = cha.rand.length;
+        const root = display._root, {menuPages: men} = root.mainMenu, {characterPage: cha} = men, characters = cha.unlockedCharacters.length;
         // with two more characters it turns around once, also if Isaac is picked, and only then the fade begins
-        root.locker[1] = root.locker[2] = true;
+        root.unlocks[1] = root.unlocks[2] = true;
         steps(1);
-        const pick = Math.random, passed = [], angle = cha.rp;
+        const pick = Math.random, passed = [], angle = cha.angle;
         Math.random = () => 0;
-        run(() => cha.rander());
-        while (men.pos === 3 && passed.length < 100) {
+        run(() => cha.pickRandomCharacter());
+        while (men.page === 3 && passed.length < 100) {
             steps(1);
-            if (passed.at(-1) !== cha.skiner) passed.push(cha.skiner);
+            if (passed.at(-1) !== cha.chosenCharacter) passed.push(cha.chosenCharacter);
         }
         Math.random = pick;
-        const turn = {passed: passed.join(""), angle: Math.round(cha.rp - angle), dark: root.dark};
+        const turn = {passed: passed.join(""), angle: Math.round(cha.angle - angle), dark: root.darkness};
         // back to the page as it was
-        root.fader = root.undark = cha.done = root.locker[1] = root.locker[2] = false;
-        root.dark = 0;
-        men.pos = 3;
+        root.isStartingGame = root.wasDark = cha.isFinished = root.unlocks[1] = root.unlocks[2] = false;
+        root.darkness = 0;
+        men.page = 3;
         steps(1);
-        run(() => cha.rander());
+        run(() => cha.pickRandomCharacter());
         steps(1);
-        const chosen = cha.skiner;
+        const chosen = cha.chosenCharacter;
         let n = 0;
         while (display._root._currentframe !== 2 && n++ < 3000) steps(1);
         flash.clock.now = real;
-        return {turn, characters, chosen, frame: display._root._currentframe, isaac: display._root.skiner};
+        return {turn, characters, chosen, frame: display._root._currentframe, isaac: display._root.character};
     });
     check("Random turns all characters around", random.turn.passed === "123450" && Math.abs(random.turn.angle - 360) < 5, random.turn);
     check("Random with one character starts a game", random.characters === 1 && random.chosen === 0 && random.frame === 2 && random.isaac === 0, random);
@@ -226,14 +226,14 @@ async function windowAndSaves() {
 
     // progress; aloc() is what the game calls on a pause and on entering a room to prepare serial.txt
     await page.evaluate(() => {
-        const d = flash.display._root.so.data;
+        const d = flash.display._root.saveFile.data;
         d.wins = 3;
         d.deads = 12;
         d.lock[74] = true;
-        flash.display.queueAction(flash.display.rootNode, $ => $.aloc());
+        flash.display.queueAction(flash.display.rootNode, $ => $.encodeTextSave());
     });
     const progress = () => page.evaluate(() => {
-        const d = flash.display._root.so.data;
+        const d = flash.display._root.saveFile.data;
         return {wins: d.wins, deads: d.deads, unlocked: d.lock.filter(Boolean).length, cookies: document.cookie};
     });
     await skip(110); // it writes serial.txt every 100 frames
@@ -260,8 +260,8 @@ async function windowAndSaves() {
 /** In the first room, in real time. */
 async function controls() {
     const player = () => page.evaluate(() => {
-        const {a, bombs} = flash.display._root;
-        return {x: Math.round(a.player.xp * 10) / 10, tears: a.ball.filter(b => b?.s === 2 && b.xbew > 0).length, bombs, paused: !a.unpause};
+        const {room: a, bombs} = flash.display._root;
+        return {x: Math.round(a.player.positionX * 10) / 10, tears: a.things.filter(b => b?.kind === 2 && b.velocityX > 0).length, bombs, paused: !a.isRunning};
     });
     await page.evaluate(() => {
         flash.control.paused = false;
@@ -281,7 +281,7 @@ async function controls() {
             const ours = b.byteLength === size;
             return decode.call(this, b, ...a).finally(() => decoded += ours);
         };
-        flash.display._root.soundy("Choir_unlock.wav");
+        flash.display._root.playSound("Choir_unlock.wav");
         for (let i = 0; i < 100 && !decoded; i++) await new Promise(r => setTimeout(r, 50));
         Blob.prototype.arrayBuffer = read;
         AudioContext.prototype.decodeAudioData = decode;
@@ -290,15 +290,15 @@ async function controls() {
     check("a sound that can not be read is fetched again", sound.reads === 2 && sound.decoded === 1, sound);
     const start = await player();
     await page.keyboard.press("KeyD");
-    check("the shortest key press moves Isaac", await until(x => flash.display._root.a.player.xp > x + 1, start.x), {from: start.x, to: (await player()).x});
+    check("the shortest key press moves Isaac", await until(x => flash.display._root.room.player.positionX > x + 1, start.x), {from: start.x, to: (await player()).x});
     await page.waitForTimeout(500);
     const before = await player();
     await page.evaluate(() => {
         pad.axes[0] = -1;
         pad.buttons[1].value = 1;
     });
-    const shot = await until(() => flash.display._root.a.ball.some(b => b?.s === 2 && b.xbew > 0));
-    const moved = await until(x => flash.display._root.a.player.xp < x - 20, before.x);
+    const shot = await until(() => flash.display._root.room.things.some(b => b?.kind === 2 && b.velocityX > 0));
+    const moved = await until(x => flash.display._root.room.player.positionX < x - 20, before.x);
     await page.evaluate(() => {
         pad.axes[0] = pad.buttons[1].value = 0;
         pad.buttons[4].value = 1;
@@ -306,8 +306,8 @@ async function controls() {
     const bomb = await until(n => flash.display._root.bombs === n - 1, before.bombs);
     // two opposite arrow keys: the last one counts, and the first one again when the last one is released
     const shoots = async (x, y) => {
-        await page.evaluate(() => window.tears = new Set(flash.display._root.a.ball));
-        return until(([x, y]) => flash.display._root.a.ball.some(b => b?.s === 2 && !tears.has(b) && b.xbew * x + b.ybew * y > 3), [x, y], 8000);
+        await page.evaluate(() => window.tears = new Set(flash.display._root.room.things));
+        return until(([x, y]) => flash.display._root.room.things.some(b => b?.kind === 2 && !tears.has(b) && b.velocityX * x + b.velocityY * y > 3), [x, y], 8000);
     };
     const arrows = [];
     await page.keyboard.down("ArrowLeft");
@@ -327,41 +327,41 @@ async function controls() {
         pad.buttons[4].value = 0;
         pad.buttons[9].value = 1;
     });
-    const pause = await until(() => !flash.display._root.a.unpause);
+    const pause = await until(() => !flash.display._root.room.isRunning);
     await page.evaluate(() => pad.buttons[9].value = 0);
     await page.waitForTimeout(600);
     await page.evaluate(() => pad.buttons[9].value = 1);
-    const back = await until(() => flash.display._root.a.unpause);
+    const back = await until(() => flash.display._root.room.isRunning);
     await page.evaluate(() => pad.buttons[9].value = 0);
     check("gamepad: move, shoot, bomb, pause and back", shot && moved && bomb && pause && back, {shot, moved, bomb, pause, back});
     const speedAt = async x => {
         const frame = await page.evaluate(x => {
-            Object.assign(flash.display._root.a.player, {xp: 150, yp: 280});
+            Object.assign(flash.display._root.room.player, {positionX: 150, positionY: 280});
             pad.axes[0] = x;
             return flash.stats.frames;
         }, x);
         await until(n => flash.stats.frames > n + 14, frame);
-        return page.evaluate(() => Math.round(Math.abs(flash.display._root.a.player.xbew) * 100) / 100);
+        return page.evaluate(() => Math.round(Math.abs(flash.display._root.room.player.velocityX) * 100) / 100);
     };
     const pace = {half: await speedAt(0.5), almost: await speedAt(0.88), full: await speedAt(1)};
     await page.evaluate(() => pad.axes[0] = 0);
     check("the stick sets the speed", pace.half > 2 && pace.half < pace.full * 0.7 && Math.abs(pace.full - pace.almost) < 0.3, pace);
     // the window about something new: the room goes on below it, Start closes it and does not pause
     const room = await page.evaluate(() => {
-        const {a, locker} = flash.display._root;
-        locker[60] = true;
-        return a.fra;
+        const {room: a, unlocks} = flash.display._root;
+        unlocks[60] = true;
+        return a.roomFrame;
     });
-    const below = await until(n => flash.display._root.unl._currentframe > 12 && flash.display._root.a.fra > n + 10, room);
+    const below = await until(n => flash.display._root.unlockWindow._currentframe > 12 && flash.display._root.room.roomFrame > n + 10, room);
     await page.evaluate(() => pad.buttons[9].value = 1);
-    const closed = await until(() => flash.display._root.unl._currentframe > 80 || flash.display._root.unl._currentframe === 1, undefined, 1500);
+    const closed = await until(() => flash.display._root.unlockWindow._currentframe > 80 || flash.display._root.unlockWindow._currentframe === 1, undefined, 1500);
     await page.waitForTimeout(300);
     const goesOn = await page.evaluate(() => {
-        const {a, locker, ulocker, lockor} = flash.display._root;
+        const {room: a, unlocks, announcedUnlocks, foundSecrets} = flash.display._root;
         pad.buttons[9].value = 0;
-        locker[60] = ulocker[60] = undefined;
-        lockor.shift();
-        return !!a.unpause;
+        unlocks[60] = announcedUnlocks[60] = undefined;
+        foundSecrets.shift();
+        return !!a.isRunning;
     });
     check("a new unlock does not stop the game, Start closes it", below && closed && goesOn, {below, closed, goesOn});
     // the screen in front of a boss: a button that was down before does not skip it, a new press does
@@ -369,7 +369,7 @@ async function controls() {
         pad.buttons[3].value = 1;
         flash.display.queueAction(flash.display.rootNode, $ => $.gotoAndStop(3));
     });
-    const stays = await until(() => flash.display._root._currentframe === 3 && flash.display._root.d._currentframe > 15);
+    const stays = await until(() => flash.display._root._currentframe === 3 && flash.display._root.cutscene._currentframe > 15);
     await page.evaluate(() => pad.buttons[0].value = 1);
     const skipped = await until(() => flash.display._root._currentframe === 2, undefined, 3000);
     await page.evaluate(() => pad.buttons[0].value = pad.buttons[3].value = 0);
@@ -393,7 +393,7 @@ async function menus() {
             for (const c of n.children ?? []) look(c);
         };
         look(display.rootNode);
-        return `${root._currentframe}/${root._currentframe === 5 && root.paus._currentframe === 1 ? `p${root.men.men.pos ?? -1}` : root.paus?._currentframe} ${found}`;
+        return `${root._currentframe}/${root._currentframe === 5 && root.pauseMenu._currentframe === 1 ? `p${root.mainMenu.menuPages.page ?? -1}` : root.pauseMenu?._currentframe} ${found}`;
     });
     const steps = [];
     /** Presses the buttons one after the other; `expected` is the state after each of them. */
@@ -421,7 +421,7 @@ async function menus() {
             clock.now = () => bot() + passed;
         };
     });
-    await until(() => flash.display._root._currentframe === 2 && flash.display._root.a.fra > 5);
+    await until(() => flash.display._root._currentframe === 2 && flash.display._root.room.roomFrame > 5);
     const pause = await press([["start", "2/2 850"], ["up", "2/2 1056"], ["A", "2/5 b0"], ["down", "2/5 b1"], ["right", "2/5 b2"], ["down", "2/5 1305"],
         ["A", "2/8 b3"], ["B", "2/5 1305"], ["B", "2/2 1056"], ["B", "2/1 "], ["start", "2/2 850"], ["left", "2/2 853"], ["A", "2/6 1379"], ["left", "2/6 1376"]]);
     check("gamepad: the pause and its options", pause, steps);
@@ -430,13 +430,14 @@ async function menus() {
         ["left", "5/p-1 7099"], ["A", "5/p1 7168"], ["B", "5/p-1 7099"]]);
     // with some secrets the way to them is open
     const secrets = () => page.evaluate(() => {
-        const {lockor, men, unl2} = flash.display._root;
-        return `${men.men.ax} ${lockor[men.men.ax] === unl2.d?._currentframe}`;
+        const {foundSecrets, mainMenu, secretViewer} = flash.display._root;
+        const i = mainMenu.menuPages.secretIndex;
+        return `${i} ${foundSecrets[i] === secretViewer.sprite?._currentframe}`;
     }), seen = [];
     // the first one is Magdalene, the original shows the last unlock of the session in place of her
     const unlocked = await page.evaluate(() => {
-        flash.display._root.lockor.push(19, 1, 27);
-        return flash.display._root.unlll;
+        flash.display._root.foundSecrets.push(19, 1, 27);
+        return flash.display._root.shownUnlock;
     });
     const opens = await press([["A", "5/p1 7266"], ["A", "5/p1 7282"]]);
     seen.push(await secrets());
@@ -445,13 +446,13 @@ async function menus() {
         seen.push(await secrets());
     }
     await press([["B", "5/p1 7266"], ["A", "5/p1 7282"], ["A", "5/p1 7266"], ["B", "5/p-1 7099"]]);
-    await page.evaluate(() => flash.display._root.lockor.length = 0);
+    await page.evaluate(() => flash.display._root.foundSecrets.length = 0);
     check("gamepad: the found secrets", opens && !steps.length && seen.join() === "0 true,1 true,2 true,0 true,2 true" && unlocked > 1, {steps, seen, unlocked});
     // on a larger screen the game has another scale in full screen, the buttons have to stay in reach and the choice at its place
     const resolution = await page.evaluate(() => {
-        const {_root} = flash.display, old = _root.res;
+        const {_root} = flash.display, old = _root.resolution;
         // 1280×800, the game has chosen another one for the screen here
-        _root.res = 4;
+        _root.resolution = 4;
         return old;
     });
     const scale = () => page.evaluate(() => flash.display._root._xscale), scales = [await scale()];
@@ -464,11 +465,11 @@ async function menus() {
     await until(() => flash.display._root._xscale < 130, undefined, 3000);
     scales.push(await scale());
     const window = await press([["B", "5/p-1 7100"], ["left", "5/p-1 7099"]]);
-    await page.evaluate(old => flash.display._root.res = old, resolution);
+    await page.evaluate(old => flash.display._root.resolution = old, resolution);
     check("gamepad: the menu in full screen", full && back && window && scales[1] > 130 && scales[0] === scales[2], {steps, scales});
     // the way to another page, calculated for displays of several rates
     const ways = await page.evaluate(async () => {
-        const {advance, control, display} = flash, {tween, _root} = display, clip = _root.men.men, node = clip.__, found = [];
+        const {advance, control, display} = flash, {tween, _root} = display, clip = _root.mainMenu.menuPages, node = clip.__, found = [];
         const picture = () => new Promise(requestAnimationFrame);
         control.paused = true;
         await picture();
@@ -483,10 +484,10 @@ async function menus() {
                 [tween.on, tween.k] = [false, 1];
                 at.push([m[4] / 20, m[5] / 20]);
             };
-            clip.pos = from;
+            clip.page = from;
             for (let i = 0; i < hz * 2; i++) show();
             at.splice(0, at.length - 1);
-            clip.pos = to;
+            clip.page = to;
             for (let i = 0; i < hz; i++) show();
             const steps = at.slice(1).map((p, i) => Math.hypot(p[0] - at[i][0], p[1] - at[i][1])), way = Math.hypot(at[hz][0] - at[0][0], at[hz][1] - at[0][1]);
             found.push({
@@ -497,7 +498,7 @@ async function menus() {
                 rest: Math.hypot(at[hz][0] - clip._x, at[hz][1] - clip._y),
             });
         }
-        clip.pos = -1;
+        clip.page = -1;
         // the loop forgets the times that were made up
         await picture();
         await picture();
@@ -507,9 +508,9 @@ async function menus() {
     check("the pages of the menu glide at the rate of the display", ways.every(w => w.way > 300 && w.step < 0.08 && w.change < 0.04 && w.rest < 3),
         ways.map(w => `${w.hz} Hz to ${w.to}: ${w.way} px, step ${w.step.toFixed(3)}, change ${w.change.toFixed(3)}, rest ${w.rest.toFixed(1)}`));
     const characters = await press([["up", "5/p-1 7084"], ["A", "5/p3 7164"], ["up", "5/p3 b5"], ["down", "5/p3 7164"], ["down", "5/p3 7157"], ["up", "5/p3 7164"]]);
-    const turned = await page.evaluate(() => flash.display._root.men.men.cha.skiner);
+    const turned = await page.evaluate(() => flash.display._root.mainMenu.menuPages.characterPage.chosenCharacter);
     await press([["right", "5/p3 7164"]]);
-    const turns = await page.evaluate(n => flash.display._root.men.men.cha.skiner === n + 1, turned);
+    const turns = await page.evaluate(n => flash.display._root.mainMenu.menuPages.characterPage.chosenCharacter === n + 1, turned);
     await press([["left", "5/p3 7164"]]);
     // the mouse takes over and the gamepad again
     await page.mouse.move(300, 200);
@@ -530,15 +531,15 @@ async function menus() {
     await page.screenshot({path: `/out/${name}-menu.png`});
     // nobody but Isaac is there in a new save, and on a slow machine the character may have turned further
     const last = await page.evaluate(() => {
-        const {cha} = flash.display._root.men.men, last = cha.skiner;
-        cha.skiner = 0;
+        const {characterPage: cha} = flash.display._root.mainMenu.menuPages, last = cha.chosenCharacter;
+        cha.chosenCharacter = 0;
         return last;
     });
     await frames(3);
     await page.evaluate(() => pad.buttons[0].value = 1);
-    const starts = await until(() => flash.display._root._currentframe === 2 && flash.display._root.a?.fra > 5, undefined, 20000);
+    const starts = await until(() => flash.display._root._currentframe === 2 && flash.display._root.room?.roomFrame > 5, undefined, 20000);
     const shoots = await page.evaluate(() => {
-        const shot = flash.display._root.a?.ball.some(b => b?.s === 2);
+        const shot = flash.display._root.room?.things.some(b => b?.kind === 2);
         pad.buttons[0].value = 0;
         stopClock();
         return shot;
@@ -596,11 +597,11 @@ try {
     check("plays the intro", speed.fps > 0, speed);
 
     // real key presses up to the menu
-    for (let i = 0; i < 12 && !await page.evaluate(() => /men/.test(Object.keys(flash.display._root).join()) && flash.display._root.men); i++) {
+    for (let i = 0; i < 12 && !await page.evaluate(() => flash.display._root.mainMenu); i++) {
         await page.keyboard.press("Space", {delay: 250});
         await page.waitForTimeout(600);
     }
-    check("Space leads to the menu", await until(() => flash.display._root.men), await page.evaluate(() => flash.display._root._currentframe));
+    check("Space leads to the menu", await until(() => flash.display._root.mainMenu), await page.evaluate(() => flash.display._root._currentframe));
 
     if (!mute) await windowAndSaves();
 

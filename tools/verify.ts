@@ -6,6 +6,9 @@ import {parse} from "acorn";
 import type {Fn, Ins} from "./avm1/disasm.ts";
 import {disassemble} from "./avm1/disasm.ts";
 import {compare} from "./avm1/verify.ts";
+import {GAME, problems} from "./names/index.ts";
+import {oldNames} from "./names/outside.ts";
+import {met, restore, restoreParameters} from "./names/restore.ts";
 
 // The work is split between processes: `verify.ts` starts SHARDS copies of itself.
 const SHARDS = 9;
@@ -24,8 +27,10 @@ if (shard < 0) {
         process.stdout.write(t.slice(0, at));
         t.slice(at + 6).trim().split(" ").forEach((n, i) => sum[i] += Number(n));
     }
-    console.log(`${sum[0]} bodies, ${sum[1]} paths, ${(sum[3] / sum[2] * 100).toFixed(2)}% of ${sum[2]} instructions and ${(sum[6] / sum[5] * 100).toFixed(2)}% of ${sum[5]} branch directions executed (${sum[7]} of them only in loose runs), ${sum[4]} mismatches`);
-    process.exit(sum[4] ? 1 : 0);
+    if (sum[0]) console.log(`${sum[0]} bodies, ${sum[1]} paths, ${(sum[3] / sum[2] * 100).toFixed(2)}% of ${sum[2]} instructions and ${(sum[6] / sum[5] * 100).toFixed(2)}% of ${sum[5]} branch directions executed (${sum[7]} of them only in loose runs), ${sum[4]} mismatches`);
+    const old = oldNames();
+    for (const o of old) console.log(`OLD NAME ${o}`);
+    process.exit(sum[4] || old.length ? 1 : 0);
 }
 
 const root = new URL("..", import.meta.url).pathname;
@@ -43,6 +48,18 @@ function load(file: string): any {
 const key = (p: any) => String(p.key.name ?? p.key.value);
 const prop = (o: any, k: string) => o?.properties.find((p: any) => key(p) === k)?.value;
 const files = {root: load("root.ts"), game: load("game.ts"), clips: load("clips.ts"), buttons: load("buttons.ts")};
+// everything below compares the names of the original
+try {
+    restore(files.root, 0);
+    restore(files.game, GAME);
+    for (const p of files.clips.properties) restore(p.value, Number(key(p)));
+    restore(files.buttons, -1);
+} catch (e) {
+    // a name that is not in the dictionary, each of the processes finds the same one
+    if (shard === 0) console.log(`FAIL names: ${(e as Error).message}`);
+    console.log(`TOTAL 0 0 0 0 ${shard === 0 ? 1 : 0} 0 0 0`);
+    process.exit();
+}
 
 let turn = 0;
 let bodies = 0, runs = 0, instructions = 0, covered = 0, failures = 0, edges = 0, edgesCovered = 0, loose = 0;
@@ -90,6 +107,7 @@ function check(name: string, code: Ins[], fn: Fn | undefined, node: any, outer: 
         console.log(`FAIL ${name}: ${nested.length} functions in bytecode, ${nodes.length} in the script`);
         return;
     }
+    if (fn && nested.length) restoreParameters(node, fn.params.map(p => p.name));
     nested.forEach((f, i) => check(`${name}/${f.name || "<anonymous>"}`, f.body, f, nodes[i], [...outer, own]));
 }
 
@@ -114,4 +132,8 @@ current = "";
 for (const [id, list] of Object.entries<any[]>(actions.buttons)) list.forEach((b, i) =>
     check(`button ${id}/${i}`, disassemble(Buffer.from(b.code, "hex")), undefined, prop(prop(files.buttons, id).elements[i], "run"), []));
 
+if (shard === 0) for (const p of problems(met)) {
+    failures++;
+    console.log(`FAIL dictionary: ${p}`);
+}
 console.log(`TOTAL ${bodies} ${runs} ${instructions} ${covered} ${failures} ${edges} ${edgesCovered} ${loose}`);

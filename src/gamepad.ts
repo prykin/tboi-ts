@@ -102,14 +102,14 @@ function press(button: string, id: number): void {
         if (!shoots || unlockShown() > READ) closeUnlock();
     } else if (menuOpen()) {
         // Start ends the pause, that is a key of the game
-        if (id === START && _root._currentframe === 2 && _root.paus._currentframe !== 3) return;
+        if (id === START && _root._currentframe === 2 && _root.pauseMenu._currentframe !== 3) return;
         used.add(button);
         menuPress(id === A ? "ok" : id === B ? "back" : id === X ? "x" : id === Y ? "y" : "start");
     }
 }
 
 export function pollGamepads(): void {
-    const now = new Set<number>(), data = _root.so?.data, french = !!data?.frog;
+    const now = new Set<number>(), data = _root.saveFile?.data, french = !!data?.frog;
     // the options of the game can swap the hands and switch to a French keyboard
     const letters = french ? ZQSD : WASD, move = data?.left ? ARROWS : letters, shoot = data?.left ? letters : ARROWS;
     const pressed = new Set<string>();

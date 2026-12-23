@@ -2,7 +2,7 @@
 // Run in the console of the dev server: (await import("/tools/bot.ts")).start(seed)
 const f = () => (window as any).flash;
 const root = () => f().display._root;
-const game = () => root().a;
+const game = () => root().room;
 
 const held = new Set<number>();
 function key(code: number, down: boolean): void {
@@ -10,6 +10,9 @@ function key(code: number, down: boolean): void {
     if (down) held.add(code); else held.delete(code);
     window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {keyCode: code, key: code === 32 ? " " : code === 27 ? "Escape" : "x"} as any));
 }
+
+/** Lists of `_root` with the items that the game can still give. */
+const ITEM_POOL = /^(?!trinket).*Pool$/;
 
 export const errors: string[] = [];
 const consoleError = console.error;
@@ -72,7 +75,7 @@ export async function start(s = 1): Promise<number> {
     return root()._currentframe;
 }
 
-export const isEnemy = (b: any) => b && b !== game().player && b.s > 9 && b.hp > 0 && !b.dones && b._parent;
+export const isEnemy = (b: any) => b && b !== game().player && b.kind > 9 && b.hp > 0 && !b.isEnding && b._parent;
 
 const log: any[] = [];
 /** Clears rooms and walks through doors; returns a summary. */
@@ -88,20 +91,20 @@ export async function play(frames: number, options: {god?: boolean; shot?: (n: n
             continue;
         }
         if (options.god) {
-            p.hp = p.mhp;
+            p.hp = p.maxHp;
             root().hud && (root().dam = 20);
         }
-        if (root().lev !== room) {
-            log.push([i, room = root().lev, root().chaps, g.ball.length]);
+        if (root().currentRoom !== room) {
+            log.push([i, room = root().currentRoom, root().floorNumber, g.things.length]);
             visited.add(room);
             since = i;
             target = undefined;
         }
-        const enemies = (g.ball as any[]).filter(isEnemy);
+        const enemies = (g.things as any[]).filter(isEnemy);
         let dx = 0, dy = 0, ax = 0, ay = 0;
         if (enemies.length && i - since < 1500) {
-            const e = enemies.reduce((a, b) => Math.hypot(a.xp - p.xp, a.yp - p.yp) < Math.hypot(b.xp - p.xp, b.yp - p.yp) ? a : b);
-            const ex = e.xp - p.xp, ey = e.yp - p.yp;
+            const e = enemies.reduce((a, b) => Math.hypot(a.positionX - p.positionX, a.positionY - p.positionY) < Math.hypot(b.positionX - p.positionX, b.positionY - p.positionY) ? a : b);
+            const ex = e.positionX - p.positionX, ey = e.positionY - p.positionY;
             if (Math.abs(ex) > Math.abs(ey)) {
                 ax = Math.sign(ex);
                 dy = Math.abs(ey) > 12 ? Math.sign(ey) : 0;
@@ -119,25 +122,25 @@ export async function play(frames: number, options: {god?: boolean; shot?: (n: n
             }
             if (options.god && stuck > 400) e.hp = Math.min(e.hp, 1);
             if (options.god && stuck > 600 && stuck % 50 === 0) {
-                p.xp = Math.max(80, Math.min(560, e.xp + (trueRandom() - 0.5) * 300));
-                p.yp = e.yp;
+                p.positionX = Math.max(80, Math.min(560, e.positionX + (trueRandom() - 0.5) * 300));
+                p.positionY = e.positionY;
             }
         } else {
             if (!target || i % 240 === 0) {
-                const open = (g.door as any[]).filter(d => d._visible && !d.govo);
-                const fresh = open.filter(d => !visited.has(d.gol));
+                const open = (g.doors as any[]).filter(d => d._visible && !d.leadsToSecret);
+                const fresh = open.filter(d => !visited.has(d.targetRoom));
                 target = (fresh.length ? fresh : open)[Math.floor(trueRandom() * (fresh.length || open.length))];
             }
             if (target) {
                 const vertical = Math.abs(target._x - 320) < 100, tx = target._x, ty = target._y;
-                dx = Math.abs(tx - p.xp) > 6 ? Math.sign(tx - p.xp) : 0;
-                dy = Math.abs(ty - p.yp) > 6 ? Math.sign(ty - p.yp) : 0;
+                dx = Math.abs(tx - p.positionX) > 6 ? Math.sign(tx - p.positionX) : 0;
+                dy = Math.abs(ty - p.positionY) > 6 ? Math.sign(ty - p.positionY) : 0;
                 // line up with the door first, then walk through it
                 if (vertical) dy = dx ? 0 : Math.sign(ty - 280);
                 else dx = dy ? 0 : Math.sign(tx - 320);
                 if (options.god && i % 200 === 100) {
-                    p.xp = vertical ? tx : tx + Math.sign(320 - tx) * 50;
-                    p.yp = vertical ? ty + Math.sign(280 - ty) * 50 : ty;
+                    p.positionX = vertical ? tx : tx + Math.sign(320 - tx) * 50;
+                    p.positionY = vertical ? ty + Math.sign(280 - ty) * 50 : ty;
                 }
                 if (i % 200 > 170) {
                     dx = Math.sign(trueRandom() - 0.5);
@@ -163,7 +166,7 @@ export async function play(frames: number, options: {god?: boolean; shot?: (n: n
     }
     for (const k of [...held]) key(k, false);
     return {
-        frame: root()._currentframe, chapter: root().chaps, room: root().lev, visited: [...visited], errors: errors.length, log: log.slice(-30),
+        frame: root()._currentframe, chapter: root().floorNumber, room: root().currentRoom, visited: [...visited], errors: errors.length, log: log.slice(-30),
         msPerFrame: +(total / frames).toFixed(2), slowest: +slowest.toFixed(1), seconds: +((performance.now() - began) / 1000).toFixed(1),
         clips: f().display.runningClips(), heap: Math.round(((performance as any).memory?.usedJSHeapSize ?? 0) / 1e6), hp: game()?.player?.hp,
     };
@@ -178,10 +181,10 @@ function script(run: () => void): void {
 
 export async function level(chapter: number, alternative = false): Promise<void> {
     script(() => {
-        root().chaps = chapter - 1;
+        root().floorNumber = chapter - 1;
         // the Cathedral instead of Sheol
-        root().heaven = alternative ? 2 : 0;
-        game()?.newstart(false);
+        root().heavenlyLight = alternative ? 2 : 0;
+        game()?.startNextFloor(false);
     });
     for (let i = 0; i < 60 && (root()._currentframe !== 2 || !game()?.player); i++) await press(32, 3, 20);
     step(40);
@@ -189,9 +192,9 @@ export async function level(chapter: number, alternative = false): Promise<void>
 
 export function enter(room: number): void {
     script(() => {
-        game()?.invp();
-        game()?.moveon();
-        root().lev = room;
+        game()?.hidePlayerThings();
+        game()?.leaveRoom();
+        root().currentRoom = room;
         root().gotoAndStop("reset");
     });
     step(2);
@@ -202,7 +205,7 @@ export async function tour(chapters: number[], options: {frames?: number; altern
     const report: any[] = [];
     for (const c of chapters) {
         await level(c, options.alternative);
-        if (!game()?.ups) {
+        if (!game()?.itemCounts) {
             report.push({chapter: c, failed: root()._currentframe});
             continue;
         }
@@ -211,12 +214,12 @@ export async function tour(chapters: number[], options: {frames?: number; altern
             const n = 1 + Math.floor(Math.random() * 190);
             items.push(n);
             script(() => {
-                if (game()) game().ups[n] = root().ups[n] = 1;
+                if (game()) game().itemCounts[n] = root().itemCounts[n] = 1;
                 // the game takes items out of its pools too, and loops forever once a pool has only owned ones
-                for (const k of Object.keys(root())) if (/^ittt\d*$/.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== n);
+                for (const k of Object.keys(root())) if (ITEM_POOL.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== n);
             });
         }
-        const rooms = Object.keys(root().levz ?? []).map(Number).filter(n => n > 0 && root().levz[n]);
+        const rooms = Object.keys(root().roomLayouts ?? []).map(Number).filter(n => n > 0 && root().roomLayouts[n]);
         const before = errors.length;
         let worst = 0;
         for (const r of rooms) {
@@ -228,9 +231,105 @@ export async function tour(chapters: number[], options: {frames?: number; altern
             const x = await play(options.frames ?? 300, {god: true});
             worst = Math.max(worst, x.slowest);
         }
-        report.push({chapter: root().chaps, rooms: rooms.length, items, boss: root().bosss, errors: errors.length - before, worst, frame: root()._currentframe});
+        report.push({chapter: root().floorNumber, rooms: rooms.length, items, boss: root().bossNumber, errors: errors.length - before, worst, frame: root()._currentframe});
     }
     return report;
+}
+
+/**
+ * Plays the same game each time and returns a checksum of everything on the screen for each room: two versions of the logic that are meant to
+ * do the same have to give the same list. Open the page with `?nowait&paused` and call it first.
+ */
+export async function trace(chapters: [number, boolean][], frames = 150, s = 1, notes?: (list: string[]) => void): Promise<string[]> {
+    const {display, control, clock} = f(), list: string[] = [];
+    if (location.hostname !== "test.localhost") throw new Error("This deletes the saves, open http://test.localhost:5173/?nowait&paused");
+    window.addEventListener("pagehide", () => localStorage.clear());
+    if (localStorage.length) throw new Error("There were saves when the page was opened, now it can be reloaded");
+    clock.now = () => 1e5;
+    takeOver(s);
+    // the game waits for the end of sounds, they have to go by the time of the bot too
+    await f().audio.suspend();
+    Object.defineProperty(f().audio, "currentTime", {get: () => time / 1000});
+    Object.defineProperty(f().audio, "state", {get: () => "suspended"});
+    performance.now = () => time;
+    const draw = Math.random;
+    let sum = 0, draws = 0, dice = s;
+    Math.random = () => {
+        draws++;
+        return draw();
+    };
+    const words = new Uint32Array(2), number = new Float64Array(words.buffer);
+    const add = (v: number) => {
+        // -0 and the many kinds of NaN are not a difference
+        const x = v + 0;
+        number[0] = x === x ? x : 12345;
+        for (const w of words) sum = Math.imul(sum ^ w, 0x01000193) >>> 0;
+    };
+    const look = (n: any) => {
+        add(n.id);
+        add(n.visible ? 1 : 0);
+        for (const v of n.m) add(v);
+        for (const v of n.cx) add(v);
+        if (n.frame) add(n.frame);
+        for (const c of n.children ?? []) look(c);
+    };
+    // not Math.random: the game must not get other numbers because of the bot
+    const roll = (n: number) => (dice = Math.imul(dice ^ dice >>> 15, 0x2c1b3c6d) + 0x9e3779b9 >>> 0) % n;
+    const run = (n: number) => {
+        for (let i = 0; i < n; i++) {
+            if (i % 9 === 0) for (const k of [65, 68, 83, 87, 37, 38, 39, 40]) key(k, roll(3) === 0);
+            if (i % 50 === 20) key(32, true);
+            if (i % 50 === 24) key(32, false);
+            if (i % 70 === 40) key(69, true);
+            if (i % 70 === 44) key(69, false);
+            const p = game()?.player;
+            // a third of the rooms with an Isaac who can not die, but he is hurt
+            if (p && list.length % 3) p.hp = Math.max(p.hp, 2);
+            // something always dies
+            if (p && i === frames - 50) for (const b of game().things) if (isEnemy(b)) b.hp = Math.min(b.hp, 1);
+            if (p && i === frames - 30) for (const b of game().things) if (isEnemy(b)) b.hp = 0;
+            step();
+            look(display.rootNode);
+            add(draws);
+        }
+        for (const k of [...held]) key(k, false);
+    };
+    const note = (what: string) => {
+        list.push(`${what}: ${sum.toString(16)} ${draws}`);
+        notes?.(list);
+    };
+    control.paused = true;
+    for (let i = 0; i < 40 && root()._currentframe !== 2; i++) {
+        await press(32, 3, 30);
+        look(display.rootNode);
+    }
+    note("start");
+    for (const [chapter, alternative] of chapters) {
+        await level(chapter, alternative);
+        if (!game()?.itemCounts) {
+            note(`${chapter}: no room`);
+            continue;
+        }
+        script(() => {
+            for (let i = 0; i < 4; i++) {
+                const n = 1 + roll(197);
+                game().itemCounts[n] = root().itemCounts[n] = 1;
+                for (const k of Object.keys(root())) if (ITEM_POOL.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== n);
+            }
+            root().activeItem = 33 + roll(150);
+            root().itemCharge = 100;
+            root().bombs = root().keys = root().coins = 20;
+        });
+        for (const r of Object.keys(root().roomLayouts ?? []).map(Number).filter(n => n > 0 && root().roomLayouts[n])) {
+            if (root()._currentframe !== 2) break;
+            enter(r);
+            run(frames);
+            note(`${chapter}${alternative ? "b" : ""}/${r}`);
+            await breathe();
+        }
+    }
+    note(`end, ${errors.length} errors`);
+    return list;
 }
 
 /** Time of the made up display, it must not go back. */
@@ -243,13 +342,13 @@ let displayTime = 1e6;
  */
 export async function shake(pictures = 1200, hz = 120): Promise<any> {
     const {display, stats, control, advance} = f(), {tween} = display;
-    const rooms = Object.keys(root().levz).map(Number).filter(n => n > 0 && root().levz[n]);
+    const rooms = Object.keys(root().roomLayouts).map(Number).filter(n => n > 0 && root().roomLayouts[n]);
     for (const r of rooms) {
         enter(r);
         step(30);
-        if ((game()?.ball ?? []).filter(isEnemy).length > 2) break;
+        if ((game()?.things ?? []).filter(isEnemy).length > 2) break;
     }
-    const enemies = game().ball.filter(isEnemy).length;
+    const enemies = game().things.filter(isEnemy).length;
     // The last true positions of every object of the room, in twips. Frames ahead of their time cut the way of the picture short, so after
     // several of them in a row it can still be on its way to a place where the object has been for a while.
     const ways = new Map<any, [number, number][]>(), wrong: Record<string, {n: number; px: number; first: string}> = {};
@@ -275,7 +374,7 @@ export async function shake(pictures = 1200, hz = 120): Promise<any> {
     for (let i = 0; i < pictures; i++) {
         const g = game(), p = g?.player;
         if (!p || root()._currentframe !== 2) break;
-        p.hp = p.mhp;
+        p.hp = p.maxHp;
         if (i === change) {
             side = 1 - side;
             for (const [k, on] of [[65, !side], [68, side], [37, !side], [39, side]] as const) key(k, !!on);
@@ -298,17 +397,17 @@ export async function shake(pictures = 1200, hz = 120): Promise<any> {
                 const values = points.map(q => q[a]);
                 return Math.max(Math.min(...values) - m[4 + a], m[4 + a] - Math.max(...values), 0);
             })) / 20;
-            const who = n === p.__ ? "Isaac" : n.object?.s === 2 ? "tears" : isEnemy(n.object) ? "enemies" : "others";
+            const who = n === p.__ ? "Isaac" : n.object?.kind === 2 ? "tears" : isEnemy(n.object) ? "enemies" : "others";
             const text = (q: any) => `${(q[4] / 20).toFixed(1)},${(q[5] / 20).toFixed(1)}`;
             const note = (what: string, px: number, pair = "") => {
                 if (px < 0.25) return;
-                const e = wrong[`${who} ${what}`] ??= {n: 0, px: 0, first: `kind ${n.object?.s}, picture ${i}, shown ${text(m)}, was ${w.map(q => text([0, 0, 0, 0, ...q])).join(" ")}, lead ${n.lead ? text(n.lead) : "-"}`};
+                const e = wrong[`${who} ${what}`] ??= {n: 0, px: 0, first: `kind ${n.object?.kind}, picture ${i}, shown ${text(m)}, was ${w.map(q => text([0, 0, 0, 0, ...q])).join(" ")}, lead ${n.lead ? text(n.lead) : "-"}`};
                 e.n++;
                 e.px = Math.max(e.px, Math.round(px * 10) / 10);
             };
             note("strayed", outside(w));
             // tears fall to the floor, they never rise from it
-            const d = n.object?.s === 2 && n.object.d?.__;
+            const d = n.object?.kind === 2 && n.object.sprite?.__;
             if (d) note("rose", Math.max(0, (d.shownMatrix()[5] - d.m[5]) / 20 - 8));
             if (old) note("jumped", outside([old.at, old.to, [to[4], to[5]]]));
         }
@@ -344,7 +443,7 @@ export function fade(): {before: number; darkest: number; after: number; step: n
     for (let i = 0; i < 90; i++) go();
     render(1);
     const shown = [bright()];
-    display.queueAction(root().__, ($: any) => $.darky(120));
+    display.queueAction(root().__, ($: any) => $.fadeScreen(120));
     for (let i = 0; i < 70; i++) {
         go();
         for (let k = 1; k <= 4; k++) {
@@ -426,11 +525,11 @@ function figures(pictures: number, hz: number, each: (picture: number) => void, 
             const list = parts(n, still).slice(0, 14), way = ways.get(n);
             tween.on = false;
             // tears splash and grow, what is outside of the room is not a figure
-            if (!list.length || !way || n.object?.s === 2 || n.object?.s === undefined && !n.object?.nam && n.depth > 0 && around(list)[2] < 0) continue;
+            if (!list.length || !way || n.object?.kind === 2 || n.object?.kind === undefined && !n.object?.name && n.depth > 0 && around(list)[2] < 0) continue;
             checked++;
             const note = (what: string, px: number, pair = "") => {
                 if (px < 1) return;
-                const e = wrong[`kind ${n.object?.s ?? n.object?.nam ?? n.id} ${what}`] ??= {n: 0, px: 0, first: `${scene} ${i} at ${n.depth} ${pair}`};
+                const e = wrong[`kind ${n.object?.kind ?? n.object?.name ?? n.id} ${what}`] ??= {n: 0, px: 0, first: `${scene} ${i} at ${n.depth} ${pair}`};
                 e.n++;
                 e.px = Math.max(e.px, Math.round(px * 10) / 10);
             };
@@ -468,26 +567,26 @@ export async function parade(kinds = KINDS, hz = 120, seen?: (kind: number, pict
     for (const kind of kinds) {
         seed(kind);
         if (kind % 10 === 0 || !game()?.player) await level(1);
-        for (const b of game().ball) if (b && b !== game().player && b.s > 1) b.done = true;
+        for (const b of game().things) if (b && b !== game().player && b.kind > 1) b.isFinished = true;
         step(4);
         let enemy: any;
-        script(() => enemy = game().create(250, 240, 0, 0, 0, 0, kind));
+        script(() => enemy = game().createThing(250, 240, 0, 0, 0, 0, kind));
         if (!enemy?._parent) {
             missing.push(kind);
             continue;
         }
         step(2);
         scene = `kind ${kind} picture`;
-        const second = hz, all = () => (game()?.ball ?? []).filter((b: any) => b && b !== game().player && b.s > 9 && b._parent);
+        const second = hz, all = () => (game()?.things ?? []).filter((b: any) => b && b !== game().player && b.kind > 9 && b._parent);
         checked += figures(second * 6, hz, i => {
             const p = game().player;
-            p.hp = p.mhp;
-            if (i === 0) [p.xp, p.yp] = [480, 380];
+            p.hp = p.maxHp;
+            if (i === 0) [p.positionX, p.positionY] = [480, 380];
             if (i % (second / 4) || i < 2 * second) return;
             // hurt four times in a second, for the last two seconds until everything is dead
-            for (const e of all()) f().display.queueAction(e.__, () => game()?.hurt(e, i < 4 * second ? 1 : 1e4));
+            for (const e of all()) f().display.queueAction(e.__, () => game()?.hurtThing(e, i < 4 * second ? 1 : 1e4));
         }, wrong, i => seen?.(kind, i, enemy));
-        if (all().some((e: any) => e === enemy && !e.dones)) alive.push(kind);
+        if (all().some((e: any) => e === enemy && !e.isEnding)) alive.push(kind);
         await breathe();
     }
     return {checked, missing, alive, wrong: serious(wrong)};
@@ -503,15 +602,15 @@ export async function things(hz = 120, seen?: (name: string, picture: number, th
     const show = async (name: string, seconds: number, make: ($: any) => any, act?: ($: any, second: number) => void) => {
         const g = game(), p = g?.player;
         if (!p || root()._currentframe !== 2) return void await level(1);
-        for (const b of g.ball) if (b && b !== p && b.s > 2) b.done = true;
-        [p.xp, p.yp, p.xbew, p.ybew] = [130, 250, 0, 0];
+        for (const b of g.things) if (b && b !== p && b.kind > 2) b.isFinished = true;
+        [p.positionX, p.positionY, p.velocityX, p.velocityY] = [130, 250, 0, 0];
         step(4);
         script(() => thing = make(game()));
         scene = `${name} picture`;
         names.push(name);
         checked += figures(seconds * hz, hz, i => {
             const now = game();
-            now.player.hp = now.player.mhp;
+            now.player.hp = now.player.maxHp;
             if (i % (hz / 2) === 0 && i) f().display.queueAction(now.__, () => act?.(game(), i / hz));
             key(68, i > hz && i < seconds * hz - hz / 2);
         }, wrong, i => seen?.(name, i, thing));
@@ -523,41 +622,41 @@ export async function things(hz = 120, seen?: (name: string, picture: number, th
     const at = [250, 250, 0, 0, 0, 0] as const;
     for (let kind = 500; kind < 542; kind++) await show(`thing ${kind / 100}`, 3, $ => {
         root().coins = root().keys = 9;
-        return $.create(...at, kind / 100);
+        return $.createThing(...at, kind / 100);
     });
     // the colour of a bomb is random, 3 and 5 are troll bombs
     for (const col of [1, 2, 3, 5]) await show(`bomb to pick up ${col}`, 5, $ => {
         let b: any;
-        for (let i = 0; i < 400 && b?.col !== col; i++) {
-            if (b) b.done = true;
-            b = $.create(...at, 5.04);
+        for (let i = 0; i < 400 && b?.subtype !== col; i++) {
+            if (b) b.isFinished = true;
+            b = $.createThing(...at, 5.04);
         }
         return b;
     });
     for (const kind of [2, 3, 4]) for (const ups of [0, 106, 140]) await show(`bomb ${kind} with ${ups}`, 4, $ => {
-        if (ups) $.ups[ups] = 1;
-        $.trg = {xp: 250, yp: 250};
-        const b = $.bomb(kind);
-        if (ups) $.ups[ups] = 0;
+        if (ups) $.itemCounts[ups] = 1;
+        $.current = {positionX: 250, positionY: 250};
+        const b = $.placeBomb(kind);
+        if (ups) $.itemCounts[ups] = 0;
         return b;
     });
-    for (const kind of [0, 1, 4, 5, 6]) await show(`explosion ${kind}`, 2, $ => ($.trg = $.player, $.bombfail(250, 250, kind, kind === 1 ? 4 : 0)));
-    await show("fart", 2, $ => $.fart());
+    for (const kind of [0, 1, 4, 5, 6]) await show(`explosion ${kind}`, 2, $ => ($.current = $.player, $.spawnExplosion(250, 250, kind, kind === 1 ? 4 : 0)));
+    await show("fart", 2, $ => $.releasePoisonGas());
     for (const [name, life] of [["breakblock", 1.9], ["breakblock2", 1.9], ["breakblock3", 1.9], ["breakblock4", 1.9], ["egg", 1.3], ["fireblock", 1.4], ["fireblock2", 1.41], ["locktile", 4]] as const) {
         let e = 0;
         await show(name, 5, $ => {
-            e = $.ingrid(320, 300);
-            $.savv = 9999;
-            $.levz[e] = life;
-            $.turd(name, e);
+            e = $.getTileAt(320, 300);
+            $.nextBlockIndex = 9999;
+            $.tileValues[e] = life;
+            $.placeBlock(name, e);
             return $["de" + e] ?? $["dede" + e];
-        }, $ => $.killshit(e, 0));
-        if (game()?.levz) script(() => game().levz[e] = 0);
+        }, $ => $.damageTile(e, 0));
+        if (game()?.tileValues) script(() => game().tileValues[e] = 0);
     }
     for (let item = 1; item < 197; item += 7) await show(`items from ${item}`, 3, $ => {
         for (let i = item; i < item + 7; i++) {
-            $.ups[i] = root().ups[i] = 1;
-            for (const k of Object.keys(root())) if (/^ittt\d*$/.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== i);
+            $.itemCounts[i] = root().itemCounts[i] = 1;
+            for (const k of Object.keys(root())) if (ITEM_POOL.test(k) && Array.isArray(root()[k])) root()[k] = root()[k].filter((x: number) => x !== i);
         }
         return $.player;
     });
@@ -572,21 +671,21 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
     const {display, advance} = f(), {tween, doorway} = display, result = {passed: 0, missing: 0, jump: 0, over: 0, worst: undefined as object | undefined};
     for (let i = 0; i < n; i++) {
         // also through the pictures between two levels
-        for (let k = 0; k < 40 && (root()._currentframe !== 2 || !game()?.player || game().plxxx > 0); k++) {
+        for (let k = 0; k < 40 && (root()._currentframe !== 2 || !game()?.player || game().trapdoorX > 0); k++) {
             key(32, true);
             step(3);
             key(32, false);
             step(20);
         }
-        const g = game(), p = g?.player, room = root().lev;
+        const g = game(), p = g?.player, room = root().currentRoom;
         if (!p) break;
-        for (const b of g.ball) if (b && b !== p && b.s > 9) b.done = true;
+        for (const b of g.things) if (b && b !== p && b.kind > 9) b.isFinished = true;
         step(60);
-        const open = g.door.filter((d: any) => d._visible && !d.govo), d = open[i % open.length];
+        const open = g.doors.filter((d: any) => d._visible && !d.leadsToSecret), d = open[i % open.length];
         if (!d) continue;
         const vertical = Math.abs(d._x - 320) < 100, side = vertical ? Math.sign(d._y - 280) : Math.sign(d._x - 320);
         const code = vertical ? (side < 0 ? 87 : 83) : side < 0 ? 65 : 68;
-        [p.xp, p.yp, p.xbew, p.ybew] = [vertical ? 320 : d._x - side * 60, vertical ? d._y - side * 60 : 280, 0, 0];
+        [p.positionX, p.positionY, p.velocityX, p.velocityY] = [vertical ? 320 : d._x - side * 60, vertical ? d._y - side * 60 : 280, 0, 0];
         key(code, true);
         let last: {home: any; at: number[]} | undefined, entered = false;
         for (let k = 0; k < hz * 1.5; k++) {
@@ -597,8 +696,8 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
             // the introduction of a boss
             if (root()._currentframe !== 2) break;
             // the game hides him when he falls through a trap door to the next level
-            if (game()?.plxxx > 0) break;
-            entered ||= root().lev !== room;
+            if (game()?.trapdoorX > 0) break;
+            entered ||= root().currentRoom !== room;
             const isaac = game()?.player?.__, node = doorway.copy ?? isaac, home = doorway.copy ? doorway.room : isaac?.parent;
             tween.on = true;
             const m = home?.visible && node?.visible && node.shownMatrix();
@@ -608,15 +707,15 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
             const at = m ? [m[4] / 20, m[5] / 20] : undefined;
             if (at && (at[0] < 60 || at[0] > 580 || at[1] < 140 || at[1] > 420) && !doorway.area) result.over++;
             if (at && entered && last?.home === home) {
-                const {fra, player: {xbew, ybew, xp, yp}} = game();
+                const {roomFrame, player: {velocityX, velocityY, positionX, positionY}} = game();
                 // The walk through the wall takes 21 frames, 5 to 6 pixels each. In the last one Isaac begins to go on by himself, and things
                 // that he has found can make him faster than the usual 9 pixels.
-                const pace = doorway.copy && fra < 20 ? 6.5 : Math.max(9, Math.hypot(xbew, ybew));
+                const pace = doorway.copy && roomFrame < 20 ? 6.5 : Math.max(9, Math.hypot(velocityX, velocityY));
                 const jump = Math.hypot(at[0] - last!.at[0], at[1] - last!.at[1]) - pace * 30 / hz;
                 // in the room behind the door something may push him
-                if (fra < 27 && jump > result.jump) {
+                if (roomFrame < 27 && jump > result.jump) {
                     result.jump = jump;
-                    result.worst = {door: i, side: code, picture: k, frame: fra, from: last!.at, at, xp, yp, xbew, ybew, copy: !!doorway.copy};
+                    result.worst = {door: i, side: code, picture: k, frame: roomFrame, from: last!.at, at, positionX, positionY, velocityX, velocityY, copy: !!doorway.copy};
                 }
             }
             last = at && {home, at};

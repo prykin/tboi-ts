@@ -1,7 +1,9 @@
 # Repository guidelines
 
-The goal of this stage is an authentic port: the TypeScript version must behave like the SWF. Refactoring, typing and renaming come later and
-are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` describe the previous attempt and are kept for reference only.
+The port is authentic: the TypeScript version must behave like the SWF. The goal of this stage is readable code, not other code: names, types
+and comments for the logic of the original, through the dictionary in `tools/names`. No refactoring. `src/game` stays generated and checked
+against the bytecode until the owner decides otherwise. `prev-README.md` and `prev-AGENTS.md` describe the previous attempt and are kept for
+reference only.
 
 ## Layout
 
@@ -10,8 +12,10 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
 - `tools/ffdec`: FFDec in Docker. Everything that touches Flash runs in containers, only `node_modules` is installed locally.
 - `tools/swf`, `tools/extract.ts`: SWF XML to runtime assets.
 - `tools/avm1`, `tools/convert.ts`, `tools/verify.ts`: AVM1 decompiler, TypeScript emitter and the check against the bytecode.
+- `tools/names`: the dictionary of names, enumerations and comments, `index.ts` explains it. `restore.ts` puts the old names back for the
+  check and decides on its own whose name it is, `outside.ts` looks for old names in the code that is not generated.
 - `src/game`: **generated**, do not edit by hand while `npm run convert` is still in use. `game.ts` is sprite 6765 with all the gameplay,
-  `root.ts` the main timeline, `clips.ts` and `buttons.ts` the rest.
+  `root.ts` the main timeline, `clips.ts` and `buttons.ts` the rest, `values.ts` the enumerations, `names.ts` the names of placed clips.
 - `src/flash`: the player. `display.ts` timelines and action order, `movieclip.ts` the script side of clips, `render.ts` WebGL2,
   `bitmap.ts` BitmapData, `pack.ts` the packed geometry (also used by `tools/extract.ts`), `sound.ts` WebAudio, `player.ts` main loop and
   input, `window.ts` window size, full screen and cursor, `storage.ts` saves, `avm1.ts` language semantics.
@@ -40,6 +44,14 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
   `BitmapData` has to call `touch()`, with the area if it is known: what lies outside of `used` is not drawn. After a change run
   `bot.redraw()`.
 - Rooms create several bitmaps of 2560×1920. They are freed together with the clip that owns them. Their textures may be smaller (`res`).
+
+## Rules of the names
+
+- A name has to be proved by the present code, a text or a picture of the game. The branch `first-steps` and the `.as` files of FFDec are only
+  hints: names, types and even the context are wrong there in places. Without a proof the old name stays.
+- `$` and `_root` are `any`, so the compiler does not notice a wrong name in `src/*.ts`, the bot or the tests: `npm run verify` looks for old
+  names there, but only behind `_root`, `$`, `root()` and `game()`. After a change compare `bot.trace()` with the version before.
+- Names in the saves (`saveFile.data`), instance names given as text (`"b10"`, `attachMovie`) and the ones in `library.json` do not change.
 
 ## Checks
 
