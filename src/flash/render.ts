@@ -584,9 +584,9 @@ export class Renderer {
     /** Writes down the drawings of an object; `parent` maps the parent's twips to target pixels. */
     private node(n: Node, parent: Mat, parentCx: Cx, out: Op[]): void {
         if (!n.visible) return;
-        const cx = n === this.fade?.node ? parentCx : mulCx(parentCx, n.shownColor());
+        let cx = n === this.fade?.node ? parentCx : mulCx(parentCx, n.shownColor()), m = mul(parent, n.shownMatrix());
+        if (n.look) [cx, m] = [mulCx(cx, n.look.cx), mul(m, n.look.m)];
         if (cx[3] <= 0 && cx[7] <= 0) return;
-        const m = mul(parent, n.shownMatrix());
         if (n.filters) this.filtered(n, n.filters, m, cx, out);
         else this.plain(n, m, cx, out);
     }

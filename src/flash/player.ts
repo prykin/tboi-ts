@@ -8,7 +8,7 @@ import {assets} from "./library";
 import {renderer} from "./render";
 import type {Fade} from "./render";
 import {broadcastMouse, flushSharedObjects, keysWaiting, mdm, releaseKeys, setKey, takeKeys} from "./system";
-import {leftFullScreen, watchFullScreen, windowSize} from "./window";
+import {hideCursor, leftFullScreen, watchFullScreen, windowSize} from "./window";
 
 /** Maps stage twips to canvas pixels. */
 let view: Mat = [0.05, 0, 0, 0.05, 0, 0];
@@ -34,6 +34,8 @@ let hovered: ButtonNode | undefined;
 let pressed: ButtonNode | undefined;
 /** A mouse button has changed since the last frame of the movie. */
 let clicked = false;
+/** The button that counts as the one under the mouse, null for none; undefined as long as the mouse itself decides. */
+let pointed: ButtonNode | null | undefined;
 
 /** Topmost button inside `n` under a point given in the coordinates of its parent. */
 function buttonAt(n: Node, x: number, y: number): ButtonNode | undefined {
@@ -55,7 +57,8 @@ function updateHover(canvas: HTMLCanvasElement): void {
         canvas.style.cursor = "default";
     }
     if (pressed?.removed) pressed = undefined;
-    const now = buttonAt(rootNode, input.x * 20, input.y * 20), old = hovered;
+    if (pointed?.removed) pointed = null;
+    const now = pointed === undefined ? buttonAt(rootNode, input.x * 20, input.y * 20) : pointed ?? undefined, old = hovered;
     if (now === old) return;
     hovered = now;
     if (input.down) {
@@ -101,6 +104,21 @@ function mouse(canvas: HTMLCanvasElement, down?: boolean): void {
         broadcastMouse(down ? "onMouseDown" : "onMouseUp");
         clicked = true;
     }
+    runActions();
+}
+
+/** For devices that choose a button without the mouse. The cursor is hidden until the mouse moves. */
+export function point(button: ButtonNode | null | undefined): void {
+    if (button === pointed) return;
+    pointed = button;
+    if (button !== undefined) hideCursor();
+}
+
+/** Presses and releases a button. */
+export function click(button: ButtonNode): void {
+    button.dispatch("press");
+    button.dispatch("release");
+    clicked = true;
     runActions();
 }
 
@@ -172,6 +190,8 @@ export const control = {
     over: false,
     /** Called in front of every picture, for devices that have to be asked for their state. */
     poll: undefined as (() => void) | undefined,
+    /** Called in front of every picture, after the frames of the movie. */
+    shown: undefined as (() => void) | undefined,
     /** Called after every frame of the movie. */
     ticked: undefined as (() => void) | undefined,
     /** Asked before each picture for the fade of the whole screen. */
@@ -248,6 +268,7 @@ export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
         }
         control.poll?.();
         const k = advance(canvas, now);
+        control.shown?.();
         render(canvas, k);
         if (!since) {
             [since, due, frames, pictures] = [now, plan.due, stats.frames, 0];

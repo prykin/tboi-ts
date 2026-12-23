@@ -2,6 +2,7 @@
 // game, so the scripts do not know about the gamepad. There is no event for buttons, the state is read in front of every picture.
 import {_root} from "./flash/display";
 import {setKey} from "./flash/system";
+import {DOWNWARDS, LEFT as LEFTWARDS, menuMove, menuOpen, menuPress, menuTurns, RIGHT as RIGHTWARDS, UPWARDS, usePad} from "./menu";
 import {closeUnlock, unlockShown} from "./unlock";
 
 /** Buttons of the standard mapping: https://w3c.github.io/gamepad/#remapping */
@@ -24,6 +25,9 @@ const READ = 25;
 const WALK = [0.25, 0.2], FULL = 0.85;
 /** Part of the full speed at the beginning. The game shows Isaac standing if he is slower. */
 const SLOWEST = 0.3;
+
+/** Limits of the stick in the menus. */
+const MENU = [0.5, 0.35];
 
 /** Part of the full speed that the gamepad asks for. */
 export const walk = {speed: 1};
@@ -73,7 +77,7 @@ class Stick {
     }
 }
 
-const sticks = new Map<number, {move: Stick; shoot: Stick}>();
+const sticks = new Map<number, {move: Stick; shoot: Stick; menu: Stick}>();
 let held = new Set<number>();
 /** The buttons of `SKIP` that are down, and those of them that have done their work and do nothing else until they are released. */
 let down = new Set<string>();
@@ -96,6 +100,11 @@ function press(button: string, id: number): void {
         const shoots = id !== START && _root._currentframe === 2;
         if (!shoots) used.add(button);
         if (!shoots || unlockShown() > READ) closeUnlock();
+    } else if (menuOpen()) {
+        // Start ends the pause, that is a key of the game
+        if (id === START && _root._currentframe === 2 && _root.paus._currentframe !== 3) return;
+        used.add(button);
+        menuPress(id === A ? "ok" : id === B ? "back" : id === X ? "x" : id === Y ? "y" : "start");
     }
 }
 
@@ -104,11 +113,12 @@ export function pollGamepads(): void {
     // the options of the game can swap the hands and switch to a French keyboard
     const letters = french ? ZQSD : WASD, move = data?.left ? ARROWS : letters, shoot = data?.left ? letters : ARROWS;
     const pressed = new Set<string>();
+    let direction: number | undefined;
     if (document.hasFocus()) for (const pad of navigator.getGamepads?.() ?? []) {
         // the order of the buttons is unknown without the standard mapping
         if (!pad?.connected || pad.mapping !== "standard") continue;
         let s = sticks.get(pad.index);
-        if (!s) sticks.set(pad.index, s = {move: new Stick(0, WALK), shoot: new Stick(2, [0.35, 0.25])});
+        if (!s) sticks.set(pad.index, s = {move: new Stick(0, WALK), shoot: new Stick(2, [0.35, 0.25]), menu: new Stick(0, MENU)});
         for (const id of SKIP) if (pad.buttons[id]?.value > PRESSED) {
             const name = `${pad.index} ${id}`;
             pressed.add(name);
@@ -125,6 +135,8 @@ export function pollGamepads(): void {
         hold(ITEM, button(LT));
         hold(french ? PILL_FRENCH : PILL, button(RB));
         hold(PAUSE, button(START));
+        const m = s.menu.four(pad), way = [LEFT, UP, RIGHT, DOWN].findIndex((b, i) => m[i] || button(b));
+        if (way >= 0) direction = [LEFTWARDS, UPWARDS, RIGHTWARDS, DOWNWARDS][way];
     }
     down = pressed;
     for (const name of used) if (!down.has(name)) used.delete(name);
@@ -133,6 +145,15 @@ export function pollGamepads(): void {
         now.clear();
         if (skipped.film === film() && (down.has(skipped.button) || performance.now() - skipped.time < SKIPS)) now.add(SPACE);
     }
+    if (menuOpen()) {
+        const pause = now.has(PAUSE);
+        now.clear();
+        if (pause) now.add(PAUSE);
+        // the window about something new covers the page
+        if (unlockShown()) direction = undefined;
+        menuMove(direction);
+        if (menuTurns() && (direction === LEFTWARDS || direction === RIGHTWARDS)) now.add(ARROWS[direction]);
+    } else if (now.size) usePad(true);
     for (const key of held) if (!now.has(key)) setKey(key, false, "gamepad");
     for (const key of now) if (!held.has(key)) setKey(key, true, "gamepad");
     held = now;

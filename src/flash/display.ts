@@ -126,6 +126,8 @@ export abstract class Node {
     replaced: Box | undefined;
     /** Where the picture moves during the current frame when that is not `m`. */
     lead: Mat | undefined;
+    /** Size and colour that the picture gives to the object in addition, scripts and hit tests do not know about it. */
+    look: {m: Mat; cx: Cx} | undefined;
 
     protected constructor(id: number) {
         this.id = id;

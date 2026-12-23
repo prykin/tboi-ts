@@ -1,0 +1,284 @@
+// The menus with a gamepad: the cross or the left stick choose one of the buttons on the page, A presses it, B goes back. The chosen button
+// looks as it does under the mouse, a bit larger, and has the colour of blood. The game itself knows only the mouse and some keys.
+import {_root, ButtonNode, Container, HIT, scripts, UP} from "./flash/display";
+import type {Node} from "./flash/display";
+import {emptyBox, addBox, mul} from "./flash/geom";
+import type {Box, Mat} from "./flash/geom";
+import {assets, IDENTITY, unpack} from "./flash/library";
+import {click, point} from "./flash/player";
+import {STRIDE} from "./flash/pack";
+
+/** The blood that drips from the logo, a bit lighter: the words have to differ from the dark grey ones too. */
+const BLOOD = [146, 24, 24];
+/** Size of the chosen button compared with one that is not chosen, how much wider it may get, in twips, and the milliseconds it takes. */
+const LARGER = 1.18, WIDER = 24 * 20, GROWS = 90;
+/** Milliseconds until a direction that is held moves on, then those between two steps. */
+const WAIT = 380, REPEAT = 120;
+/** Milliseconds in which the screen after death takes no buttons: they were for shooting. */
+const LATE = 700;
+
+export const LEFT = 0, UPWARDS = 1, RIGHT = 2, DOWNWARDS = 3;
+
+/**
+ * A page of the menu. Buttons are named by their id or, if there are several with the same one, by the name of the clip around them.
+ * `first` is chosen when the page opens, `back` is what B presses, `start` what Start presses, `x` and `y` belong to X and Y.
+ */
+interface Page {
+    /** Pages that were opened from another one have a higher level. Going back finds the choice that was made there. */
+    level: number;
+    first: string[];
+    back?: string;
+    start?: string;
+    x?: string;
+    y?: string;
+    /** Left and right are arrow keys of the game here. */
+    turns?: boolean;
+    /** Buttons that can not be chosen. */
+    without?: string[];
+    /** Neighbours that are not the nearest ones: left, up, right, down. "" is for none. */
+    ways?: Record<string, (string | undefined)[]>;
+}
+
+const PAGES: Record<string, Page> = {
+    // the pages of the main menu by `pos`
+    main: {level: 0, first: ["7084"], start: "7084", ways: {
+        7084: ["7167", "", "7252"], 7167: [undefined, undefined, "7084"], 7252: ["7084"], 7099: [undefined, "7084"], 7096: [undefined, "7084"],
+    }},
+    0: {level: 1, first: ["7167"], back: "7168"},
+    1: {level: 1, first: ["7266", "7168"], back: "7168"},
+    2: {level: 1, first: ["i0"], back: "7168"},
+    3: {
+        level: 1, first: ["7164"], back: "7168", start: "7164", x: "7157", y: "b5", turns: true, without: ["7119", "7120"],
+        ways: {7157: [undefined, "7164"]},
+    },
+    delete: {level: 2, first: ["1383"], back: "1383", without: ["7261"]},
+    secrets: {level: 2, first: ["7282"], back: "7282", turns: true, without: ["7285", "7286"]},
+    exit: {level: 1, first: ["7277"], back: "7277"},
+    // the frames of the clip for the pause, the end of the game, the options and the challenges
+    pause2: {level: 0, first: ["850"], back: "850"},
+    pause3: {level: 0, first: ["1185"], start: "1185"},
+    pause5: {level: 1, first: ["b0"], back: "1308", ways: {b0: [undefined, "1308", undefined, "b1"]}},
+    pause6: {level: 1, first: ["1379"], back: "1379", without: ["1370", "1371", "1372"]},
+    pause8: {level: 2, first: ["b3"], back: "1386"},
+    pause9: {level: 1, first: ["c1"], back: "1421"},
+};
+
+/** A button that can be chosen, `picture` shows it and `box` is its place on the stage when the page has come to rest. */
+interface Choice { button: ButtonNode; picture: Node; key: string; box: Box }
+
+let name = "", choices: Choice[] = [], chosen: Choice | undefined;
+/** When the page was opened. */
+let opened = 0;
+/** What was chosen on the pages that are open below this one. */
+const places = new Map<string, Box>();
+
+/** Whether the gamepad was used last. The mouse and the keyboard take the choice away, they have their own ways through the menu. */
+let active = false;
+
+// ---------------------------------------------------------------- pages
+
+const frame = (clip: any): number => clip?._currentframe ?? 1;
+const inGame = (): boolean => _root._currentframe === 2;
+
+/** Whether a menu gets the buttons of the gamepad and not the game. */
+export function menuOpen(): boolean {
+    return _root._currentframe === 5 || inGame() && frame(_root.paus) > 1;
+}
+
+/** Whether left and right are keys of the game on this page. */
+export const menuTurns = (): boolean => !!PAGES[name]?.turns;
+
+/** The page that is open now, its clip and where that comes to rest; undefined while there is nothing to choose. */
+function current(): {name: string; clip: any; at?: [number, number]} | undefined {
+    const {paus, men, unl2} = _root;
+    if (inGame()) return frame(paus) > 1 ? {name: `pause${frame(paus)}`, clip: paus} : undefined;
+    if (_root._currentframe !== 5) return undefined;
+    if (frame(men?.ex) > 1) return {name: "exit", clip: men.ex};
+    if (frame(paus) > 1) return {name: `pause${frame(paus)}`, clip: paus};
+    if (frame(unl2) > 1) return {name: "secrets", clip: unl2};
+    const page = men?.men;
+    // 4 is the fade to the game
+    if (!page || page.pos === 4) return undefined;
+    const save = (page.__ as Container).children.find(n => n.id === 7262)?.object as any;
+    if (page.pos === 2 && frame(save) > 1) return {name: "delete", clip: save};
+    return {name: page.pos >= 0 && page.pos <= 3 ? String(page.pos) : "main", clip: page, at: [page.f1 * 20, page.f2 * 20]};
+}
+
+/** The clips around the on and off of the options, the challenges and the things in the collection have such names. */
+const nameOf = (n: ButtonNode): string => /^[bci]\d+$/.test(n.parent!.name) ? n.parent!.name : String(n.id);
+
+/** Collects the buttons in a clip, `m` maps its parent to the stage. */
+function collect(n: Node, m: Mat, page: string, out: Choice[]): void {
+    if (!n.visible || !(n instanceof Container)) return;
+    const at = mul(m, n.m);
+    if (!(n instanceof ButtonNode)) {
+        for (const c of n.children) collect(c, at, page, out);
+        return;
+    }
+    const key = nameOf(n), handlers = scripts.buttons.get(n.id);
+    if (!n.enabled || !n.def.r.some(r => r.s & HIT) || !handlers || PAGES[page].without?.includes(key)) return;
+    // those things tell their names in the collection only
+    if (page !== "2" && !handlers.some(h => h.on.includes("release"))) return;
+    // some buttons are an area over a picture
+    const own = n.def.r.some(r => r.s & UP), picture = own ? n : n.parent!, box = emptyBox();
+    if (own) for (const r of n.def.r) {
+        const c = assets.library.chars[r.c];
+        if (r.s & UP && "b" in c) addBox(box, mul(at, r.m), c.b as Box);
+    } else for (const c of n.parent!.children) c.addBounds(box, m);
+    const x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2, {width, height} = assets.library.stage;
+    // the pages of the main menu are all in one clip, only those on the screen count
+    if (x > 0 && y > 0 && x < width * 20 && y < height * 20) out.push({button: n, picture, key, box});
+}
+
+/** Called after every frame of the movie, only then all clips are where the scripts want them. */
+export function menuTicked(): void {
+    const page = current(), known = page && PAGES[page.name];
+    if (!known) {
+        // the next pause begins with its first button
+        if (!menuOpen()) places.clear();
+        name = "";
+        choices = [];
+        select(undefined);
+        return;
+    }
+    const {__: node} = page.clip as {__: Container}, parent = node.parent?.global() ?? IDENTITY;
+    choices = [];
+    if (!page.at) collect(node, parent, page.name, choices);
+    else for (const c of node.children) collect(c, mul(parent, [node.m[0], node.m[1], node.m[2], node.m[3], ...page.at]), page.name, choices);
+    const changed = name !== page.name;
+    if (changed) {
+        name = page.name;
+        opened = performance.now();
+        for (const other of places.keys()) if (PAGES[other].level > known.level) places.delete(other);
+    }
+    // the button may be another one now, the on and off of the options are
+    const place = places.get(name), again = changed ? undefined : choices.find(c => c.button === chosen?.button);
+    select(again ?? (place ? nearest(place) : undefined) ?? find(known.first));
+}
+
+const find = (keys: (string | undefined)[]): Choice | undefined => {
+    for (const key of keys) {
+        const c = key && choices.find(c => c.key === key);
+        if (c) return c;
+    }
+    return undefined;
+};
+
+// ---------------------------------------------------------------- choice
+
+const middle = (b: Box, i: 0 | 1): number => (b[i] + b[i + 2]) / 2;
+const distance = (a: Box, b: Box): number => Math.hypot(middle(a, 0) - middle(b, 0), middle(a, 1) - middle(b, 1));
+
+const nearest = (box: Box): Choice | undefined => choices.slice().sort((a, b) => distance(a.box, box) - distance(b.box, box))[0];
+
+/** The next button in a direction. One that is rather in another direction is taken only if there is no other one. */
+function next(from: Choice, direction: number): Choice | undefined {
+    const way = PAGES[name].ways?.[from.key]?.[direction];
+    if (way !== undefined) return find([way]);
+    const along = direction % 2 as 0 | 1, across = 1 - along as 0 | 1, sign = direction < 2 ? -1 : 1, a = from.box;
+    let best: Choice | undefined, least = Infinity;
+    for (const c of choices) {
+        const b = c.box, far = (middle(b, along) - middle(a, along)) * sign;
+        // the words of a row are written a bit up and down
+        if (c === from || far < Math.min(a[along + 2] - a[along], b[along + 2] - b[along]) / 2) continue;
+        const beside = Math.max(0, a[across] - b[across + 2], b[across] - a[across + 2]);
+        const off = Math.abs(middle(b, across) - middle(a, across)), score = far + 3 * beside + 0.3 * off + (beside && off > far ? 1e6 : 0);
+        if (score < least) [best, least] = [c, score];
+    }
+    return best;
+}
+
+/** The picture that has the colour now, and when it got it. */
+let lit: Node | undefined, since = 0;
+
+function select(c: Choice | undefined): void {
+    chosen = c;
+    if (c && name) places.set(name, c.box);
+    const picture = active && menuOpen() ? c?.picture : undefined;
+    if (lit !== picture) {
+        if (lit) lit.look = undefined;
+        lit = picture;
+        since = performance.now();
+    }
+    // no button is under the mouse as long as the gamepad is used
+    point(active && menuOpen() ? c?.button ?? null : undefined);
+}
+
+/** Called in front of every picture. */
+export function menuShown(): void {
+    if (!lit || !chosen || lit.removed) return;
+    const own = lit.bounds(), up = chosen.box, now = emptyBox();
+    // the picture for the mouse is already larger, some more than others
+    addBox(now, lit.parent!.global(), boxOf(lit.m, own));
+    const grown = Math.sqrt((now[2] - now[0]) * (now[3] - now[1]) / ((up[2] - up[0]) * (up[3] - up[1])));
+    const t = Math.min(1, (performance.now() - since) / GROWS), more = Math.min(LARGER - 1, WIDER / (up[2] - up[0]));
+    const s = (1 + more * (1 - (1 - t) ** 2)) / grown;
+    const x = middle(own, 0), y = middle(own, 1);
+    // the ink of some words lets the paper through, the blood does not
+    lit.look = {m: [s, 0, 0, s, x * (1 - s), y * (1 - s)], cx: [0, 0, 0, 255 / opacity(lit), ...BLOOD, 0]};
+}
+
+function boxOf(m: Mat, b: Box): Box {
+    const out = emptyBox();
+    addBox(out, m, b);
+    return out;
+}
+
+/** The highest opacity in the drawings of an object, 1 to 255. */
+function opacity(n: Node): number {
+    if (n instanceof Container) return Math.max(1, ...n.children.map(opacity));
+    const mesh = "meshKey" in n ? assets.meshes[n.meshKey as string] : undefined;
+    if (!mesh) return 1;
+    const {vertices} = unpack(mesh);
+    let a = 1;
+    for (let i = STRIDE - 1; i < vertices.length; i += STRIDE) a = Math.max(a, vertices[i]);
+    return a;
+}
+
+// ---------------------------------------------------------------- input
+
+let held: number | undefined, due = 0;
+
+/** Called in front of every picture with the direction that is held. */
+export function menuMove(direction: number | undefined): void {
+    const now = performance.now(), first = direction !== held;
+    held = direction;
+    if (direction === undefined || !first && now < due) return;
+    due = now + (first ? WAIT : REPEAT);
+    // the first press only shows what is chosen
+    if (first && !active) return usePad(true);
+    if (menuTurns() && direction % 2 === 0) return;
+    const to = chosen && next(chosen, direction);
+    if (to) select(to);
+}
+
+/** Presses the button for `what`. The choice stays where it is, so A does the same after X or Y as before. */
+export function menuPress(what: "ok" | "back" | "start" | "x" | "y"): void {
+    const page = PAGES[name], shown = active;
+    usePad(true);
+    if (!page || name === "pause3" && performance.now() - opened < LATE) return;
+    const c = what === "ok" ? shown ? chosen : undefined : find([page[what]]);
+    if (!c || c.button.removed) return;
+    // the next page is known after the next frame of the movie
+    choices = [];
+    name = "";
+    click(c.button);
+}
+
+export function usePad(on: boolean): void {
+    if (active === on) return;
+    active = on;
+    select(chosen);
+}
+
+/** The mouse has to move for that: browsers report a movement also when only the page under the cursor has changed. */
+export function watchOtherDevices(): void {
+    let x = -1, y = -1;
+    window.addEventListener("pointermove", e => {
+        if (e.clientX === x && e.clientY === y) return;
+        [x, y] = [e.clientX, e.clientY];
+        usePad(false);
+    }, true);
+    window.addEventListener("pointerdown", () => usePad(false), true);
+    window.addEventListener("keydown", () => usePad(false), true);
+}

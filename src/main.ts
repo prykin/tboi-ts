@@ -14,6 +14,7 @@ import {applyChanges} from "./changes";
 import {fade, fadeTicked} from "./fade";
 import {pollGamepads} from "./gamepad";
 import {lead} from "./lead";
+import {menuShown, menuTicked, watchOtherDevices} from "./menu";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
 const message = document.querySelector<HTMLElement>("#message")!;
@@ -62,7 +63,10 @@ async function main(): Promise<void> {
     control.ticked = () => {
         lead();
         fadeTicked();
+        menuTicked();
     };
+    control.shown = menuShown;
+    watchOtherDevices();
     control.fade = fade;
     onClose(() => {
         control.paused = control.over = true;

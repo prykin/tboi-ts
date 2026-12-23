@@ -59,6 +59,9 @@ export function leftFullScreen(): boolean {
 /** Milliseconds without a movement after which the cursor disappears in full screen. */
 const REST = 2000;
 
+/** Until the mouse moves. */
+export const hideCursor = (): void => document.documentElement.classList.add("rest");
+
 function watchCursor(): void {
     const page = document.documentElement, filled = matchMedia("(display-mode: fullscreen)");
     let timer = 0, x = -1, y = -1;

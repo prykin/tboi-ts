@@ -350,7 +350,85 @@ async function controls() {
     await page.waitForTimeout(1200);
     const speed = await page.evaluate(() => ({pictures: Math.round(flash.stats.fps), logic: Math.round(flash.stats.ticks), shown: document.querySelector("#fps").textContent}));
     check("the logic keeps its pace, the corner shows the rate", speed.logic > 0 && speed.logic <= 32 && /^\d+ fps, logic \d+$/.test(speed.shown), speed);
+    await menus();
     await page.evaluate(() => flash.control.paused = true);
+}
+
+/** From the pause to the main menu and back into a new game with nothing but the gamepad. */
+async function menus() {
+    const names = {A: 0, B: 1, Y: 3, start: 9, up: 12, down: 13, left: 14, right: 15};
+    const frames = n => page.evaluate(() => flash.stats.frames).then(at => until(to => flash.stats.frames >= to, at + n));
+    // the button that has the colour of the choice, by its id or by the clip around it, and where the game is
+    const state = () => page.evaluate(() => {
+        const {display} = flash, root = display._root, found = [];
+        const look = n => {
+            if (n.look) found.push(/^b\d$/.test(n.parent.name) ? n.parent.name : n.id);
+            for (const c of n.children ?? []) look(c);
+        };
+        look(display.rootNode);
+        return `${root._currentframe}/${root._currentframe === 5 && root.paus._currentframe === 1 ? `p${root.men.men.pos ?? -1}` : root.paus?._currentframe} ${found}`;
+    });
+    const steps = [];
+    /** Presses the buttons one after the other; `expected` is the state after each of them. */
+    const go = async expected => {
+        for (const [button, wanted] of expected) {
+            await page.evaluate(i => pad.buttons[i].value = 1, names[button]);
+            await frames(2);
+            await page.evaluate(i => pad.buttons[i].value = 0, names[button]);
+            await frames(3);
+            let now = await state();
+            for (let i = 0; i < 20 && now !== wanted; i++) {
+                await page.waitForTimeout(100);
+                now = await state();
+            }
+            if (now !== wanted) steps.push(`${button}: ${now} instead of ${wanted}`);
+        }
+        return !steps.length;
+    };
+    // the bot has stopped the clock of the game, the fade to a new game needs it
+    await page.evaluate(() => {
+        const {clock} = flash, bot = clock.now, from = performance.now();
+        clock.now = () => bot() + performance.now() - from;
+        window.stopClock = () => {
+            const passed = performance.now() - from;
+            clock.now = () => bot() + passed;
+        };
+    });
+    await until(() => flash.display._root._currentframe === 2 && flash.display._root.a.fra > 5);
+    const pause = await go([["start", "2/2 850"], ["up", "2/2 1056"], ["A", "2/5 b0"], ["down", "2/5 b1"], ["right", "2/5 b2"], ["down", "2/5 1305"],
+        ["A", "2/8 b3"], ["B", "2/5 1305"], ["B", "2/2 1056"], ["B", "2/1 "], ["start", "2/2 850"], ["left", "2/2 853"], ["A", "2/6 1379"], ["left", "2/6 1376"]]);
+    check("gamepad: the pause and its options", pause, steps);
+    steps.length = 0;
+    const menu = await go([["A", "5/p-1 7084"], ["right", "5/p-1 7252"], ["A", "5/p-1 7277"], ["B", "5/p-1 7252"], ["left", "5/p-1 7084"], ["down", "5/p-1 7270"],
+        ["left", "5/p-1 7099"], ["A", "5/p1 7168"], ["B", "5/p-1 7099"], ["up", "5/p-1 7084"], ["A", "5/p3 7164"], ["up", "5/p3 b5"], ["down", "5/p3 7164"], ["down", "5/p3 7157"], ["up", "5/p3 7164"]]);
+    const turned = await page.evaluate(() => flash.display._root.men.men.cha.skiner);
+    await go([["right", "5/p3 7164"]]);
+    const turns = await page.evaluate(n => flash.display._root.men.men.cha.skiner === n + 1, turned);
+    await go([["left", "5/p3 7164"]]);
+    // the mouse takes over and the gamepad again
+    await page.mouse.move(300, 200);
+    await page.mouse.move(320, 210);
+    await frames(2);
+    const mouse = await state();
+    await go([["down", "5/p3 7164"]]);
+    check("gamepad: the pages of the main menu", menu && turns && mouse === "5/p3 " && !steps.length, {steps, turns, mouse});
+    await page.screenshot({path: `/out/${name}-menu.png`});
+    // nobody but Isaac is there in a new save, and on a slow machine the character may have turned further
+    const last = await page.evaluate(() => {
+        const {cha} = flash.display._root.men.men, last = cha.skiner;
+        cha.skiner = 0;
+        return last;
+    });
+    await frames(3);
+    await page.evaluate(() => pad.buttons[0].value = 1);
+    const starts = await until(() => flash.display._root._currentframe === 2 && flash.display._root.a?.fra > 5, undefined, 20000);
+    const shoots = await page.evaluate(() => {
+        const shot = flash.display._root.a?.ball.some(b => b?.s === 2);
+        pad.buttons[0].value = 0;
+        stopClock();
+        return shot;
+    });
+    check("gamepad: a new game, the button that has started it does not shoot", starts && !shoots, {starts, shoots, last, state: await state()});
 }
 
 /** Long walks of the bot, a few minutes. */

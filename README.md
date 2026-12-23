@@ -34,7 +34,12 @@ A gamepad with the standard mapping works in the game, with the layout of *Repen
 | RB / R1 | card or pill |
 | Start / Options | pause |
 
-It follows the options of the game for swapped hands and the French keyboard. The menus still need the keyboard or the mouse.
+It follows the options of the game for swapped hands and the French keyboard.
+
+In the menus, the pause and after death the left stick or the D-pad choose a button, which grows and turns red, A presses it and B goes back.
+On the page with the characters left and right turn them, X is Random and Y the hard mode. Start begins a game there and ends the pause.
+The choice disappears as soon as the mouse or the keyboard is used. Browsers want a click or a key for the first sound, and some of them for
+full screen too.
 
 ### Saves
 
