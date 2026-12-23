@@ -21,19 +21,19 @@ function editAlpha(id: number, alpha: (x: number, y: number, a: number) => numbe
 const GREY: Cx = [1, 1, 1, 0.5, 0, 0, 0, 0];
 
 /**
- * Detail and Fullscreen Resolutions mean nothing in a browser: the picture is always smooth and as large as the screen. Both rows of the
- * options are grey, show no choice and can not be clicked.
+ * Detail, Fullscreen Resolutions and Window Size mean nothing in a browser: the picture is always smooth and as large as the page. These rows
+ * of the options are grey, show no choice and can not be clicked.
  */
 function greyOptions(): void {
     const {chars} = assets.library, sprite = (id: number) => chars[id] as SpriteDef;
     const named = (frame: SpriteDef["f"][0], name: RegExp) => frame.filter((c): c is PlaceCmd => "n" in c && name.test(c.n ?? ""));
-    // the four levels of detail, the frame for the chosen one looks like the other one
-    for (const id of [1323, 1329, 1335, 1341]) {
+    // the four levels of detail and the three sizes, the frame for the chosen one looks like the other one
+    for (const id of [1323, 1329, 1335, 1341, 1360, 1362, 1367]) {
         const {f} = sprite(id);
         f[0] = f[1].filter(c => c.k !== "-");
         f[1] = [];
     }
-    for (const id of [1322, 1328, 1334, 1340, 1347]) {
+    for (const id of [1322, 1328, 1334, 1340, 1347, 1359, 1361, 1366]) {
         const b = chars[id];
         if (b.t === "button") b.r = b.r.filter(r => !(r.s & HIT));
     }
@@ -41,17 +41,22 @@ function greyOptions(): void {
     const [resolution] = sprite(1355).f, [line] = named(resolution, /^as$/);
     resolution.splice(resolution.indexOf(line), 1);
     for (const c of named(sprite(1422).f[4], /^r\d$/)) c.x = GREY;
-    // the names of both rows are in one drawing with those of the other options below them
-    editAlpha(1306, (_, y, a) => y < 2400 ? a >> 1 : a);
+    // the names of the rows are in one drawing with those of the other options: two at the top, then Fullscreen and Window Size
+    editAlpha(1306, (_, y, a) => y < 2400 || y > 3880 && y < 4450 ? a >> 1 : a);
 
-    // the key I changed the detail
+    // the keys I and H changed the detail and the size
     const root = scripts.clips.get(0)!;
     scripts.clips.set(0, {
         ...root,
         1($) {
             root[1]($);
-            const qua = $.qua;
+            const {qua, onEnterFrame} = $;
             $.qua = (level?: string) => level && qua(level);
+            $.onEnterFrame = function () {
+                // H works only after a frame in which it was not pressed
+                $.unff2 = false;
+                onEnterFrame.call($);
+            };
         },
     });
 }
@@ -105,8 +110,9 @@ export function applyChanges(): void {
     // The game remembers full screen, also when the tab was closed in it. A page should not take the whole screen with the first click.
     const {data} = SharedObject.getLocal("so", "/");
     if (data.full) data.full = false;
-    // the game picks the resolution that suits the screen
+    // the game picks the resolution that suits the screen and the medium window, the only one its picture fits exactly
     delete data.res;
+    delete data.wind;
     greyOptions();
     gamepadOn();
     closePaper();

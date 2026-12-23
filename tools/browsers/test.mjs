@@ -148,7 +148,15 @@ async function windowAndSaves() {
         const back = [hits(1386, 1386, 700, 500), !hits(1386, 1309, 400, 200)].every(Boolean);
         run(() => root.paus.gotoAndStop(5));
         steps(1);
-        const grey = ["bq0", "bq1", "bq2", "bq3", "r1", "r6"].every(n => root.paus[n]) && !root.paus.r1.as;
+        const rows = ["bq0", "bq1", "bq2", "bq3", "r1", "r2", "r3", "r4", "r5", "r6", "wq0", "wq1", "wq2"].map(n => root.paus[n].__.children);
+        const grey = rows.every(r => r.some(b => b.hitArea) && !r.some(b => b.def?.r?.some(x => x.s & 8))) && !root.paus.r1.as;
+        // the keys for the detail and the window size do nothing either
+        const chosen = () => [root.so.data.qqal, root.so.data.wind, root._xscale].join(), old = chosen();
+        for (const code of ["KeyI", "KeyH"]) for (const type of ["keydown", "keyup"]) {
+            window.dispatchEvent(new KeyboardEvent(type, {code}));
+            steps(2);
+        }
+        const fixed = chosen() === old;
         // Delete Save
         root.so.data.cols[5] = root.so.data.cols[6] = true;
         run($ => $.men.men.fra = 1);
@@ -162,9 +170,9 @@ async function windowAndSaves() {
         steps(2);
         find(root.men.__, 1382).dispatch("release");
         steps(3);
-        return {covered, itself, back, grey, found, none: !secrets(), before, after: root.itex2, deleted: !root.so.data.cols.some(Boolean)};
+        return {covered, itself, back, grey, fixed, found, none: !secrets(), before, after: root.itex2, deleted: !root.so.data.cols.some(Boolean)};
     });
-    check("Controls can be clicked, detail and resolutions are grey", menu.itself && !menu.covered && menu.back && menu.grey, menu);
+    check("Controls can be clicked, detail, resolutions and window size are grey", menu.itself && !menu.covered && menu.back && menu.grey && menu.fixed, menu);
     check("View found secrets is grey without secrets", menu.found && menu.none, menu);
     check("Delete Save clears the statistics", menu.before === 2 && menu.after === 0 && menu.deleted, menu);
     // the character page with nobody but Isaac: the arrow keys work, Random starts a game with him

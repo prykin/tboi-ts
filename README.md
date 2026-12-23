@@ -118,6 +118,6 @@ progress from `serial.txt`.
 - Browsers leave full screen with Esc. Chrome and Edge let the game have Esc for its pause, there it has to be held to leave.
 - The floor, walls and blood are bitmaps of four times the size of the room instead of the size of the window, so that they stay sharp in a
   large window. The game does the same when it runs outside of its Steam shell. On the graphics card they are as large as the screen needs.
-- `_quality` is stored but does not change the rendering, it is always antialiased. Detail and Fullscreen Resolutions in the options are
-  grey for that reason and can not be changed: the page always draws in the resolution of the screen.
+- `_quality` is stored but does not change the rendering, it is always antialiased. Detail, Fullscreen Resolutions and
+  Window Size in the options are grey for that reason and can not be changed: the page always draws in the resolution of the screen.
 - Browsers do not play sound before the first click or key press, so the game waits for it.
