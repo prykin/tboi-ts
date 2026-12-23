@@ -566,10 +566,10 @@ export async function things(hz = 120, seen?: (name: string, picture: number, th
 
 /**
  * Walks through `n` doors. In each picture Isaac has to go on his way through a door or its wall at the pace of a walk (`jump`: by how many
- * pixels he was too fast), he must not be `missing` nor drawn `over` a lintel.
+ * pixels he was too fast, `worst` says where), he must not be `missing` nor drawn `over` a lintel.
  */
-export function doors(n: number, hz = 120): {passed: number; missing: number; jump: number; over: number} {
-    const {display, advance} = f(), {tween, doorway} = display, result = {passed: 0, missing: 0, jump: 0, over: 0};
+export function doors(n: number, hz = 120): {passed: number; missing: number; jump: number; over: number; worst?: object} {
+    const {display, advance} = f(), {tween, doorway} = display, result = {passed: 0, missing: 0, jump: 0, over: 0, worst: undefined as object | undefined};
     for (let i = 0; i < n; i++) {
         // also through the pictures between two levels
         for (let k = 0; k < 40 && (root()._currentframe !== 2 || !game()?.player || game().plxxx > 0); k++) {
@@ -607,7 +607,18 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
             if (!m) result.missing++;
             const at = m ? [m[4] / 20, m[5] / 20] : undefined;
             if (at && (at[0] < 60 || at[0] > 580 || at[1] < 140 || at[1] > 420) && !doorway.area) result.over++;
-            if (at && entered && last?.home === home) result.jump = Math.max(result.jump, Math.hypot(at[0] - last!.at[0], at[1] - last!.at[1]) - 9 * 30 / hz);
+            if (at && entered && last?.home === home) {
+                const {fra, player: {xbew, ybew, xp, yp}} = game();
+                // The walk through the wall takes 21 frames, 5 to 6 pixels each. In the last one Isaac begins to go on by himself, and things
+                // that he has found can make him faster than the usual 9 pixels.
+                const pace = doorway.copy && fra < 20 ? 6.5 : Math.max(9, Math.hypot(xbew, ybew));
+                const jump = Math.hypot(at[0] - last!.at[0], at[1] - last!.at[1]) - pace * 30 / hz;
+                // in the room behind the door something may push him
+                if (fra < 27 && jump > result.jump) {
+                    result.jump = jump;
+                    result.worst = {door: i, side: code, picture: k, frame: fra, from: last!.at, at, xp, yp, xbew, ybew, copy: !!doorway.copy};
+                }
+            }
             last = at && {home, at};
         }
         key(code, false);
