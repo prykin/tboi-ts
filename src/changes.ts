@@ -1,4 +1,5 @@
 // What this version does differently from the original game on purpose. `src/game` stays as it was generated, its scripts are wrapped here.
+import {random} from "./flash/avm1";
 import {_root, HIT, scripts} from "./flash/display";
 import type {ButtonNode} from "./flash/display";
 import {IDENTITY_CX, invert, mul} from "./flash/geom";
@@ -6,7 +7,7 @@ import type {Cx, Mat} from "./flash/geom";
 import {assets, IDENTITY} from "./flash/library";
 import type {PlaceCmd, SpriteDef} from "./flash/library";
 import {STRIDE} from "./flash/pack";
-import {SharedObject} from "./flash/system";
+import {lastOfBoth, SharedObject} from "./flash/system";
 
 /** Changes the opacity of vertices, the callback gets their place in twips. */
 function editAlpha(id: number, alpha: (x: number, y: number, a: number) => number): void {
@@ -105,6 +106,85 @@ function greySecrets(): void {
     });
 }
 
+/**
+ * Random turns the characters around once and then stops at the one it has picked. The original starts the fade at the same time and turns
+ * only as far as needed, not at all for the character that is already in front. With nobody but Isaac unlocked it did nothing, and since it
+ * counted as done, the arrow keys did not work any more. Now it starts a game with him.
+ */
+function spinRandom(): void {
+    const page = scripts.clips.get(7160)!;
+    scripts.clips.set(7160, {
+        ...page,
+        1($) {
+            page[1]($);
+            const {rander, onEnterFrame} = $;
+            let spin: {at: number; to: number; left: number; frame: number} | undefined;
+            const start = (character: number) => {
+                spin = undefined;
+                $.done = false;
+                $.rand = [character, character];
+                rander();
+            };
+            $.rander = function () {
+                if ($.done) return;
+                if (!($.rand?.length > 1)) return start(0);
+                const n = $.chars, at = ($.skiner % n + n) % n, to = $.rand[random($.rand.length)];
+                spin = {at, to, left: n + (to - at + n) % n, frame: 0};
+                // the arrow keys have to wait
+                $.done = true;
+                $._parent.pos = 3;
+            };
+            $.onEnterFrame = function () {
+                if (spin && $._parent.pos !== 3) {
+                    // Back, or the game was started with the character that is in front right now
+                    spin = undefined;
+                    $.done = false;
+                }
+                if (spin) {
+                    // one character further every other frame, the game makes a smooth turn of it
+                    if (spin.left && spin.frame++ % 2 === 0) {
+                        spin.at = (spin.at + 1) % $.chars;
+                        spin.left--;
+                    }
+                    $.skiner = spin.at;
+                    if (!spin.left && Math.abs($.rbew) < 3) start(spin.to);
+                }
+                onEnterFrame.call($);
+            };
+        },
+    });
+}
+
+/**
+ * Two opposite keys for shooting cancelled each other out and Isaac stopped. Now the one pressed last counts, as it does in the game for a
+ * horizontal and a vertical one. Walking stays as it was.
+ */
+function lastShot(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($) {
+            room[1]($);
+            const {dirkey} = $;
+            let x: number | undefined, y: number | undefined;
+            $.dirkey = function (shoot?: boolean) {
+                dirkey(shoot);
+                if (!shoot) return;
+                // the options can swap the hands and switch to a French keyboard
+                const {left, frog} = _root.so?.data ?? {}, [l, r, u, d] = !left ? [37, 39, 38, 40] : frog ? [81, 68, 90, 83] : [65, 68, 87, 83];
+                const beforeX = x, beforeY = y;
+                x = lastOfBoth(l, r);
+                y = lastOfBoth(u, d);
+                if (x) $.xenf = x === r ? 1 : -1;
+                if (y) $.yenf = y === d ? 1 : -1;
+                // the game takes the direction that has begun later if there are two
+                if (x && x !== beforeX) $.lastx = $.fra;
+                if (y && y !== beforeY) $.lasty = $.fra;
+            };
+        },
+    });
+}
+
 /** Called before the first frame of the movie. */
 export function applyChanges(): void {
     // The game remembers full screen, also when the tab was closed in it. A page should not take the whole screen with the first click.
@@ -117,21 +197,8 @@ export function applyChanges(): void {
     gamepadOn();
     closePaper();
     greySecrets();
-
-    // With nobody but Isaac unlocked Random did nothing, and since it counted as done, the arrow keys did not change the character any more.
-    // Now it starts a game with him.
-    const page = scripts.clips.get(7160)!;
-    scripts.clips.set(7160, {
-        ...page,
-        1($) {
-            page[1]($);
-            const rander = $.rander;
-            $.rander = function () {
-                if (!($.rand?.length > 1)) $.rand = [0, 0];
-                rander();
-            };
-        },
-    });
+    spinRandom();
+    lastShot();
 
     // The menu counts deaths, items, secrets and endings once, in its second frame. Delete Save cleared the progress, but Stats and
     // Collection kept showing the old one until the menu was opened again.

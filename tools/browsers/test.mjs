@@ -186,15 +186,33 @@ async function windowAndSaves() {
         flash.clock.now = () => time;
         run($ => $.men.men.pos = 3);
         steps(60);
-        const {cha} = display._root.men.men, characters = cha.rand.length;
+        const root = display._root, {men} = root.men, {cha} = men, characters = cha.rand.length;
+        // with two more characters it turns around once, also if Isaac is picked, and only then the fade begins
+        root.locker[1] = root.locker[2] = true;
+        steps(1);
+        const pick = Math.random, passed = [], angle = cha.rp;
+        Math.random = () => 0;
+        run(() => cha.rander());
+        while (men.pos === 3 && passed.length < 100) {
+            steps(1);
+            if (passed.at(-1) !== cha.skiner) passed.push(cha.skiner);
+        }
+        Math.random = pick;
+        const turn = {passed: passed.join(""), angle: Math.round(cha.rp - angle), dark: root.dark};
+        // back to the page as it was
+        root.fader = root.undark = cha.done = root.locker[1] = root.locker[2] = false;
+        root.dark = 0;
+        men.pos = 3;
+        steps(1);
         run(() => cha.rander());
         steps(1);
         const chosen = cha.skiner;
         let n = 0;
         while (display._root._currentframe !== 2 && n++ < 3000) steps(1);
         flash.clock.now = real;
-        return {characters, chosen, frame: display._root._currentframe, isaac: display._root.skiner};
+        return {turn, characters, chosen, frame: display._root._currentframe, isaac: display._root.skiner};
     });
+    check("Random turns all characters around", random.turn.passed === "123450" && Math.abs(random.turn.angle - 360) < 5, random.turn);
     check("Random with one character starts a game", random.characters === 1 && random.chosen === 0 && random.frame === 2 && random.isaac === 0, random);
     await open();
 
@@ -259,6 +277,25 @@ async function controls() {
         pad.buttons[4].value = 1;
     });
     const bomb = await until(n => flash.display._root.bombs === n - 1, before.bombs);
+    // two opposite arrow keys: the last one counts, and the first one again when the last one is released
+    const shoots = async (x, y) => {
+        await page.evaluate(() => window.tears = new Set(flash.display._root.a.ball));
+        return until(([x, y]) => flash.display._root.a.ball.some(b => b?.s === 2 && !tears.has(b) && b.xbew * x + b.ybew * y > 3), [x, y], 8000);
+    };
+    const arrows = [];
+    await page.keyboard.down("ArrowLeft");
+    arrows.push(await shoots(-1, 0));
+    await page.keyboard.down("ArrowRight");
+    arrows.push(await shoots(1, 0));
+    await page.keyboard.up("ArrowRight");
+    arrows.push(await shoots(-1, 0));
+    await page.keyboard.up("ArrowLeft");
+    await page.keyboard.down("ArrowDown");
+    await page.keyboard.down("ArrowUp");
+    arrows.push(await shoots(0, -1));
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.up("ArrowDown");
+    check("two opposite arrow keys: the last one shoots", arrows.every(Boolean), arrows);
     await page.evaluate(() => {
         pad.buttons[4].value = 0;
         pad.buttons[9].value = 1;
@@ -276,32 +313,8 @@ async function controls() {
     await page.evaluate(() => flash.control.paused = true);
 }
 
-try {
-    console.log(`${name.padEnd(12)} ${browser.version()}`);
-    const waited = await open();
-    check("starts", true, waited ? "after a click" : "sound was allowed at once");
-    if (mute) check("starts without a sound device", true, await page.evaluate(() => flash.audio.state));
-    else check("sound runs", await until(() => flash.audio.state === "running" && flash.audio.currentTime > 0), await page.evaluate(() => flash.audio.state));
-    await page.waitForTimeout(2500);
-    const speed = await page.evaluate(() => ({fps: Math.round(flash.stats.fps), script: +flash.stats.script.toFixed(2), render: +flash.stats.render.toFixed(1)}));
-    check("plays the intro", speed.fps > 0, speed);
-
-    // real key presses up to the menu
-    for (let i = 0; i < 12 && !await page.evaluate(() => /men/.test(Object.keys(flash.display._root).join()) && flash.display._root.men); i++) {
-        await page.keyboard.press("Space", {delay: 250});
-        await page.waitForTimeout(600);
-    }
-    check("Space leads to the menu", await until(() => flash.display._root.men), await page.evaluate(() => flash.display._root._currentframe));
-
-    if (!mute) await windowAndSaves();
-
-    // the bot
-    await page.evaluate(async () => {
-        window.bot = await import("/bot.js");
-        await bot.start(7);
-    });
-    await shot("room");
-    await controls();
+/** Long walks of the bot, a few minutes. */
+async function walks() {
     const shaken = await page.evaluate(async () => {
         bot.seed(5);
         const runs = [];
@@ -337,6 +350,35 @@ try {
     });
     await shot("last");
     check("tour with the bot", report.every(x => !x.failed) && !(await page.evaluate(() => bot.errors.length)), report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms, slowest frame ${x.worst} ms`).join("; "));
+}
+
+try {
+    console.log(`${name.padEnd(12)} ${browser.version()}`);
+    const waited = await open();
+    check("starts", true, waited ? "after a click" : "sound was allowed at once");
+    if (mute) check("starts without a sound device", true, await page.evaluate(() => flash.audio.state));
+    else check("sound runs", await until(() => flash.audio.state === "running" && flash.audio.currentTime > 0), await page.evaluate(() => flash.audio.state));
+    await page.waitForTimeout(2500);
+    const speed = await page.evaluate(() => ({fps: Math.round(flash.stats.fps), script: +flash.stats.script.toFixed(2), render: +flash.stats.render.toFixed(1)}));
+    check("plays the intro", speed.fps > 0, speed);
+
+    // real key presses up to the menu
+    for (let i = 0; i < 12 && !await page.evaluate(() => /men/.test(Object.keys(flash.display._root).join()) && flash.display._root.men); i++) {
+        await page.keyboard.press("Space", {delay: 250});
+        await page.waitForTimeout(600);
+    }
+    check("Space leads to the menu", await until(() => flash.display._root.men), await page.evaluate(() => flash.display._root._currentframe));
+
+    if (!mute) await windowAndSaves();
+
+    // the bot
+    await page.evaluate(async () => {
+        window.bot = await import("/bot.js");
+        await bot.start(7);
+    });
+    await shot("room");
+    await controls();
+    if (!process.env.QUICK) await walks();
     check("no errors in the console", !problems.length, problems.slice(0, 5));
     await exit();
 } catch (e) {

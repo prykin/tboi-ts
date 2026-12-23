@@ -16,6 +16,13 @@ export const Key = {
     isDown: (code: any): boolean => down.has(Number(code)),
 };
 
+/** The one of two keys that was pressed last, undefined unless both are down. */
+export function lastOfBoth(a: number, b: number): number | undefined {
+    // a set keeps the order in which the keys were added
+    const both = [...down].filter(code => code === a || code === b);
+    return both.length > 1 ? both[1] : undefined;
+}
+
 export function setKey(code: number, pressed: boolean, device = "keyboard"): void {
     let h = holders.get(code);
     if (!h) holders.set(code, h = new Set());

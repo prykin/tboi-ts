@@ -103,7 +103,7 @@ progress from `serial.txt`.
 
   `LOOP_GUARD=1 npm run dev` turns endless loops in the game code into errors, otherwise they hang the page.
 - `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: start by a click, sound, saves, full screen, cursor, the
-  bot, Exit Game. Screenshots are written to `extracted/browsers`.
+  bot, Exit Game. Screenshots are written to `extracted/browsers`. `QUICK=1 npm run browsers` leaves out the long walks of the bot.
 
 ## Known differences
 
@@ -111,7 +111,9 @@ progress from `serial.txt`.
 - Exit Game closes the tab, but browsers allow that only if a link or a script has opened it. In other tabs the game stops, says that the tab
   can be closed, and starts again with a click.
 - The game always starts in the window, even if the tab was closed in full screen.
-- Random starts a game with Isaac while nobody else is unlocked. In the original it does nothing then and blocks the arrow keys.
+- Random turns the characters around once before the fade. The original turns only as far as needed, not at all for the character in front.
+  It starts a game with Isaac while nobody else is unlocked. In the original it does nothing then and blocks the arrow keys.
+- With two opposite keys for shooting the one pressed last counts. In the original Isaac stops shooting.
 - Delete Save also clears the numbers on the pages Stats and Collection. The original shows the old ones until the menu is opened again.
 - "View found secrets" is grey as long as there are none. The paper of the options lets no clicks through to the main menu below it.
 - The control options say that the gamepad is on instead of pointing to JoyToKey.
