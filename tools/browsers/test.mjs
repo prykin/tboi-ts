@@ -307,6 +307,46 @@ async function controls() {
     const back = await until(() => flash.display._root.a.unpause);
     await page.evaluate(() => pad.buttons[9].value = 0);
     check("gamepad: move, shoot, bomb, pause and back", shot && moved && bomb && pause && back, {shot, moved, bomb, pause, back});
+    const speedAt = async x => {
+        const frame = await page.evaluate(x => {
+            Object.assign(flash.display._root.a.player, {xp: 150, yp: 280});
+            pad.axes[0] = x;
+            return flash.stats.frames;
+        }, x);
+        await until(n => flash.stats.frames > n + 14, frame);
+        return page.evaluate(() => Math.round(Math.abs(flash.display._root.a.player.xbew) * 100) / 100);
+    };
+    const pace = {half: await speedAt(0.5), almost: await speedAt(0.88), full: await speedAt(1)};
+    await page.evaluate(() => pad.axes[0] = 0);
+    check("the stick sets the speed", pace.half > 2 && pace.half < pace.full * 0.7 && Math.abs(pace.full - pace.almost) < 0.3, pace);
+    // the window about something new: the room goes on below it, Start closes it and does not pause
+    const room = await page.evaluate(() => {
+        const {a, locker} = flash.display._root;
+        locker[60] = true;
+        return a.fra;
+    });
+    const below = await until(n => flash.display._root.unl._currentframe > 12 && flash.display._root.a.fra > n + 10, room);
+    await page.evaluate(() => pad.buttons[9].value = 1);
+    const closed = await until(() => flash.display._root.unl._currentframe > 80 || flash.display._root.unl._currentframe === 1, undefined, 1500);
+    await page.waitForTimeout(300);
+    const goesOn = await page.evaluate(() => {
+        const {a, locker, ulocker, lockor} = flash.display._root;
+        pad.buttons[9].value = 0;
+        locker[60] = ulocker[60] = undefined;
+        lockor.shift();
+        return !!a.unpause;
+    });
+    check("a new unlock does not stop the game, Start closes it", below && closed && goesOn, {below, closed, goesOn});
+    // the screen in front of a boss: a button that was down before does not skip it, a new press does
+    await page.evaluate(() => {
+        pad.buttons[3].value = 1;
+        flash.display.queueAction(flash.display.rootNode, $ => $.gotoAndStop(3));
+    });
+    const stays = await until(() => flash.display._root._currentframe === 3 && flash.display._root.d._currentframe > 15);
+    await page.evaluate(() => pad.buttons[0].value = 1);
+    const skipped = await until(() => flash.display._root._currentframe === 2, undefined, 3000);
+    await page.evaluate(() => pad.buttons[0].value = pad.buttons[3].value = 0);
+    check("a new press of a button skips a film", stays && skipped, {stays, skipped});
     await page.waitForTimeout(1200);
     const speed = await page.evaluate(() => ({pictures: Math.round(flash.stats.fps), logic: Math.round(flash.stats.ticks), shown: document.querySelector("#fps").textContent}));
     check("the logic keeps its pace, the corner shows the rate", speed.logic > 0 && speed.logic <= 32 && /^\d+ fps, logic \d+$/.test(speed.shown), speed);

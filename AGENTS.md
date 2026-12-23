@@ -15,7 +15,8 @@ are decided together with the owner. `prev-README.md` and `prev-AGENTS.md` descr
 - `src/flash`: the player. `display.ts` timelines and action order, `movieclip.ts` the script side of clips, `render.ts` WebGL2,
   `bitmap.ts` BitmapData, `pack.ts` the packed geometry (also used by `tools/extract.ts`), `sound.ts` WebAudio, `player.ts` main loop and
   input, `window.ts` window size, full screen and cursor, `storage.ts` saves, `avm1.ts` language semantics.
-- `src/gamepad.ts`: gamepad buttons to keys of the game. `src/lead.ts`: shows Isaac one frame ahead of the logic and lets him walk through
+- `src/gamepad.ts`: gamepad buttons to keys of the game, speed of the stick. `src/unlock.ts`: the window about
+  something new, without a pause. `src/lead.ts`: shows Isaac one frame ahead of the logic and lets him walk through
   the doors. `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/changes.ts`: what the owner
   wants to be different from the original, it wraps scripts of `src/game`.
 

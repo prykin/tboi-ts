@@ -7,7 +7,9 @@ import type {Cx, Mat} from "./flash/geom";
 import {assets, IDENTITY} from "./flash/library";
 import type {PlaceCmd, SpriteDef} from "./flash/library";
 import {STRIDE} from "./flash/pack";
-import {lastOfBoth, SharedObject} from "./flash/system";
+import {heldBy, lastOfBoth, SharedObject} from "./flash/system";
+import {walk} from "./gamepad";
+import {unlocksDoNotStop} from "./unlock";
 
 /** Changes the opacity of vertices, the callback gets their place in twips. */
 function editAlpha(id: number, alpha: (x: number, y: number, a: number) => number): void {
@@ -185,6 +187,35 @@ function lastShot(): void {
     });
 }
 
+/** The further the stick of a gamepad is moved, the faster Isaac walks. Keys and the cross of the gamepad mean full speed as before. */
+function walkByStick(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($) {
+            room[1]($);
+            const {dirkey, horss} = $;
+            $.dirkey = function (shoot?: boolean) {
+                dirkey(shoot);
+                if (shoot || walk.speed === 1 || heldBy("keyboard", _root.so?.data?.left ? [37, 38, 39, 40] : [65, 68, 81, 83, 87, 90])) return;
+                $.xenf *= walk.speed;
+                $.yenf *= walk.speed;
+            };
+            // a charge on the pony goes with the direction only
+            $.horss = function (shoot?: boolean) {
+                const {xenf, yenf} = $;
+                if (!shoot) {
+                    $.xenf = Math.sign(xenf);
+                    $.yenf = Math.sign(yenf);
+                }
+                horss(shoot);
+                $.xenf = xenf;
+                $.yenf = yenf;
+            };
+        },
+    });
+}
+
 /** Called before the first frame of the movie. */
 export function applyChanges(): void {
     // The game remembers full screen, also when the tab was closed in it. A page should not take the whole screen with the first click.
@@ -199,6 +230,8 @@ export function applyChanges(): void {
     greySecrets();
     spinRandom();
     lastShot();
+    walkByStick();
+    unlocksDoNotStop();
 
     // The menu counts deaths, items, secrets and endings once, in its second frame. Delete Save cleared the progress, but Stats and
     // Collection kept showing the old one until the menu was opened again.

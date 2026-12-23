@@ -31,6 +31,8 @@ export function setKey(code: number, pressed: boolean, device = "keyboard"): voi
     if (before !== h.size > 0) pending.push({code, pressed});
 }
 
+export const heldBy = (device: string, codes: number[]): boolean => codes.some(code => holders.get(code)?.has(device));
+
 export function releaseKeys(): void {
     for (const [code, h] of holders) if (h.size) {
         h.clear();

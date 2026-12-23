@@ -27,7 +27,7 @@ A gamepad with the standard mapping works in the game, with the layout of *Repen
 
 | Gamepad | Game |
 | --- | --- |
-| Left stick, D-pad | move, in eight directions like the keyboard |
+| Left stick, D-pad | move, in eight directions like the keyboard; the further the stick, the faster |
 | Right stick, A B X Y | shoot |
 | LB / L1 | bomb |
 | LT / L2 | item |
@@ -113,6 +113,8 @@ progress from `serial.txt`.
 - The game always starts in the window, even if the tab was closed in full screen.
 - Random turns the characters around once before the fade. The original turns only as far as needed, not at all for the character in front.
   It starts a game with Isaac while nobody else is unlocked. In the original it does nothing then and blocks the arrow keys.
+- The window about something new does not stop the game. A gamepad can close it: Start at once, A, B, X and Y after a moment, as they also
+  shoot. The same buttons skip the intro, the screens in front of a boss and the endings.
 - With two opposite keys for shooting the one pressed last counts. In the original Isaac stops shooting.
 - Delete Save also clears the numbers on the pages Stats and Collection. The original shows the old ones until the menu is opened again.
 - "View found secrets" is grey as long as there are none. The paper of the options lets no clicks through to the main menu below it.
