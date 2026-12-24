@@ -1,10 +1,10 @@
 // Button handlers by character id; `$` is the clip that contains the button.
 // Converted from ActionScript 2 bytecode by tools/convert.ts.
-import type {ButtonScript} from "../flash/scripts";
-import {SharedObject, _root, gone, mdm, safe} from "../flash";
-import {Character, Unlock} from "./values";
-import type {MovieClip} from "../flash/movieclip";
-import type {Page} from "./types";
+import type {ButtonScript} from "../../flash/scripts";
+import {SharedObject, _root, gone, mdm, safe} from "../../flash";
+import {Character, Unlock} from "../values";
+import type {MovieClip} from "../../flash/movieclip";
+import type {Page} from "../types";
 
 export const buttons: Record<number, ButtonScript[]> = {
     850: [

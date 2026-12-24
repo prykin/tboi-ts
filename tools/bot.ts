@@ -247,11 +247,11 @@ export async function tour(chapters: number[], options: {frames?: number; altern
 
 /**
  * Plays the same game each time and returns a checksum of everything on the screen for each room: two versions of the logic that are meant to
- * do the same have to give the same list. Open the page with `?nowait&paused` and call it first.
+ * do the same have to give the same list. Open the page with `?version=eternal&nowait&paused` and call it first.
  */
 export async function trace(chapters: [number, boolean][], frames = 150, s = 1, notes?: (list: string[]) => void): Promise<string[]> {
     const {display, control, clock} = f(), list: string[] = [];
-    if (location.hostname !== "test.localhost") throw new Error("This deletes the saves, open http://test.localhost:5173/?nowait&paused");
+    if (location.hostname !== "test.localhost") throw new Error("This deletes the saves, open http://test.localhost:5173/?version=eternal&nowait&paused");
     window.addEventListener("pagehide", () => localStorage.clear());
     if (localStorage.length) throw new Error("There were saves when the page was opened, now it can be reloaded");
     clock.now = () => 1e5;

@@ -1,6 +1,6 @@
 /**
- * Settings of the port. Nothing shows them yet, a switch for them comes later. The game reads them wherever they count, so they can change at
- * any time. With all of them off the game does exactly what the SWF does, mistakes included. ORIGINAL-BUGS.md lists the mistakes and tells which
+ * Settings of the port, the page before the game (start.ts) has a switch for each. The game reads them wherever they count, so they can change
+ * at any time. With all of them off the game does exactly what the SWF does, mistakes included. ORIGINAL-BUGS.md lists the mistakes and tells which
  * setting repairs which of them.
  */
 export const settings = {

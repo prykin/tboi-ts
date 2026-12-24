@@ -71,7 +71,8 @@ function gamepadOn(): void {
     const {f} = assets.library.chars[1422] as SpriteDef;
     // 1309 is the ON of Lefty Flip and Azerty
     f[7].push({d: 24, c: 1309, m: [1.0709686, 0.023239136, 0, 1.0709686, 4140, 3950], x: GREY, r: 7});
-    f[8].unshift({k: "-", d: 24});
+    // the page after it has the challenges, the first release has none
+    f[8]?.unshift({k: "-", d: 24});
 
     // Back takes the clicks around the paper as it does in the options, but here its area lay across the paper, also over the ON.
     // Turned over it fits: the hole for the paper is in the place of the paper, and 1346, a rectangle, covers the word itself.

@@ -10,6 +10,8 @@
 //
 // Two more parts are only printed, so they can not change anything either: the types (types.ts, annotate.ts) and the mistakes of the original
 // (bugs.ts).
+import type {Version} from "../versions.ts";
+import {MAIN} from "../versions.ts";
 import {functions} from "./functions.ts";
 import {properties} from "./properties.ts";
 import {enums, valuesOf} from "./values.ts";
@@ -36,7 +38,17 @@ export interface FunctionNames {
     localTypes?: Record<string, string>;
     /** Parameters and local variables, by their original names, that hold a value of an enumeration. */
     values?: Record<string, string>;
+    /** What is not true for an older version. */
+    in?: Partial<Record<Version, {about?: string; returns?: string}>>;
 }
+
+let version: Version = MAIN;
+/** From now on the dictionary is about this version. */
+export const setVersion = (v: Version): void => {
+    version = v;
+};
+/** An entry as it is for the current version. */
+export const forVersion = (f: FunctionNames | undefined): FunctionNames | undefined => f?.in?.[version] ? {...f, ...f.in[version]} : f;
 
 export const GAME = 6765;
 export const ownerOf = (timeline: number): Owner => timeline === 0 ? "root" : timeline === GAME ? "game" : "other";
@@ -98,7 +110,7 @@ export function rename(owner: Receiver, name: string): string {
 
 export const functionNames = (timeline: number, name: string): FunctionNames | undefined => {
     const key = `${timeline === 0 ? "root" : timeline === GAME ? "game" : timeline}.${name}`;
-    return Object.prototype.hasOwnProperty.call(functions, key) ? functions[key] : undefined;
+    return Object.prototype.hasOwnProperty.call(functions, key) ? forVersion(functions[key]) : undefined;
 };
 
 /** Enumeration of the values of a property, for example Kind for the kind of a thing. */

@@ -9,11 +9,10 @@
   },
   "scripts": {
     "ffdec:build": "docker build -t tboi-ffdec tools/ffdec",
-    "ffdec:xml": "tools/ffdec/ffdec.sh -swf2xml /in/tboi.swf /out/tboi.xml",
-    "ffdec:media": "tools/ffdec/ffdec.sh -export image /out/media /in/tboi.swf",
+    "ffdec:versions": "tools/ffdec/versions.sh",
     "ffdec:as": "tools/ffdec/ffdec.sh -format script:as -export script /out/as /in/tboi.swf",
     "assets": "node --max-old-space-size=8192 tools/extract.ts",
-    "extract": "npm run ffdec:build && npm run ffdec:xml && npm run ffdec:media && npm run assets",
+    "extract": "npm run ffdec:build && npm run ffdec:versions && npm run assets",
     "convert": "node tools/convert.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

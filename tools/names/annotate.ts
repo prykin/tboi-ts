@@ -4,7 +4,9 @@ import {parse} from "acorn";
 import type {Bug, Fix} from "./bugs.ts";
 import {bugs} from "./bugs.ts";
 import type {FunctionNames} from "./index.ts";
-import {functions, GAME, isFixed, newName, ownerOf} from "./index.ts";
+import {forVersion, functions, GAME, isFixed, newName, ownerOf} from "./index.ts";
+import type {Version} from "../versions.ts";
+import {VERSIONS} from "../versions.ts";
 import {casts, classes, clipClass, exceptions, maybeUndefined, numberLists, numbersInstead} from "./types.ts";
 
 const typed = new Map<string, FunctionNames>();
@@ -28,12 +30,13 @@ const read = (type: string): string => type.split(" <- ")[0].replace(/.* -> /, "
 const all = (type: string): string => type.replace(" <- ", " | ").replace(/ -> .*/, "");
 
 /** The types of parameters, those that can be left out have a question mark. */
-function parameters(names: string[], f: FunctionNames | undefined): string {
-    const required = names.length - (f?.optional ?? 0);
+function parameters({params: names, least, entry: f}: Method): string {
+    const required = Math.min(least, names.length - (f?.optional ?? 0));
     return names.map((n, i) => `${n}${i >= required ? "?" : ""}: ${all(f?.types?.[i] ?? "any")}`).join(", ");
 }
 
-export interface Method { timeline: number; name: string; params: string[]; entry: FunctionNames | undefined }
+/** `params` are those of the version that has the most, `least` is how many of them every version has. */
+export interface Method { timeline: number; name: string; params: string[]; least: number; returns: string; entry: FunctionNames | undefined }
 
 /** Whether a value may be missing where the game calculates with it. */
 function maybe(n: any): boolean {
@@ -58,7 +61,7 @@ function hasVariables(n: any): boolean {
 }
 
 /** Adds the types to one generated file. `timelineOf` finds the clip a script belongs to by the keys around it. */
-export function annotate(file: string, text: string, timelineOf: (keys: string[]) => number, methods: Method[]): string {
+export function annotate(version: Version, file: string, text: string, timelineOf: (keys: string[]) => number, methods: Method[]): string {
     const tree: any = parse(stripTypeScriptTypes(text), {ecmaVersion: "latest", sourceType: "module"});
     const put: [number, string][] = [], names = new Set<string>();
     const add = (at: number, s: string) => {
@@ -78,8 +81,14 @@ export function annotate(file: string, text: string, timelineOf: (keys: string[]
             return visit(f, [...keys, key], timeline, fn);
         }
         if (n.type === "AssignmentExpression" && n.right.type === "FunctionExpression" && n.left.type === "MemberExpression" && !n.left.computed && n.left.object.name === "$") {
-            const name = n.left.property.name, f = n.right, entry = typed.get(`${timeline}.${name}`), params = f.params.map((p: any) => p.name);
-            if (!name.startsWith("on") && !methods.some(m => m.timeline === timeline && m.name === name)) methods.push({timeline, name, params, entry});
+            const name = n.left.property.name, f = n.right, entry = forVersion(typed.get(`${timeline}.${name}`)), params = f.params.map((p: any) => p.name);
+            const known = methods.find(m => m.timeline === timeline && m.name === name);
+            if (known) {
+                known.least = Math.min(known.least, params.length);
+                if (params.length > known.params.length) known.params = params;
+                const returns = entry?.returns ?? "void";
+                if (returns !== known.returns) known.returns = [...new Set([...returns.split(" | "), ...known.returns.split(" | ")])].join(" | ");
+            } else if (!name.startsWith("on")) methods.push({timeline, name, params, least: params.length, returns: entry?.returns ?? "void", entry});
             f.params.forEach((p: any, i: number) => add(p.end, `: ${read(entry?.types?.[i] ?? "any")}`));
             const open = text.lastIndexOf(")", f.body.start);
             if (!name.startsWith("on")) add(open + 1, `: ${entry?.returns ?? "void"}`);
@@ -120,18 +129,18 @@ export function annotate(file: string, text: string, timelineOf: (keys: string[]
         if (begins) [, end, fn] = begins;
         else if (line === end + "};") fn = "";
         const fits = (at: string, context?: string) => !isComment(line) && line.includes(at) && (!context || `${above} ${before}`.includes(context));
-        const pad = /^ */.exec(line)![0], bug = bugs.find(b => fits(b.at, b.above)), e = exceptions.find(([at, , context]) => fits(at, context));
-        const own = fixes.filter(([b, f]) => f.at ? fits(f.at, f.above) : b === bug);
+        const pad = /^ */.exec(line)![0], bug = bugs.find(b => isIn(b, version) && fits(b.at, b.above)), e = exceptions.find(([at, , context]) => fits(at, context));
+        const own = fixes.filter(([b, f]) => !isIn(b, version) ? false : f.at ? fits(f.at, f.above) : b === bug);
         if (!isComment(line)) [above, before] = [before, line.trim()];
         if (bug) {
-            places.push({bug, file, fn, line: result.length + 1});
+            places.push({bug, version, file, fn, line: result.length + 1});
             result.push(...wrap(`BUG OF THE ORIGINAL: ${bug.cause} Effect: ${bug.effect}${bug.unfixed ? ` Not repaired: ${bug.unfixed}` : ""}`, pad));
         }
         let text = line;
         // a repair in another place than the mistake says where it belongs to
         for (const b of new Set(own.map(([b]) => b))) if (b !== bug) result.push(`${pad}// Repair of mistake ${bugs.indexOf(b) + 1} in ORIGINAL-BUGS.md.`);
         for (const [b, f] of own) {
-            repaired.set(f, (repaired.get(f) ?? 0) + 1);
+            repaired.push([f, version]);
             if ("by" in f) text = choice(text, f.change, f.by, switchOf(b));
             else if ("before" in f) result.push(`${pad}if (${switchOf(b)}) {`, ...f.before.map(l => `${pad}    ${l}`), `${pad}}`);
             else {
@@ -151,8 +160,8 @@ export function annotate(file: string, text: string, timelineOf: (keys: string[]
     }
     const isRepaired = result.some(l => /\bsettings\./.test(l));
     const own = [...names].filter(n => n in classes || ["Scratch", "Index", "Unset"].includes(n)).sort();
-    const lines = [names.has("MovieClip") && `import type {MovieClip} from "../flash/movieclip";`, own.length && `import type {${own.join(", ")}} from "./types";`,
-        isRepaired && `import {settings} from "../settings";`].filter(Boolean);
+    const lines = [names.has("MovieClip") && `import type {MovieClip} from "../../flash/movieclip";`, own.length && `import type {${own.join(", ")}} from "../types";`,
+        isRepaired && `import {settings} from "../../settings";`].filter(Boolean);
     for (const p of places) found.push({...p, line: p.line + lines.length});
     return result.join("\n").replace(/\n(?=\nexport const)/, `\n${lines.map(l => l + "\n").join("")}`);
 }
@@ -161,8 +170,12 @@ const settingOf = (b: Bug): string => b.questionable ? "questionableFixes" : "fi
 /** Decides in the generated code between a repair and the original. `withoutRepairs` in restore.ts takes the repairs out for the check. */
 const switchOf = (b: Bug): string => `settings.${settingOf(b)}`;
 const fixes: [Bug, Fix][] = bugs.flatMap(b => (b.fix ?? []).map(f => [b, f] as [Bug, Fix]));
-/** In how many places a repair was put in. */
-const repaired = new Map<Fix, number>();
+/** Where a repair was put in. */
+const repaired: [Fix, Version][] = [];
+/** Whether a version has this mistake. */
+const isIn = (b: Bug, v: Version): boolean => !b.in || b.in.includes(v);
+/** In how many places of a version it is. */
+const timesIn = (b: Bug, v: Version): number => !isIn(b, v) ? 0 : typeof b.times === "object" ? b.times[v] ?? 1 : b.times ?? 1;
 
 /** Puts a choice between the repaired and the original expression into a line. */
 function choice(line: string, original: string, by: string, test: string): string {
@@ -173,7 +186,7 @@ function choice(line: string, original: string, by: string, test: string): strin
     return line.slice(0, at) + (isAlone ? text : `(${text})`) + line.slice(end);
 }
 
-interface Place { bug: Bug; file: string; fn: string; line: number }
+interface Place { bug: Bug; version: Version; file: string; fn: string; line: number }
 const found: Place[] = [];
 const isComment = (line: string): boolean => /^ *(\/\/|\*|\/\*)/.test(line);
 
@@ -188,13 +201,17 @@ function wrap(text: string, pad: string): string[] {
     return lines.map(l => `${pad}// ${l}`);
 }
 
+const TITLES: Record<Version, string> = {original: "First release", wotl: "Wrath of the Lamb", eternal: "Eternal Edition"};
+
 /** The text of ORIGINAL-BUGS.md. */
 export function listOfBugs(): string {
+    const inOnly = (versions: Version[]) => bugs.filter(b => VERSIONS.every(v => isIn(b, v) === versions.includes(v))).length;
     const repairedBy = (setting: string) => bugs.flatMap((b, i) => b.fix && settingOf(b) === setting ? [i + 1] : []);
     const parts = bugs.map((b, i) => {
         const places = found.filter(p => p.bug === b);
         return `### ${i + 1}. ${[...new Set(places.map(p => p.fn ? "`" + p.fn + "`" : `the script of a frame in ${p.file}.ts`))].join(", ")}\n
-${places.map(p => `[${p.file}.ts:${p.line}](src/game/${p.file}.ts#L${p.line})`).join(", ")}\n
+${[...VERSIONS].reverse().filter(v => isIn(b, v)).map(v => `${TITLES[v]}: ${places.filter(p => p.version === v)
+        .map(p => `[${p.file}.ts:${p.line}](src/game/${v}/${p.file}.ts#L${p.line})`).join(", ")}`).join("  \n")}\n
 - **Cause:** ${b.cause}
 - **Effect:** ${b.effect}
 - ${b.unfixed ? `**Not repaired:** ${b.unfixed}` : `**Repaired with \`${settingOf(b)}\`**${b.fixed ? `: ${b.fixed}` : "."}`}\n`;
@@ -203,7 +220,9 @@ ${places.map(p => `[${p.file}.ts:${p.line}](src/game/${p.file}.ts#L${p.line})`).
 Generated by \`npm run convert\` from \`tools/names/bugs.ts\`, like the notes \`BUG OF THE ORIGINAL\` in \`src/game\`.\n
 These ${bugs.length} mistakes were made in the ActionScript of the game, not by the conversion: they are in the bytecode of the SWF, and \`npm run verify\` proves
 that the TypeScript does the same. Names in the causes are those of the original.\n
-The port behaves like the original, so all of them are in effect. Two settings in \`src/settings.ts\` repair them, both are off:\n
+The port has the code of three releases of the game: ${inOnly(["original", "wotl", "eternal"])} of the mistakes are in all of them, ${inOnly(["wotl", "eternal"])} came with
+*Wrath of the Lamb* and ${inOnly(["eternal"])} with the *Eternal Edition*. ${inOnly(["original", "wotl"]) + inOnly(["original"]) + inOnly(["wotl"])} were repaired by a later release or went with the code around them.\n
+The port behaves like the original, so all of them are in effect. Two settings repair them, the page before the game has a switch for each:\n
 - \`fixBugs\` repairs ${repairedBy("fixBugs").length} mistakes that only change what is seen or heard, or nothing that anybody would notice: ${repairedBy("fixBugs").join(", ")}.
 - \`questionableFixes\` repairs ${repairedBy("questionableFixes").length} mistakes that change how the game plays: ${repairedBy("questionableFixes").join(", ")}.\n
 The code has the repaired and the original variant side by side, and the check with the bytecode looks at the original one. The other ${bugs.filter(b => b.unfixed).length} have no
@@ -217,9 +236,12 @@ export const leftOver = (): string[] => [
     ...[...casts, ...exceptions].filter(e => !used.has(e)).map(e => `types.ts: "${e[0]}" is not in the code`),
     ...bugs.filter(b => !b.fix === !b.unfixed).map(b => `bugs.ts: "${b.at}" needs either a repair or a reason why it has none`),
     ...bugs.filter(b => b.questionable && !b.fix).map(b => `bugs.ts: "${b.at}" has no repair that could be questionable`),
-    ...fixes.map(([b, f]) => [b, f, repaired.get(f) ?? 0] as const).filter(([b, f, n]) => n !== (f.at ? 1 : b.times ?? 1))
-        .map(([b, f, n]) => `bugs.ts: the repair of "${f.at ?? b.at}" is in ${n} places`),
-    ...bugs.map(b => [b, found.filter(p => p.bug === b).length] as const).filter(([b, n]) => n !== (b.times ?? 1)).map(([b, n]) => `bugs.ts: "${b.at}" is in ${n} places`),
+    ...VERSIONS.flatMap(v => [
+        ...fixes.map(([b, f]) => [b, f, repaired.filter(([g, w]) => g === f && w === v).length] as const).filter(([b, f, n]) => n !== (f.at && isIn(b, v) ? 1 : timesIn(b, v)))
+            .map(([b, f, n]) => `bugs.ts, ${v}: the repair of "${f.at ?? b.at}" is in ${n} places`),
+        ...bugs.map(b => [b, found.filter(p => p.bug === b && p.version === v).length] as const).filter(([b, n]) => n !== timesIn(b, v))
+            .map(([b, n]) => `bugs.ts, ${v}: "${b.at}" is in ${n} places`),
+    ]),
 ];
 
 /** The text of src/game/types.ts. */
@@ -233,7 +255,7 @@ export function interfaces(methods: Method[], enums: string[]): string {
             else lines.push(`    ${v}: ${type};`);
         }
         const own = methods.filter(m => classOf(m.timeline) === name && !c.members?.some(x => x.includes(` ${m.name}(`))).sort((a, b) => a.name < b.name ? -1 : 1);
-        for (const m of own) lines.push(`    ${m.name}(${parameters(m.params, m.entry)}${m.entry?.extra ? `${m.params.length ? ", " : ""}...more: any[]` : ""}): ${m.entry?.returns ?? "void"};`);
+        for (const m of own) lines.push(`    ${m.name}(${parameters(m)}${m.entry?.extra ? `${m.params.length ? ", " : ""}...more: any[]` : ""}): ${m.returns};`);
         parts.push(`/** ${c.about} */\nexport interface ${name}${c.extends ? ` extends ${c.extends}` : ""} {\n${lines.join("\n")}\n}\n`);
     }
     const text = parts.join("\n"), used = enums.filter(e => new RegExp(`\\b${e}\\b`).test(text));

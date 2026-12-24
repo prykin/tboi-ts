@@ -1,5 +1,10 @@
 // Permanent storage: localStorage of the browser. Cookies are not used.
-const PREFIX = "tboi:";
+
+/** What all names begin with. Each version of the game has its own saves, see src/versions.ts. */
+let prefix = "tboi:";
+export function keepSavesUnder(p: string): void {
+    prefix = p;
+}
 
 /** Keeps the game running when the browser forbids storage or it is full; such progress is lost with the page. */
 const memory = new Map<string, string>();
@@ -13,7 +18,7 @@ function failed(e: unknown): void {
 export function load(key: string): string | undefined {
     if (memory.has(key)) return memory.get(key);
     try {
-        return localStorage.getItem(PREFIX + key) ?? undefined;
+        return localStorage.getItem(prefix + key) ?? undefined;
     } catch (e) {
         failed(e);
         return undefined;
@@ -22,7 +27,7 @@ export function load(key: string): string | undefined {
 
 export function save(key: string, text: string): void {
     try {
-        localStorage.setItem(PREFIX + key, text);
+        localStorage.setItem(prefix + key, text);
         memory.delete(key);
     } catch (e) {
         failed(e);
@@ -33,7 +38,7 @@ export function save(key: string, text: string): void {
 export function remove(key: string): void {
     memory.delete(key);
     try {
-        localStorage.removeItem(PREFIX + key);
+        localStorage.removeItem(prefix + key);
     } catch (e) {
         failed(e);
     }

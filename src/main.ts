@@ -1,22 +1,22 @@
 import {clock} from "./flash/avm1";
 import {scripts} from "./flash/display";
-import {loadAssets} from "./flash/library";
+import {loadAssets, versionsThere} from "./flash/library";
 import {advance, control, play, render, stats, step} from "./flash/player";
 import {createRenderer} from "./flash/render";
 import {createAudio, preloadSounds} from "./flash/sound";
 import * as display from "./flash/display";
 import {onClose} from "./flash/window";
-import {buttons} from "./game/buttons";
-import {clips} from "./game/clips";
-import {game} from "./game/game";
+import {keepSavesUnder} from "./flash/storage";
 import {names} from "./game/names";
-import {root} from "./game/root";
 import {applyChanges} from "./changes";
 import {fade, fadeTicked} from "./fade";
 import {pollGamepads} from "./gamepad";
 import {lead} from "./lead";
 import {menuShown, menuTicked, watchOtherDevices} from "./menu";
+import {settings} from "./settings";
 import {slide} from "./slide";
+import {choose} from "./start";
+import {releases} from "./versions";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
 const message = document.querySelector<HTMLElement>("#message")!;
@@ -37,7 +37,22 @@ function firstGesture(): Promise<void> {
 
 async function main(): Promise<void> {
     const params = new URLSearchParams(location.search);
-    await loadAssets((n, total) => message.textContent = `Loading ${Math.round(n / total * 100)}%`);
+    const there = await versionsThere();
+    // ?version=wotl&fixBugs goes past the page with the choice
+    let release = releases.find(r => r.id === params.get("version") && there[r.id]);
+    if (release) for (const name of Object.keys(settings) as (keyof typeof settings)[]) settings[name] = params.has(name);
+    else {
+        message.textContent = "";
+        release = await choose(releases.filter(r => there[r.id]));
+    }
+    keepSavesUnder(release.saves);
+    document.title = release.id === "original" ? release.title : `${releases[0].title}: ${release.title}`;
+    // right after the click, that is what allows the sound
+    const audio = createAudio();
+    void audio.resume();
+    const [{root, game, clips, buttons}] = await Promise.all([
+        release.code(), loadAssets(release.id, there[release.id], (n, total) => message.textContent = `Loading ${Math.round(n / total * 100)}%`),
+    ]);
     scripts.clips.set(0, root);
     scripts.clips.set(6765, game);
     for (const [id, s] of Object.entries(clips)) scripts.clips.set(Number(id), s);
@@ -46,11 +61,13 @@ async function main(): Promise<void> {
     scripts.variable = (id, name) => (id === 0 ? variables.root : id === 6765 ? variables.game : variables.other).get(name) ?? name;
     applyChanges();
     const renderer = createRenderer(canvas);
-    const audio = createAudio();
     const sounds = preloadSounds();
-    if (audio.state !== "running" && !params.has("nowait")) {
-        message.textContent = "Click to start";
-        await firstGesture();
+    if (!params.has("nowait")) {
+        // the choice was a click or a key, unless it was made with a gamepad
+        if (audio.state !== "running" && !navigator.userActivation?.hasBeenActive) {
+            message.textContent = "Click to start";
+            await firstGesture();
+        }
         message.textContent = "Loading sounds";
         await sounds;
         // not every device has sound, some browsers never answer then

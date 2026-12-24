@@ -1,11 +1,11 @@
 // Main timeline.
 // Converted from ActionScript 2 bytecode by tools/convert.ts.
-import type {FrameScripts} from "../flash/scripts";
-import {ContextMenu, Key, SharedObject, Sound, _root, eq, flash, fscommand, getTimer, keys, mdm, random, removeMovieClip, safe} from "../flash";
-import {RoomCell, Unlock} from "./values";
-import type {MovieClip} from "../flash/movieclip";
-import type {Page, Picture, Root, SoundClip, Thing} from "./types";
-import {settings} from "../settings";
+import type {FrameScripts} from "../../flash/scripts";
+import {ContextMenu, Key, SharedObject, Sound, _root, eq, flash, fscommand, getTimer, keys, mdm, random, removeMovieClip, safe} from "../../flash";
+import {RoomCell, Unlock} from "../values";
+import type {MovieClip} from "../../flash/movieclip";
+import type {Page, Picture, Root, SoundClip, Thing} from "../types";
+import {settings} from "../../settings";
 
 export const root: FrameScripts = {
     1($: Root) {
@@ -87,8 +87,8 @@ export const root: FrameScripts = {
          * serial.txt. The field frog is written twice, so both sides skip the first one.
          */
         $.encodeTextSave = function encodeTextSave(): void {
-            $.unlockDigits = new Array(400);
-            for ($.index = 0; $.index < 400; $.index++) {
+            $.unlockDigits = new Array(200);
+            for ($.index = 0; $.index < 200; $.index++) {
                 safe($.unlockDigits)[$.index] = $.cipherDigits?.[$.index];
             }
             for ($.index of keys($.unlocks)) {
@@ -103,7 +103,7 @@ export const root: FrameScripts = {
                 }
             }
             $.tmp1 = "";
-            for ($.index = 0; $.index < 400; $.index++) {
+            for ($.index = 0; $.index < 200; $.index++) {
                 $.tmp1 += $.unlockDigits?.[$.index];
             }
             $.appendToSave($.saveFile?.data?.frog);
@@ -123,7 +123,10 @@ export const root: FrameScripts = {
             $.appendToSave($.saveFile?.data?.mwin);
             $.appendToSave($.saveFile?.data?.rox);
             $.appendToSave($.saveFile?.data?.icer);
-            $.textSave = $.tmp1;
+            if (!$.withoutShell) {
+                let loc1 = mdm.Application.path;
+                mdm.FileSystem.saveFile(loc1 + "serial.txt", $.tmp1);
+            }
         };
         /**
          * Reads serial.txt next to the program. Counters are taken over only once and only by a young save (so.data.cocks marks that),
@@ -161,7 +164,7 @@ export const root: FrameScripts = {
                     }
                 }
                 $.unlockDigits = $.saveFields?.[0]?.split?.("");
-                for ($.index = 0; $.index < 400; $.index++) {
+                for ($.index = 0; $.index < 100; $.index++) {
                     if (!$.unlocks?.[$.index]) {
                         $.tmp1 = $.index * 2 + 11;
                         $.tmp2 = $.cipherDigits?.[$.tmp1] * 1 + $.index % 4 * 1 + 1;
@@ -279,7 +282,6 @@ export const root: FrameScripts = {
                 $.setQuality($.saveFile?.data?.qqal);
             }
             _root.musicOff = $.saveFile?.data?.moff;
-            _root.isHardMode = $.saveFile?.data?.hard;
             if ($.saveFile?.data?.wins == undefined) {
                 safe($.saveFile?.data).wins = 0;
             }
@@ -333,11 +335,11 @@ export const root: FrameScripts = {
             }
             _root.defeatedMiniBosses = $.saveFile?.data?.mwin;
             $.tmp1 = [];
-            for ($.index = 0; $.index < 200; $.index++) {
+            for ($.index = 0; $.index < 100; $.index++) {
                 safe($.tmp1)[$.index] = $.saveFile?.data?.lock?.[$.index];
             }
             safe($.saveFile?.data).lock = [];
-            for ($.index = 0; $.index < 200; $.index++) {
+            for ($.index = 0; $.index < 100; $.index++) {
                 safe($.saveFile?.data?.lock)[$.index] = $.tmp1?.[$.index];
             }
             _root.unlocks = $.saveFile?.data?.lock;
@@ -512,7 +514,6 @@ export const root: FrameScripts = {
                 $.tmp5 = _root._currentframe == 2 && eq(_root.currentRoom, _root.arcadeRoom);
                 $.tmp6 = _root._currentframe == 2 && eq(_root.currentRoom, _root.shopRoom) && !eq(_root.currentRoom, _root.miniBossRoom);
                 $.tmp7 = _root._currentframe == 2 && _root.currentRoom == RoomCell.DevilOrAngel && !eq(_root.krampusFloor, _root.floorNumber);
-                $.tmp11 = _root._currentframe == 2 && _root.currentRoom == RoomCell.DevilOrAngel && _root.hasAngelRoom;
                 $.tmp8 = _root._currentframe == 2 && eq(_root.currentRoom, _root.secretRoom) && !eq(_root.currentRoom, _root.miniBossRoom);
                 if (_root.music == undefined && _root.nextMusic == undefined) {
                     $.menubeen--;
@@ -529,16 +530,6 @@ export const root: FrameScripts = {
                             $.musicIntro = false;
                         } else {
                             $.playSound("m28-1.mp3");
-                        }
-                    // BUG OF THE ORIGINAL: `tmp9`, the super secret room, a second time instead of `tmp11`. That is the angel room: the
-                    // function finds out whether it is one, but never uses the answer. Effect: The angel room has the music of the devil
-                    // room, `m14`, instead of `m25`.
-                    } else if (settings.fixBugs ? $.tmp11 : $.tmp9) {
-                        if ($.musicIntro) {
-                            $.playSound("m25-0.mp3");
-                            $.musicIntro = false;
-                        } else {
-                            $.playSound("m25-1.mp3");
                         }
                     } else if ($.tmp8) {
                         if ($.musicIntro) {
@@ -714,19 +705,7 @@ export const root: FrameScripts = {
                         _root.musicFadesOut = true;
                         $.skipMusicIntro = true;
                     }
-                    // Repair of mistake 17 in ORIGINAL-BUGS.md.
-                    if (settings.fixBugs) {
-                        $.tmp11 = _root._currentframe == 2 && _root.currentRoom == RoomCell.DevilOrAngel && _root.hasAngelRoom;
-                        if ($.tmp11 && _root.music?.soundName != "m25-0.mp3" && _root.music?.soundName != "m25-1.mp3") {
-                            _root.musicFadesOut = true;
-                        }
-                        // the alternative floor 9 has this music everywhere
-                        if (!$.tmp11 && (_root.music?.soundName == "m25-0.mp3" || _root.music?.soundName == "m25-1.mp3") &&
-                            !(_root.floorNumber == 9 && _root.altFloorOffset)) {
-                            _root.musicFadesOut = true;
-                        }
-                    }
-                    if ((settings.fixBugs ? $.tmp7 && !_root.hasAngelRoom : $.tmp7) && _root.music?.soundName != "m14-0.mp3" && _root.music?.soundName != "m14-1.mp3") {
+                    if ($.tmp7 && _root.music?.soundName != "m14-0.mp3" && _root.music?.soundName != "m14-1.mp3") {
                         _root.musicFadesOut = true;
                     }
                     if (!$.tmp7 && (_root.music?.soundName == "m14-0.mp3" || _root.music?.soundName == "m14-1.mp3")) {
@@ -848,7 +827,7 @@ export const root: FrameScripts = {
                 _root.room?.drawMinimap?.();
                 _root._x = (1 - _root._xscale / 125) * 800 / 2;
                 _root._y = (1 - _root._yscale / 125) * 600 / 2;
-            } else if ($.isWindows || $.macVersion != undefined) {
+            } else {
                 $.lastResizeFrame = $.frameCount;
                 if (toggleFullscreen) {
                     safe($.saveFile?.data).full = !$.saveFile?.data?.full;
@@ -908,9 +887,6 @@ export const root: FrameScripts = {
                         mdm.Forms.thisForm.height = 510;
                         _root._xscale = 100;
                     }
-                    if ($.isWindows) {
-                        mdm.System.DirectX.enable();
-                    }
                 }
                 _root._yscale = _root._xscale;
                 _root.room?.drawMinimap?.();
@@ -921,9 +897,6 @@ export const root: FrameScripts = {
                     mdm.Forms.thisForm.x = (toggleFullscreen?.[0] - mdm.Forms.thisForm.width) / 2 - 2;
                     mdm.Forms.thisForm.y = (toggleFullscreen?.[1] - mdm.Forms.thisForm.height) / 2 - 20;
                 }
-            } else {
-                _root._yscale = _root._xscale = 125;
-                $.runsWithoutShell = true;
             }
         };
         /**
@@ -968,9 +941,6 @@ export const root: FrameScripts = {
                     break;
                 case "b2":
                     _root.musicOff = !_root.musicOff;
-                    break;
-                case "b5":
-                    safe($.saveFile?.data).hard = _root.isHardMode = !_root.isHardMode;
             }
         };
         /** Saves the size of the window (2 large, true medium, false small), shows it in the options and applies it. */
@@ -1001,7 +971,6 @@ export const root: FrameScripts = {
             _root.pauseMenu?.musicSwitch?.gotoAndStop?.(1);
             _root.pauseMenu?.leftySwitch?.gotoAndStop?.(1);
             _root.pauseMenu?.azertySwitch?.gotoAndStop?.(1);
-            _root.mainMenu?.menuPages?.hardModeSwitch?.gotoAndStop?.(2);
             $.current?.largeSizeButton?.gotoAndStop?.(2);
             $.current?.mediumSizeButton?.gotoAndStop?.(2);
             $.current?.smallSizeButton?.gotoAndStop?.(2);
@@ -1026,9 +995,6 @@ export const root: FrameScripts = {
             }
             if (_root.musicOff) {
                 _root.pauseMenu?.musicSwitch?.gotoAndStop?.(2);
-            }
-            if (_root.isHardMode) {
-                _root.mainMenu?.menuPages?.hardModeSwitch?.gotoAndStop?.(1);
             }
             $.current?.r0?.gotoAndStop?.(_root.resolution);
             for ($.index = 1; $.index < 8; $.index++) {
@@ -1196,15 +1162,10 @@ export const root: FrameScripts = {
                 _root.pauseMenu = _root.menuOptions;
             }
             $.frameCount++;
-            $.framesSinceSave++;
-            if ($.framesSinceSave > 100 && $._currentframe != 2 || $.saveNow) {
-                $.framesSinceSave = 0;
-                $.saveNow = false;
+            if ($.frameCount % 100 == 10) {
                 if (!$.withoutShell) {
                     let appPath = mdm.Application.path;
                     mdm.FileSystem.saveFile(appPath + "myFile.txt", "10");
-                    appPath = mdm.Application.path;
-                    mdm.FileSystem.saveFile(appPath + "serial.txt", $.textSave);
                 }
             }
             $.fadeScreen();
@@ -1215,7 +1176,7 @@ export const root: FrameScripts = {
             } else {
                 safe($.sceneCover)._alpha = 0;
             }
-            if (Key.isDown(32) && ($._currentframe == 3 && $.cutscene?._currentframe > 5 || $._currentframe == 4 && $.cutscene?._currentframe > 21)) {
+            if (Key.isDown(32) && ($._currentframe == 3 && $.cutscene?._currentframe > 3 || $._currentframe == 4 && $.cutscene?._currentframe > 21)) {
                 _root.gotoAndStop("game");
                 _root.musicFadesOut = true;
             }
@@ -1275,16 +1236,13 @@ export const root: FrameScripts = {
             } else {
                 $.fullscreenKeyReleased = true;
             }
-            if (Key.isDown(90)) {
-            }
         };
         $.withoutShell = false;
         $.itemNames = [0, "The Sad Onion", "The Inner Eye", "Spoon Bender", "Max's Head", "My Reflection", "Number one", "Blood of the Martyr", "Brother Bobby", "Skatole", "Halo of Flies", "1up!", "Magic Mushroom", "The Virus", "Roid Rage", "<3", "Raw Liver", "Skeleton Key", "A dollar!", "Boom!", "Transcendence", "The Compass", "Lunch", "Dinner", "Dessert", "Breakfast", "Rotten Meat ", "Wooden Spoon", "The Belt", "Moms Underwear", "Moms Heels ", "Moms Lipstick", "Wire Coat hanger!", "The Bible", "The Book of Belial", "The Necronomicon", "The Poop!", "Mr. Boom!", "Tammys Head", "Moms Bra", "kamikaze!", "Moms Pad ", "Bobs Rotten Head", "Pills here!", "Teleport!", "Yum Heart", "Lucky Foot", "Doctors Remote", "Cupids arrow", "Shoop da Whoop!", "Steven", "Pentagram", "Dr Fetus", "Magneto", "Treasure Map", "Moms Eye", "Lemon Mishap", "Distant Admiration", "Book of shadows", "Wiggle Worm", "The Ladder", "Tarot Card", "Charm of the vampire", "The Battery", "Steam Sale", "Anarchist Cookbook", "The Hourglass", "Sister Maggy", "Technology", "Chocolate Milk", "Growth Hormones", "Mini Mush", "Rosary", "Cube of Meat", "A Quarter", "PHD", "Xray-Vision", "My little Unicorn", "Book of Revelations", "The Mark", "The Pact", "Dead Cat", "Lord of the Pit", "the Nail", "We need to go deeper!", "Deck of Cards", "Monstros Tooth", "Lokis Horns", "Lil Chubby", "Spider Bite", "The Small Rock", "Spelunker Hat", "Super Bandage", "The Gamekid", "Sack of pennies", "Robo-Baby", "Little Chad", "The Book of Sin", "The Relic", "Little Gish", "Little Steve", "The Halo", "Moms Bottle of Pills", "The common cold", "The Parasite", "The Dice", "Mr. Mega", "The Pinking Shears", "The Wafer", "Money = Power", "Moms Contacts", "The Bean", "Guardian Angel", "Demon Baby", "Moms Knife", "Ouija Board", "9 Volt", "Dead Bird", "Brimstone", "Blood Bag", "Odd Mushroom", "Odd Mushroom", "Whore of Babylon", "Monster Manuel", "Dead Sea Scrolls", "Bobby - Bomb", "Razor Blade", "Forget Me Now", "Forever alone", "Bucket of Lard", "A Pony", "Bomb Bag", "A Lump of Coal", "Guppys Paw", "Guppys Tail", "IV Bag", "Best Friend", "Remote Detonator", "Stigmata", "Moms Purse", "Bobs Curse", "Pageant Boy", "Scapular", "Speed Ball", "Bum friend", "Guppys Head", "Prayer Card", "Notched Axe", "Infestation", "Ipecac", "Tough love", "The Mulligan", "Technology 2", "Mutant Spider", "Chemical peel", "The Peeper!", "Habit", "Bloody Lust", "Crystal Ball", "Spirit of the night", "Crack the Sky", "Ankh", "Celtic cross", "Ghost Baby", "The Candle", "Cat-o-nine-tails", "D20", "Harlequin baby", "Epic Fetus", "Polyphemus", "Daddy longlegs", "Spider Butt", "Sacrificial Dagger", "Mitre", "Rainbow Baby", "Dads Key", "Stem cells", "Portable Slot!", "Holy Water", "Fate", "The Black Bean", "White Pony", "Sacred Heart", "Tooth Picks", "Holy Grail", "Dead Dove", "Blood Rights", "Guppys Hairball", "Abel", "SMB Super Fan!", "Pyro", "3 Dollar bill", "Telepathy for Dummies", "MEAT!", "Magic 8 ball", "Moms coin purse", "Squeezy", "Jesus Juice", "BOX"];
-        $.itemSubtitles = [0, "Tears up!", "Triple Shot", "Homing shots", "Dmg up!", 0, "Tears up!", "Dmg up!", 0, "Fly Love", 0, "1up!", "All stats up!", "Poison touch", "Speed & Range up!", "HP up!", "HP up!", 0, "$$$", 0, 0, 0, "HP up!", "HP up!", "HP up!", "HP up!", "HP up!", "Speed up!", "Speed up!", "Range up!", "Range up!", "Range up!", "Tears up!", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", 0, "SPACE to use", "Piercing shots", "SPACE to use", "Damage Up", "Damage Up", "???", "Item snatcher", 0, "Extra Tears", "SPACE to use", "Attack Fly", "SPACE to use", "SSSSS!  ", "Building Bridges", 0, "kills heal", "items recharge", "50% off", "Space to Use", 0, 0, "Laser Tears", "Charge Shots", "Speed + Dmg", "Speed + Range", "Faith Up!", 0, "+25 coins", "better Pills!", "Ive seen everything!", "SPACE to use", "SPACE to use", "Dmg + Speed!", "Dmg + Tears!", "9 lives", "Deamon wings!", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "Extra Tears", 0, "Slow Effect", "Dmg Up + Tears", "see thru doors", "+2 hearts", "SPACE to use", "Gives Money", 0, "Gives Hearts", "SPACE to use", 0, 0, 0, "all stats up", "SPACE to use", "Poison dmg", "Split Shot", "SPACE to use", "Blast dmg", "SPACE to use", "dmg resistence", "$$$ = Damage", "freeze effect", "SPACE to use", "Faith up", 0, "Stab Stab Stab!", "Spectral Tears", "Quicker charge", 0, 0, "HP Up", "Tears + Speed", "Dmg + HP + Range", "Curse Up", "SPACE to use", "SPACE to use", "Homing Bombs", "SPACE to use", "SPACE to use", "Attack Fly", "HP Up", "SPACE to use", "Gives Bombs", "My Xmas Present", "SPACE to use", "Cursed?", "Portable blood bank", "Friends till the end!", "SPACE to Detonate!", "Dmg + Health +", "more trinket room!", "+5 Poison Bombs", "", "you have been blessed", "Speed + Shot Speed +", "hes greedy!", "SPACE to use", "SPACE to use", "SPACE to use", "They grow inside!", "explosive shots!", "tooth shot!", "They grow inside!", "laser!", "Quad shot", "Dmg up!", "plop", "Item Martyr ", "RAGE!", "SPACE to use", "scary", "SPACE to use", "eternal life?", "you feel blessed", "", "SPACE to use", "shot speed up!", "SPACE to use", "", "", "", "Daddys love", "SPACE to use", "", "you feel blessed", "", "SPACE to use", "HP + Shot Speed", "SPACE to use", "Don't spill it", "", "Panic Farts", "SPACE to Use", "Dmg + Homing", "Shot Speed Up", "Hp Up", "Spectral Shots", "SPACE to Use", "Yuck!", "", "All Stats Up", "", "Random Tears", "SPACE to use", "Dmg + HP Up", "Shot Speed up", "", "Tears Up", "Dmg Up + Range", "", "", "", 0];
+        $.itemSubtitles = [0, "Tears up!", "Triple Shot", "Homing shots", "Dmg up!", 0, "Tears up!", "Dmg up!", 0, "Fly Love", 0, "1up!", "All stats up!", "Poison touch", "Speed & Range up!", "HP up!", "HP up!", 0, "$$$", 0, 0, 0, "HP up!", "HP up!", "HP up!", "HP up!", "HP up!", "Speed up!", "Speed up!", "Range up!", "Range up!", "Range up!", "Tears up!", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", 0, "SPACE to use", "Piercing shots", "SPACE to use", "Damage Up", "Damage Up", "???", "Item snatcher", 0, "Tears Up", "SPACE to use", "Attack Fly", "SPACE to use", "SSSSS!  ", "Building Bridges", 0, "kills heal", "items recharge", "50% off", "Space to Use", 0, 0, "Laser Tears", "Charge Shots", "Speed + Dmg", "Speed + Range", "Faith Up!", 0, "+25 coins", "better Pills!", "Ive seen everything!", "SPACE to use", "SPACE to use", "Dmg up!", "Dmg up!", "9 lives", "Deamon wings!", "SPACE to use", "SPACE to use", "SPACE to use", "SPACE to use", "Tears Up", 0, "Slow Effect", "Dmg Up", "see thru doors", "+2 hearts", "SPACE to use", "Gives Money", 0, "Gives Hearts", "SPACE to use", 0, 0, 0, "all stats up", "SPACE to use", "Poison dmg", "Split Shot", "SPACE to use", "Blast dmg", "SPACE to use", "dmg resistence", "$$$ = Damage", "freeze effect", "SPACE to use", "Faith up", 0, "Stab Stab Stab!", "Spectral Tears", "Quicker charge", 0, 0, "HP Up", "Fire rate up", "Dmg up", "Curse Up", "SPACE to use", "SPACE to use", "Homing Bombs", "SPACE to use", "SPACE to use", "Attack Fly", "HP Up", "SPACE to use", "Gives Bombs", "My Xmas Present", "SPACE to use", "Cursed?", "Portable blood bank", "Friends till the end!", "SPACE to Detonate!", "Dmg + Health +", "more trinket room!", "+5 Poison Bombs", "", "you have been blessed", "Speed + Shot Speed +", "hes greedy!", "SPACE to use", "SPACE to use", "SPACE to use", "They grow inside!", "explosive shots!", "tooth shot!", "They grow inside!", "laser!", "Quad shot", "damage up!", "plop", "Item Martyr ", "RAGE!", "SPACE to use", "scary", "SPACE to use", "eternal life?", "you feel blessed", "", "SPACE to use", "shot speed up!", "SPACE to use", "", "", "", "Daddys love", "SPACE to use", "", "you feel blessed", "", "SPACE to use", "health up", "SPACE to use", "Don't spill it", "", "Panic Farts", "SPACE to Use", "Tears Up", "Tears Up", "Hp Up", "Spectral Shots", "SPACE to Use", "Yuck!", "", "All Stats Up", "", "Random Tears", "SPACE to use", "Tears + HP Up", "Tears Up", "", "Tears Up", "Range + Tears Up", "", "", "", 0];
         $.achievementNames = [0, "Maggy", "Cain", "Judas", "Killed_Mom", 0, 0, 0, "The_Noose", "The_Nail", "The_Quarter", "The_Fetus", 0, "The_Spider", "The_Spelunker", 0, 0, 0, "The_Rock", "Monstros_Tooth", "Lil_Chubby", "Lokis_Horns", 0, 0, 0, "The_Bandage", "The_Cross", "The_Bag", "The_Robo-Baby", "Book_of_Sin", "Gish", "Steven", "Chad", "The_Gamekid", "The_Halo", "Mr_Mega", "Pill_Bottle", "Common_Cold", "The_D6", "The_Shears", "The_Parasite", "Baby", "Terrible", "The_Wafer", "Money_Power", "It_Lives", "The_Bean", "Moms_Contact", "The_Necronomicon", "Basement_Boy", "Cave_Boy", "Depths_Boy", "Womb_Boy", "Golden_God", "Eve", "Moms_Knife", 0, 0, "The_Razor_Blade", "The_Guardian_Angel", "bombs", "The_Demon_Baby", "Forget_Me_Now", "The_Monster_Manual", "a_gift_from_krampus"];
         $.achievementNames?.push?.("_d20", "_cross", "_abel", "_horn", "_knife2", "_rainbow", "_bloodlust", "_bloodpenny", "_bloodrights", "_polaroid", "_dadskey", "_toe", "_candle", "_burntpenny", "_tail", "_megafetus", "_fish", "_superfan", "_spiderbutt", "_counterfeit", "_hairball", "_eggsack", 0, "_samson", 0, "_platinum");
         $.achievementNames?.push?.("_head", "_faith", "_eye", "_tongue", "_birdfoot", "_soul", "_lock", "_hand");
-        $.achievementNames?.push?.("emom", "esatan", "eisaac", "eheart", "hardgame", "ppers", "egod", "pisaac", "pjudas", "pmaggy", "pcain", "peve", "psam", "pblue", "elife");
         fscommand("showmenu", "false");
         fscommand("trapallkeys", "true");
         $.stop();
@@ -1296,10 +1254,10 @@ export const root: FrameScripts = {
         $.musicVolume = 35;
         $.darkness = 0;
         $.musicLoopStart = 0.03;
-        $.cipherDigits = new Array(400);
+        $.cipherDigits = new Array(200);
         $.tmp1 = 5;
         $.tmp2 = 6;
-        for ($.index = 0; $.index < 400; $.index++) {
+        for ($.index = 0; $.index < 200; $.index++) {
             safe($.cipherDigits)[$.index] = 0;
         }
         for ($.index = 0; $.index < 1000; $.index++) {
@@ -1315,7 +1273,6 @@ export const root: FrameScripts = {
             if (!($.cipherDigits?.[$.tmp1] < 9)) {
                 safe($.cipherDigits)[$.tmp1] -= 9;
             }
-            safe($.cipherDigits)[$.tmp1 + 201] = $.cipherDigits?.[$.tmp1];
         }
         _root.collectedItems = [];
         $.loadSave();
@@ -1352,11 +1309,9 @@ export const root: FrameScripts = {
         if ($.withoutShell) {
             $.isWindows = false;
         } else {
-            _root.debugText = $.macVersion = mdm.System.macVerString;
-            $.windowsVersion = mdm.System.winVerString;
-            // @ts-expect-error Right: the version is a text such as "6.1", Flash compares it as a number.
-            $.isWindows = ($.macVersion + " ")?.indexOf?.("type Function") > 0 || $.windowsVersion > 0;
-            _root.debugText = $.isWindows + " " + $.windowsVersion;
+            $.macVersion = mdm.System.macVerString;
+            $.macVersion += " ";
+            $.isWindows = $.macVersion?.indexOf?.("type Function") > 0;
             /**
          * Called by the shell. Leaves full screen when the window loses the focus, but not within 100 frames after a change of the
          * window size.
@@ -1378,7 +1333,6 @@ export const root: FrameScripts = {
         $.attachMovie("hud", "hud", 300);
         $.applyWindowSize();
         $.frameCount = 0;
-        $.framesSinceSave = 0;
         $.tmp1 = "";
         $.tmp3 = false;
         for ($.index of keys(_root.unlocks)) {
@@ -1392,7 +1346,6 @@ export const root: FrameScripts = {
                 }
             }
         }
-        _root.debugText = $.tmp1;
         if ($.tmp3) {
             $.reportAchievements($.tmp1);
             if (!$.isWindows) {
@@ -1427,7 +1380,6 @@ export const root: FrameScripts = {
         } else if ((eq($.currentRoom, $.bossRoom) || eq($.currentRoom, $.firstBossRoom)) && !$.visitedRooms?.[$.currentRoom]) {
             $.gotoAndStop("bosscuts");
         } else {
-            _root.saveNow = true;
             $.gotoAndStop("game");
         }
     },

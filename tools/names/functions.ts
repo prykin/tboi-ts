@@ -379,6 +379,7 @@ export const functions: Record<string, FunctionNames> = {
         types: ["Thing"],
         returns: "Thing",
         about: "Creates a fly that circles around the owner and returns it. It can not be hurt and does not keep the doors closed.",
+        in: {wotl: {returns: "undefined", about: "Creates a fly that circles around the owner. It can not be hurt and does not keep the doors closed."}},
     },
     "game.create": {
         name: "createThing", params: ["xOrTemp", "yOrTemp", "angle", "velocityX", "velocityY", "unused", "kind", "shooterKind"], locals: {loc5: "variant", loc13: "instanceName", loc11: "index", loc8: "depth", loc10: "isOwnPicture", loc2: "thing", loc9: "isMiniboss", loc12: "clipTransform", loc7: "shotSpeed"}, values: {f7: "Kind", f9: "Kind"},
@@ -556,6 +557,14 @@ export const functions: Record<string, FunctionNames> = {
         about: "Attaches a block that can be destroyed (poop, fire, egg, key block) on a tile at the point `$.vectorX`, `$.vectorY` " +
             "and returns it. After the tenth frame a free tile first becomes a poop tile; a tile whose value is not above 1.1 gets " +
             "nothing. Damage from an earlier visit is put back from the saved frames.",
+        in: {
+            original: {
+                returns: "undefined",
+                about: "Attaches a block that can be destroyed (poop, fire, egg, key block) on a tile at the point `$.vectorX`, `$.vectorY`. After " +
+                    "the tenth frame a free tile first becomes a poop tile; a tile whose value is not above 1.1 gets nothing. Damage from an " +
+                    "earlier visit is put back from the saved frames.",
+            },
+        },
     },
     "game.upa": {
         name: "loadRoomItems",
@@ -996,6 +1005,13 @@ export const functions: Record<string, FunctionNames> = {
         about: "Shoots several enemy shots with random spread, at the player or in all directions, and returns the last one. A scale " +
             "of 0 switches an axis off, any other one also forbids one of its two directions. Several Monstros (kind 20) shoot " +
             "fewer.",
+        in: {
+            original: {
+                returns: "undefined",
+                about: "Shoots several enemy shots with random spread, at the player or in all directions. A scale of 0 switches an axis off, " +
+                    "any other one also forbids one of its two directions. Several Monstros (kind 20) shoot fewer.",
+            },
+        },
     },
     "game.newstart": {
         name: "startNextFloor", params: ["isNewRun", "skipCutscene"],
@@ -1095,6 +1111,13 @@ export const functions: Record<string, FunctionNames> = {
         returns: "Thing",
         about: "Fires one slow, high shot of `$.current` that explodes where it lands and returns it. It flies at Isaac unless " +
             "randomDirection is set. tintMode: nothing or false paints it green, 2 dark, any other value leaves the colour.",
+        in: {
+            original: {
+                returns: "undefined",
+                about: "Fires one slow, high shot of `$.current` that explodes where it lands. It flies at Isaac unless randomDirection is set. " +
+                    "tintMode: nothing or false paints it green, 2 dark, any other value leaves the colour.",
+            },
+        },
     },
     "game.boiler": {
         name: "updateBoilAttack", params: ["isIdle", "isAttacking"],

@@ -639,7 +639,6 @@ export interface Room extends MovieClip {
     hasSpecialLayout: boolean;
     hidesHats: boolean;
     holyWaterSpawned: boolean;
-    ignoresSpikes: boolean;
     isAutoQuality: boolean;
     isBabylonActive: boolean;
     isBibleActive: boolean;
@@ -665,8 +664,10 @@ export interface Room extends MovieClip {
     isPolaroidNext: boolean;
     isRepeatJump: boolean;
     isRestoredRoom: boolean;
+    isRoomBuilt: boolean;
     isRoomSetUp: boolean;
     isRunning: boolean;
+    takesFromShopPool: boolean;
     isSaleUsed: boolean;
     isSatanHpRaised: boolean;
     isSecondLokiCreated: boolean;
@@ -719,6 +720,7 @@ export interface Room extends MovieClip {
     itemCounts: number[];
     layoutRanges: number[];
     massByKind: number[];
+    blockedNeighbors: number[];
     neighborTiles: number[];
     nextFrontier: number[];
     orbitalIndices: number[];
@@ -733,6 +735,7 @@ export interface Room extends MovieClip {
     sectionTimes: number[];
     solidTiles: number[];
     tileValues: number[];
+    unusedNeighborMarks: number[];
     webCells: number[];
     get chargeStartFrame(): number;
     set chargeStartFrame(value: number | undefined);
@@ -814,7 +817,10 @@ export interface Room extends MovieClip {
     rightDoor: Thing;
     satanBoss: Thing;
     topDoor: Thing;
+    ahsut: Unset;
     boss: Unset;
+    chestopenchestopen: Unset;
+    clevzc: Unset;
     drawer: Unset;
     gopill: Unset;
     gro: Unset;
@@ -940,6 +946,8 @@ export interface Room extends MovieClip {
     pendingExplosions: [x: number, y: number, blastType?: boolean | number, poisonType?: number][];
     get flag(): boolean;
     set flag(value: boolean | Thing | number | undefined);
+    get ignoresSpikes(): boolean;
+    set ignoresSpikes(value: boolean | number);
     pushedTile: boolean | number | string;
     shopGoodsLeft: boolean[];
     get isFullHeartHit(): number;
@@ -951,7 +959,7 @@ export interface Room extends MovieClip {
     debugMessage: unknown;
     mouseListener: {onMouseDown?: () => void; onMouseUp?: () => void};
     acceptItem(item: Item): number;
-    addEternalFly(owner: Thing): Thing;
+    addEternalFly(owner: Thing): Thing | undefined;
     addToGrid(cell: number[], thingNumber: number): void;
     addToPassiveGrid(cell: number[], thingNumber: number): void;
     addToTreasureOrDevilPool(item: Item): void;
@@ -998,12 +1006,12 @@ export interface Room extends MovieClip {
     fillItemPools(): void;
     findFreeSpot(x: number, y: number, radius: number, keepAway?: boolean): void;
     findShotContacts(): void;
-    fireExplodingShot(tintMode?: boolean | number, randomDirection?: boolean): Thing;
+    fireExplodingShot(tintMode?: boolean | number, randomDirection?: boolean): Thing | undefined;
     fireLaser(shooter: Thing, thinBeamMode?: boolean | number, dealsDamage?: boolean): void;
     fireLaserAtAngle(angle: number): void;
     firePlayerWeapon(): void;
     fireRotatingCross(): void;
-    fireShotBurst(shotCount: number, isAimed?: boolean, extraArc?: number, aimScaleX?: number, aimScaleY?: number): Thing;
+    fireShotBurst(shotCount: number, isAimed?: boolean, extraArc?: number, aimScaleX?: number, aimScaleY?: number): Thing | undefined;
     flashHurt(thing: Thing): void;
     fleeAndHide(threatX?: number, threatY?: number): void;
     freezeThing(thing: Thing): void;
@@ -1043,7 +1051,7 @@ export interface Room extends MovieClip {
     leaveRoom(): void;
     limitByTile(tile: number): void;
     loadRoomItems(): void;
-    loseCoins(stealsKeysOrBombs: boolean | number): void;
+    loseCoins(stealsKeysOrBombs?: boolean | number): void;
     markCellBetweenPits(cell: number): void;
     markTile(thing?: Thing): void;
     measurePath(thing: Thing, targetCell: number, blockedCells: number[]): boolean | number;
@@ -1159,6 +1167,7 @@ export interface Room extends MovieClip {
 /** Everything that a room creates: the player, enemies, shots, pickups, blocks, doors and effects. */
 export interface Thing extends MovieClip {
     [link: `n${number} ${number}`]: Picture;
+    [bead: `n${number}`]: Picture;
     actionDone: boolean;
     actsWhileAppearing: boolean;
     alwaysSplatters: boolean;
@@ -1382,7 +1391,6 @@ export interface Thing extends MovieClip {
     pickupGiverType: number;
     pocketPicture: number;
     poisonDamage: number;
-    poisonDuration: number;
     poisonTimer: number;
     positionX: number;
     positionY: number;
@@ -1466,6 +1474,8 @@ export interface Thing extends MovieClip {
     set meatLevel(value: number | boolean);
     get miniBossLevel(): number;
     set miniBossLevel(value: number | boolean);
+    get poisonDuration(): number;
+    set poisonDuration(value: number | boolean);
     get poisonType(): number;
     set poisonType(value: number | boolean);
     get voiceStage(): number;

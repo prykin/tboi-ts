@@ -14,8 +14,8 @@ dist/
 # Mac related files
 .DS_Store
 
-original/
+/original/
 
 # Generated from original/ by `npm run extract`
-extracted/
+/extracted/
 public/assets/

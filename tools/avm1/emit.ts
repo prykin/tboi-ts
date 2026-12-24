@@ -41,7 +41,7 @@ const DISPLAY_PROPS = new Map(["_x", "_y", "_xscale", "_yscale", "_currentframe"
     "_framesloaded", "_name", "_droptarget", "_url", "_highquality", "_focusrect", "_soundbuftime", "_quality", "_xmouse", "_ymouse", "_parent", "_root"].map(p => [p, p]));
 const RESERVED = new Set(["break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for",
     "function", "if", "import", "in", "instanceof", "new", "null", "return", "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield", "let",
-    "static", "await", "$", "_root", "eq", "safe", "keys", "random", "int", "getTimer", "gone", "num", ...BUILTINS, ...GLOBAL_FUNCTIONS]);
+    "static", "await", "$", "_root", "eq", "safe", "keys", "either", "both", "random", "int", "getTimer", "gone", "num", ...BUILTINS, ...GLOBAL_FUNCTIONS]);
 
 const P = {assign: 2, or: 4, and: 5, eq: 9, rel: 10, add: 12, mul: 13, unary: 15, postfix: 16, call: 18, atom: 20};
 const isIdent = (s: string) => /^[A-Za-z_$][\w$]*$/.test(s);
@@ -388,7 +388,8 @@ export class Emitter {
         if (e.k === "not" && e.e.k === "not") return this.printCond(e.e.e);
         if (e.k === "logic" || e.k === "bin" && (e.op === "and" || e.op === "or")) {
             const and = e.op === "&&" || e.op === "and";
-            if (e.k === "bin" && !isPure(e.b)) this.env.warnings.push(`${this.where}: "${e.op}" with side effects`);
+            // the old operators evaluate the right side in any case, that matters only if it does something
+            if (e.k === "bin" && !isPure(e.b)) return [`${this.use(and ? "both" : "either")}(${this.cond(e.a, P.assign)}, ${this.cond(e.b, P.assign)})`, P.call];
             const p = and ? P.and : P.or;
             return [`${this.cond(e.a, p)} ${and ? "&&" : "||"} ${this.cond(e.b, p + 1)}`, p];
         }
@@ -396,8 +397,8 @@ export class Emitter {
     }
 
     private isBoolean(e: Expr): boolean {
-        return e.k === "not" || e.k === "bin" && ["==", "===", "<", ">", "and", "or"].includes(e.op) || e.k === "const" && typeof e.v === "boolean"
-            || e.k === "logic" && this.isBoolean(e.a) && this.isBoolean(e.b);
+        return e.k === "not" || e.k === "bin" && ["==", "===", "<", ">"].includes(e.op) || e.k === "const" && typeof e.v === "boolean"
+            || (e.k === "logic" || e.k === "bin" && (e.op === "and" || e.op === "or")) && this.isBoolean(e.a) && this.isBoolean(e.b);
     }
 
     private isVar(name: string): boolean {

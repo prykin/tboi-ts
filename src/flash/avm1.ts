@@ -15,6 +15,16 @@ export function eq(a: any, b: any): boolean {
     return a instanceof MovieClip && b instanceof MovieClip && a.toString() === b.toString();
 }
 
+/** The operator `or` of the older compiler: both sides are evaluated in any case, so a function on the right is always called. */
+export function either(a: any, b: any): boolean {
+    return !!a || !!b;
+}
+
+/** `and`, in the same way. */
+export function both(a: any, b: any): boolean {
+    return !!a && !!b;
+}
+
 /** `for..in` goes from the most recently added key to the oldest one. */
 export function keys(o: any): string[] {
     return typeof o === "object" && o !== null || typeof o === "function" ? Object.keys(o).reverse() : [];

@@ -1,26 +1,12 @@
 // Frame scripts of all other movie clips, by character id.
 // Converted from ActionScript 2 bytecode by tools/convert.ts.
-import type {FrameScripts} from "../flash/scripts";
-import {Key, _root, eq, gone, random, safe} from "../flash";
-import {ActiveItem, Character, Kind, Unlock} from "./values";
-import type {MovieClip} from "../flash/movieclip";
-import type {Page, Picture, Thing} from "./types";
+import type {FrameScripts} from "../../flash/scripts";
+import {Key, _root, eq, gone, random, safe} from "../../flash";
+import {ActiveItem, Character, Kind, Unlock} from "../values";
+import type {MovieClip} from "../../flash/movieclip";
+import type {Page, Picture, Thing} from "../types";
 
 export const clips: Record<number, FrameScripts> = {
-    /** Picture b499: tooth shot, frame 1 stops */
-    // "b499"
-    486: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Splash of a teleport, removed after its last frame */
-    // "bloodsplash-teleport"
-    491: {
-        19($: Thing) {
-            $.isFinished = true;
-        },
-    },
     /** Picture b500: red shot with its splash from frame 2 on, done at 18, and labels for a thrown head */
     // "b500"
     536: {
@@ -29,27 +15,6 @@ export const clips: Record<number, FrameScripts> = {
         },
         18($: Thing) {
             $.isFinished = true;
-        },
-    },
-    /** Picture b96: eternal fly (white) */
-    // "b96"
-    557: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Picture b94-: big spider, eternal version */
-    // "b94-"
-    569: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Picture b80-: moter, eternal version */
-    // "b80-"
-    580: {
-        1($: MovieClip) {
-            $.stop();
         },
     },
     /** Dark circle that grows and fades (effect p0), removed after its last frame */
@@ -75,12 +40,6 @@ export const clips: Record<number, FrameScripts> = {
     /** One heart of the display: 1 full, 3 empty, 5 soul, 8 half with an eternal heart */
     609: {
         4($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Hearts of the player: frame 1 has room for 12, frame 3 for 48 */
-    610: {
-        1($: MovieClip) {
             $.stop();
         },
     },
@@ -193,39 +152,6 @@ export const clips: Record<number, FrameScripts> = {
             _root.refreshQualityButtons();
             $.showItems();
             _root.refreshOptions();
-        },
-        9($: Page) {
-            /**
-             * Starts the challenge of the clicked line with Isaac: `_root.challengeNumber` is the number of the line,
-             * `_root.fadeScreen(150)` starts the game. The first line reads a clip that does not exist here and only sets a debug text.
-             */
-            $.startChallenge = function startChallenge(challenge: Page): void {
-                _root.debugText = $.menuPages?.characterPage?.chosenCharacter;
-                safe(_root.mainMenu?.menuPages?.characterPage).chosenCharacter = _root.character = Character.Isaac;
-                _root.challengeNumber = challenge?.index;
-                _root.fadeScreen(150);
-                if (gone($)) return;
-            };
-            _root.challengeUnlocks = [0, 76, 78, 77, 79, 81, 80, 82, 83, 84, 86];
-            $.openChallenges = 4;
-            if (_root.unlocks?.[Unlock.TheWomb]) {
-                $.openChallenges = 9;
-            }
-            if (_root.saveFile?.data?.icer > 0) {
-                $.openChallenges = 11;
-            }
-            for ($.index = 0; $.index < 11; $.index++) {
-                $.current = $["c" + $.index as `c${number}`];
-                safe($.current).index = $.index;
-                if ($.openChallenges < $.index) {
-                    $.current?.gotoAndStop?.(3);
-                } else if (_root.unlocks?.[_root.challengeUnlocks?.[$.index]]) {
-                    $.current?.gotoAndStop?.(2);
-                } else {
-                    $.current?.gotoAndStop?.(1);
-                }
-            }
-            _root.challengeNumber = 0;
         },
     },
     /** Card window of the display while it opens or closes, goes back one frame at the end */
@@ -373,137 +299,11 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** Bottle that breaks, stops as a heap of glass */
-    1694: {
-        26($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Familiar: blue fly */
-    1699: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Body of a baby or beggar, 2 = demon */
-    1705: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Arm of a baby or beggar, 2 = demon */
-    1708: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of a baby or beggar, 2 = demon */
-    1712: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Second face of a baby or beggar, 2 = demon */
-    1715: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Part of the leg that stomps for Daddy Long Legs, as familiar and as boss; 2 = Triachnid */
-    1735: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the leg that stomps for Daddy Long Legs, as familiar and as boss; 2 = Triachnid */
-    1738: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the leg that stomps for Daddy Long Legs, as familiar and as boss; 2 = Triachnid */
-    1741: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the leg that stomps for Daddy Long Legs, as familiar and as boss; 2 = Triachnid */
-    1743: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Leg that stomps, one of 4 by the number of stomps of its owner */
-    1744: {
-        1($: MovieClip) {
-            $.gotoAndStop($._parent?._parent?._parent?.stompNumber + 1);
-        },
-    },
     /** Familiars (b3), one frame for each kind; some frames switch cacheAsBitmap */
     // "b3"
     1788: {
         1($: MovieClip) {
             $.stop();
-        },
-        22($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        33($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        39($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        40($: MovieClip) {
-            $.cacheAsBitmap = false;
-        },
-        51($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        52($: MovieClip) {
-            $.cacheAsBitmap = false;
-        },
-        74($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        75($: MovieClip) {
-            $.cacheAsBitmap = false;
-        },
-        77($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        94($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        95($: MovieClip) {
-            $.cacheAsBitmap = false;
-        },
-        97($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        126($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        127($: MovieClip) {
-            $.cacheAsBitmap = false;
-        },
-        130($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        132($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        134($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        135($: MovieClip) {
-            $.cacheAsBitmap = false;
-        },
-        148($: MovieClip) {
-            $.cacheAsBitmap = true;
-        },
-        149($: MovieClip) {
-            $.cacheAsBitmap = false;
         },
     },
     /** Tear (b2): frame 1 flies, then its splash until 18 */
@@ -613,12 +413,6 @@ export const clips: Record<number, FrameScripts> = {
             if (gone($)) return;
         },
     },
-    /** Picture of a key, 2 = golden */
-    1984: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
     /** Key appearing */
     2002: {
         35($: MovieClip) {
@@ -671,19 +465,6 @@ export const clips: Record<number, FrameScripts> = {
             if (gone($)) return;
         },
     },
-    /** Red chest opening */
-    2083: {
-        20($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Red chest appearing */
-    2088: {
-        22($: MovieClip) {
-            $._parent?.gotoAndStop?.(5);
-            if (gone($)) return;
-        },
-    },
     /** Golden chest opening */
     2113: {
         20($: MovieClip) {
@@ -704,30 +485,6 @@ export const clips: Record<number, FrameScripts> = {
             if (gone($)) return;
         },
     },
-    /** Lever of the slot machine, 2 = fortune telling machine */
-    2168: {
-        1($: MovieClip) {
-            _root.room?.showSlotMachineKind?.($);
-        },
-    },
-    /** Body of the slot machine, 2 = fortune telling machine */
-    2172: {
-        1($: MovieClip) {
-            _root.room?.showSlotMachineKind?.($);
-        },
-    },
-    /** Lever pulled down, 2 = fortune telling machine */
-    2175: {
-        1($: MovieClip) {
-            _root.room?.showSlotMachineKind?.($);
-        },
-    },
-    /** Wreck of the slot machine, 2 = fortune telling machine */
-    2206: {
-        1($: MovieClip) {
-            _root.room?.showSlotMachineKind?.($);
-        },
-    },
     /** Slot machine blowing up, stops as a wreck */
     2207: {
         41($: MovieClip) {
@@ -737,18 +494,6 @@ export const clips: Record<number, FrameScripts> = {
     /** Blood donation machine blowing up, stops as a wreck */
     2221: {
         37($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Sign of a beggar, 2 = devil beggar */
-    2225: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of a beggar, 2 = devil beggar */
-    2232: {
-        1($: MovieClip) {
             $.stop();
         },
     },
@@ -802,19 +547,6 @@ export const clips: Record<number, FrameScripts> = {
     },
     /** Hat: hair of Eve */
     2442: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Hat: hair of Samson */
-    2459: {
-        1($: MovieClip) {
-            $.stop();
-            $.stop();
-        },
-    },
-    /** Hat: headband */
-    2468: {
         1($: MovieClip) {
             $.stop();
         },
@@ -1023,95 +755,8 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** Face of the player: dead, green */
-    2978: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: cute */
-    2987: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: green, sick */
-    2996: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: mutated */
-    3005: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: half red */
-    3014: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: black mask with teeth */
-    3023: {
-        1($: MovieClip) {
-            $.stop();
-        },
-        5($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: cyclops */
-    3032: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: glowing white eyes */
-    3041: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: red meat cube */
-    3050: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: cat */
-    3059: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Face of the player: blushing */
-    3068: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
     /** All faces of the player, frame by his items (facingDirection); each has 8 frames for the direction and for shooting */
     3069: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Hand or leg of a character getting into the trapdoor, frame by the skin, gish(…, 2) */
-    3077: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($, 2);
-        },
-    },
-    /** Hand or leg of a character getting into the trapdoor, frame by the skin, gish(…, 2) */
-    3087: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($, 2);
-        },
-    },
-    /** Hat: hair of Samson, while he gets into the trapdoor */
-    3157: {
         1($: MovieClip) {
             $.stop();
         },
@@ -1119,7 +764,7 @@ export const clips: Record<number, FrameScripts> = {
     /** Character getting into the trapdoor or chest, one frame for each character */
     3163: {
         1($: MovieClip) {
-            $.gotoAndStop(Math.min(8, _root.room?.skin));
+            $.gotoAndStop(Math.min(7, _root.room?.skin));
         },
     },
     /** Picture of the way down: the character gets in, the next floor starts at 56 */
@@ -1151,20 +796,6 @@ export const clips: Record<number, FrameScripts> = {
         49($: MovieClip) {
             $._parent?.gotoAndStop?.(1);
             if (gone($)) return;
-        },
-    },
-    /** Big golden chest opening */
-    3374: {
-        17($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Explosion of a bomb, marks the bomb as done at the end */
-    3406: {
-        93($: MovieClip) {
-            $._parent?.gotoAndStop?.(6);
-            if (gone($)) return;
-            safe($._parent?._parent).isEnding = true;
         },
     },
     /** Bomb (b4): kinds, explosion in 7 */
@@ -1237,162 +868,9 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** Hanger (b90), one frame for each state */
-    // "b90"
-    3495: {
-        1($: Thing) {
-            $.stop();
-            $.headPicture?.stop?.();
-        },
-    },
-    /** Head of a swarmer, 18 looks */
-    3503: {
+    3629: {
         1($: MovieClip) {
             $.stop();
-        },
-    },
-    /** Swarmer (b91), one frame for each state */
-    // "b91"
-    3505: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Heart (b92), one frame for each state */
-    // "b92"
-    3510: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Mask (b93), one frame for each state */
-    // "b93"
-    3520: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Boil on a head, red, 34 sizes */
-    3599: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Boil on a head, green, 34 sizes */
-    3613: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Boil on a head, white, 34 sizes */
-    3628: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Head of the keeper by direction */
-    3640: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Keeper (b86), one frame for each state */
-    // "b86"
-    3645: {
-        1($: Thing) {
-            $.stop();
-            $.headPicture?.stop?.();
-        },
-    },
-    /** Big spider (b94), one frame for each state */
-    // "b94"
-    3659: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Spider (b85), one frame for each state */
-    // "b85"
-    3670: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Part of Daddy Long Legs; 2 = Triachnid */
-    3672: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Daddy Long Legs; 2 = Triachnid */
-    3675: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Daddy Long Legs; 2 = Triachnid */
-    3680: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Daddy Long Legs; 2 = Triachnid */
-    3683: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Daddy Long Legs; 2 = Triachnid */
-    3687: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Daddy Long Legs; 2 = Triachnid */
-    3691: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Daddy Long Legs (b101), one frame for each state */
-    // "b101"
-    3694: {
-        1($: Thing) {
-            $.stop();
-            $.headPicture?.stop?.();
-        },
-    },
-    /** Part of the Mask of Infamy, frame by bossVariant */
-    3697: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the Mask of Infamy, frame by bossVariant */
-    3702: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the Mask of Infamy, frame by bossVariant */
-    3705: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the Mask of Infamy, frame by bossVariant */
-    3708: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Statue of the devil room: 1 Satan, 2 angel in the angel room */
-    3729: {
-        1($: MovieClip) {
-            $.stop();
-            if (_root.hasAngelRoom && !eq(_root.currentRoom, _root.bossRoom)) {
-                $.gotoAndStop(2);
-            }
         },
     },
     /** Mom's Heart, 2 = It Lives (unlock 45) */
@@ -1405,23 +883,8 @@ export const clips: Record<number, FrameScripts> = {
             }
         },
     },
-    /** Veins of Mom's Heart, one beat */
-    3792: {
-        9($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Mom's Heart coming down, starts the veins */
-    3796: {
-        1($: MovieClip) {
-            $._parent?.veins?.gotoAndPlay?.(1);
-        },
-    },
     /** Mom's Heart beating, starts the veins at 7 */
     3797: {
-        7($: MovieClip) {
-            $._parent?.veins?.gotoAndPlay?.(1);
-        },
         14($: MovieClip) {
             $.stop();
         },
@@ -1447,70 +910,10 @@ export const clips: Record<number, FrameScripts> = {
             if (gone($)) return;
         },
     },
-    /** Horse of the Headless Horseman, 2 = White Pony look */
-    3906: {
-        1($: MovieClip) {
-            _root.room?.showPonyColor?.($);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3940: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3945: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3948: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3951: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3954: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3957: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3963: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3967: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
     /** War riding, repeats its last frames */
     3968: {
         37($: MovieClip) {
             $.gotoAndStop($._currentframe - 2);
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3971: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
         },
     },
     /** War charging, goes on to the next state at 27 */
@@ -1518,12 +921,6 @@ export const clips: Record<number, FrameScripts> = {
         27($: MovieClip) {
             $._parent?.nextFrame?.();
             if (gone($)) return;
-        },
-    },
-    /** Part of War; 2 = Conquest */
-    3993: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
         },
     },
     /** Death: attack, goes on to state 11 at 33 */
@@ -1603,70 +1000,14 @@ export const clips: Record<number, FrameScripts> = {
             if (gone($)) return;
         },
     },
-    /** Part of Peep; 2 = The Bloat */
-    4103: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Peep; 2 = The Bloat */
-    4106: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Peep; 2 = The Bloat */
-    4110: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
     /** Eyes of Peep, as many as he has left (peepEyeState) */
     4111: {
         1($: MovieClip) {
             /** Shows as many eyes as Peep has left: frame peepEyeState, below 1 the frames from 10 on. */
             $.onEnterFrame = function onEnterFrame() {
-                if (_root.peepEyeState < 1) {
-                    $.gotoAndStop(10 - _root.peepEyeState);
-                } else {
-                    $.gotoAndStop(_root.peepEyeState);
-                }
-            };
-            if (_root.peepEyeState < 1) {
-                $.gotoAndStop(10 - _root.peepEyeState);
-            } else {
                 $.gotoAndStop(_root.peepEyeState);
-            }
-        },
-    },
-    /** Part of Peep; 2 = The Bloat */
-    4113: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Peep; 2 = The Bloat */
-    4118: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Peep; 2 = The Bloat */
-    4121: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Peep; 2 = The Bloat */
-    4126: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Peep; 2 = The Bloat */
-    4129: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
+            };
+            $.gotoAndStop(_root.peepEyeState);
         },
     },
     /** Peep: attack, goes on to the next state at 33 */
@@ -1682,36 +1023,6 @@ export const clips: Record<number, FrameScripts> = {
         1($: Thing) {
             $.stop();
             $.headPicture?.stop?.();
-        },
-    },
-    /** Part of the Duke of Flies; 2 = The Husk */
-    4142: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the Duke of Flies; 2 = The Husk */
-    4147: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the Duke of Flies; 2 = The Husk */
-    4154: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the Duke of Flies; 2 = The Husk */
-    4159: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the Duke of Flies; 2 = The Husk */
-    4165: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
         },
     },
     /** The Duke of Flies (b67), one frame for each state */
@@ -1730,77 +1041,11 @@ export const clips: Record<number, FrameScripts> = {
             $.headPicture?.stop?.();
         },
     },
-    /** Part of Loki; 2 = Lokii */
-    4182: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Loki; 2 = Lokii */
-    4185: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Loki; 2 = Lokii */
-    4188: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Loki; 2 = Lokii */
-    4191: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Loki; 2 = Lokii */
-    4197: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Loki; 2 = Lokii */
-    4200: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Loki; 2 = Lokii */
-    4206: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Loki; 2 = Lokii */
-    4210: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
     /** Loki (b69), one frame for each state */
     // "b69"
     4212: {
         1($: MovieClip) {
             $.stop();
-        },
-    },
-    /** Fistula, large; 2 = Teratoma */
-    4215: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Fistula, medium; 2 = Teratoma */
-    4220: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Fistula, small; 2 = Teratoma */
-    4225: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
         },
     },
     /** Fistula (b71), one frame for each state */
@@ -1937,12 +1182,6 @@ export const clips: Record<number, FrameScripts> = {
     4341: {
         1($: MovieClip) {
             _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the small brother of Gemini, frame by bossVariant */
-    4352: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($, true);
         },
     },
     /** Part of Gemini; 2 = Steven, 3 = The Blighted Ovum */
@@ -2235,27 +1474,9 @@ export const clips: Record<number, FrameScripts> = {
             safe($._parent).passesThroughEnemies = false;
         },
     },
-    /** Second look of a globin pulling itself together: sound at 50, at 74 it lives again with 15 more hp */
-    4738: {
-        50($: MovieClip) {
-            _root.playSound("death_reverse.wav");
-        },
-        74($: MovieClip) {
-            safe($._parent).hp += 15;
-            safe($._parent).passesThroughEnemies = false;
-        },
-    },
     /** Globin (b24), one frame for each state */
     // "b24"
     4739: {
-        1($: Thing) {
-            $.stop();
-            $.headPicture?.stop?.();
-        },
-    },
-    /** Gurgle (b87), one frame for each state */
-    // "b87"
-    4764: {
         1($: Thing) {
             $.stop();
             $.headPicture?.stop?.();
@@ -2301,29 +1522,10 @@ export const clips: Record<number, FrameScripts> = {
             if (gone($)) return;
         },
     },
-    /** Host opening, can be hurt from 9 to 55, then closes */
-    4809: {
-        9($: Picture) {
-            $.isOpen = true;
-        },
-        55($: Picture) {
-            $.isOpen = false;
-        },
-        62($: MovieClip) {
-            $._parent?.gotoAndStop?.(1);
-            if (gone($)) return;
-        },
-    },
     /** Host (b27), one frame for each state */
     // "b27"
     4810: {
         1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Cocoon from which a charger comes */
-    4832: {
-        6($: MovieClip) {
             $.stop();
         },
     },
@@ -2452,168 +1654,10 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5083: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5087: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5091: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5094: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5105: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5108: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5111: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5114: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5130: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Scolex or of the earth he comes out of; 2 = Pin */
-    5131: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
     /** Hole that Scolex leaves */
     5132: {
         17($: MovieClip) {
             $.stop();
-        },
-    },
-    /** Part of the boss Isaac; 2 = ??? */
-    5140: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the boss Isaac; 2 = ??? */
-    5151: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the boss Isaac; 2 = ??? */
-    5154: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the boss Isaac; 2 = ??? */
-    5159: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the boss Isaac; 2 = ??? */
-    5164: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of the boss Isaac; 2 = ??? */
-    5169: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($, true);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5177: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5180: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5183: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5186: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5189: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5194: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5199: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5203: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Part of Widow; 2 = The Wretched */
-    5207: {
-        1($: MovieClip) {
-            _root.room?.showAltBossPicture?.($);
-        },
-    },
-    /** Widow (b100), one frame for each state */
-    // "b100"
-    5209: {
-        1($: Thing) {
-            $.stop();
-            $.headPicture?.stop?.();
         },
     },
     /** Head of Larry Jr., 8 directions, 5 and more = The Hollow */
@@ -2628,22 +1672,6 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** Part of Larry Jr. dying, from 7 on as The Hollow if bossVariant */
-    5229: {
-        7($: Picture) {
-            if (_root.room?.bossVariant) {
-                $.sprite?.gotoAndStop?.(5);
-            }
-        },
-    },
-    /** Part of Larry Jr. dying, from 7 on as The Hollow if bossVariant */
-    5231: {
-        7($: Picture) {
-            if (_root.room?.bossVariant) {
-                $.sprite?.sprite?.gotoAndStop?.(5);
-            }
-        },
-    },
     /** Larry Jr. (b19), one frame for each state */
     // "b19"
     5232: {
@@ -2652,27 +1680,8 @@ export const clips: Record<number, FrameScripts> = {
             $.headPicture?.stop?.();
         },
     },
-    /** Golden poop falling apart */
-    5242: {
-        23($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Golden poop */
-    // "breakblock4"
-    5243: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
     /** Head of Greed, 8 directions */
     5252: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Second look of the head of Greed, 8 directions */
-    5261: {
         1($: MovieClip) {
             $.stop();
         },
@@ -2685,24 +1694,12 @@ export const clips: Record<number, FrameScripts> = {
             $.headPicture?.stop?.();
         },
     },
-    /** Second look of the head of Wrath */
-    5274: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
     /** Wrath (b48), one frame for each state */
     // "b48"
     5280: {
         1($: Thing) {
             $.stop();
             $.headPicture?.stop?.();
-        },
-    },
-    /** Second look of the head of Lust */
-    5286: {
-        1($: MovieClip) {
-            $.stop();
         },
     },
     /** Lust (b47), one frame for each state */
@@ -2739,12 +1736,6 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** Head of the pony below the player, 2 = White Pony */
-    5506: {
-        1($: MovieClip) {
-            _root.room?.showPonyColor?.($);
-        },
-    },
     /** Body on the pony */
     5507: {
         1($: MovieClip) {
@@ -2763,22 +1754,10 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** Body, red */
-    5590: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
     /** Bodies of the player, by the items he has */
     5591: {
         1($: MovieClip) {
             $.stop();
-        },
-    },
-    /** Pony from the side, 2 = White Pony */
-    5595: {
-        1($: MovieClip) {
-            _root.room?.showPonyColor?.($);
         },
     },
     /** The player lifts a found item over his head, look 1 of 8 (_root.playerSkin) */
@@ -2819,12 +1798,6 @@ export const clips: Record<number, FrameScripts> = {
     },
     /** The player lifts a found item over his head, look 7 of 8 (_root.playerSkin) */
     5650: {
-        42($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** The player lifts a found item over his head, look 8 of 8 (_root.playerSkin) */
-    5651: {
         42($: MovieClip) {
             $.stop();
         },
@@ -2871,12 +1844,6 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** The player rises in a beam of light, look 8 of 8 (_root.playerSkin) */
-    5709: {
-        78($: MovieClip) {
-            $.stop();
-        },
-    },
     /** The player holds up the used item, look 1 of 8 (_root.playerSkin) */
     5816: {
         20($: MovieClip) {
@@ -2919,57 +1886,11 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** The player holds up the used item, look 8 of 8 (_root.playerSkin) */
-    5823: {
-        20($: MovieClip) {
-            $.stop();
-        },
-    },
     /** Isaac, the player (b1): 1 walks, 4 lifts a found item, 6 rises in a beam of light, 11 holds up the used item */
     // "b1"
     5825: {
         1($: MovieClip) {
             $.stop();
-        },
-    },
-    /** Red poop falling apart */
-    5832: {
-        23($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Red poop appearing again */
-    5835: {
-        19($: MovieClip) {
-            $._parent?.gotoAndStop?.(1);
-            if (gone($)) return;
-        },
-    },
-    /** Red poop */
-    // "breakblock2"
-    5836: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Poop with corn falling apart */
-    5843: {
-        23($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Poop with corn */
-    // "breakblock3"
-    5844: {
-        1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Red fireplace */
-    5845: {
-        1($: Picture) {
-            $.stop();
-            $.fire = true;
         },
     },
     /** Stone grimace falling apart */
@@ -2981,18 +1902,8 @@ export const clips: Record<number, FrameScripts> = {
     /** Drawing of the last ending on the title page */
     5909: {
         1($: MovieClip) {
-            if (_root.unlocks?.[Unlock.EternalGod]) {
-                $.gotoAndStop(16);
-            } else if (_root.unlocks?.[Unlock.PlatinumGod]) {
-                $.gotoAndStop(14);
-            } else if (_root.saveFile?.data?.wins > 200) {
-                $.gotoAndStop(15);
-            } else if (_root.unlocks?.[Unlock.DadsKey]) {
-                $.gotoAndStop(13);
-            } else if (_root.unlocks?.[Unlock.GoldenGod]) {
+            if (_root.unlocks?.[Unlock.GoldenGod]) {
                 $.gotoAndStop(7);
-            } else if (_root.saveFile?.data?.icer > 0) {
-                $.gotoAndStop(Math.min(12, 7 + _root.saveFile?.data?.icer));
             } else if (_root.unlocks?.[Unlock.BlueBaby]) {
                 $.gotoAndStop(6);
             } else if (_root.unlocks?.[Unlock.ItLives]) {
@@ -3016,14 +1927,14 @@ export const clips: Record<number, FrameScripts> = {
     },
     /** First credits, then the menu */
     6047: {
-        1766($: MovieClip) {
+        1398($: MovieClip) {
             _root.gotoAndStop("menu");
             if (gone($)) return;
         },
     },
     /** Credits of Wrath of the Lamb, then the menu */
     6082: {
-        2940($: MovieClip) {
+        1839($: MovieClip) {
             _root.gotoAndStop("menu");
             if (gone($)) return;
         },
@@ -3052,30 +1963,6 @@ export const clips: Record<number, FrameScripts> = {
             $.gotoAndStop((_root.currentRoom + _root.currentRoom * _root.currentRoom + _root.currentRoom * _root.currentRoom * _root.currentRoom) % $._totalframes + 1);
         },
     },
-    /** Floor of bricks, look by the number of the room */
-    6281: {
-        1($: MovieClip) {
-            $.gotoAndStop((_root.currentRoom + _root.currentRoom * _root.currentRoom + _root.currentRoom * _root.currentRoom * _root.currentRoom) % $._totalframes + 1);
-        },
-    },
-    /** Floor of earth, look by the number of the room */
-    6297: {
-        1($: MovieClip) {
-            $.gotoAndStop((_root.currentRoom + _root.currentRoom * _root.currentRoom + _root.currentRoom * _root.currentRoom * _root.currentRoom) % $._totalframes + 1);
-        },
-    },
-    /** Dark floor, look by the number of the room */
-    6299: {
-        1($: MovieClip) {
-            $.gotoAndStop((_root.currentRoom + _root.currentRoom * _root.currentRoom + _root.currentRoom * _root.currentRoom * _root.currentRoom) % $._totalframes + 1);
-        },
-    },
-    /** Floor of stone, look by the number of the room */
-    6303: {
-        1($: MovieClip) {
-            $.gotoAndStop((_root.currentRoom + _root.currentRoom * _root.currentRoom + _root.currentRoom * _root.currentRoom * _root.currentRoom) % $._totalframes + 1);
-        },
-    },
     /** Floors of all chapters and special rooms */
     6314: {
         1($: MovieClip) {
@@ -3091,25 +1978,18 @@ export const clips: Record<number, FrameScripts> = {
     /** Side wall of one chapter or special room, frame set by the game */
     6336: {
         1($: MovieClip) {
-            $.stop();
+            $.gotoAndStop(random($._totalframes) + 1);
         },
     },
     /** Side wall of one chapter or special room, frame set by the game */
     6341: {
         1($: MovieClip) {
-            $.stop();
+            $.gotoAndStop(random($._totalframes) + 1);
         },
     },
-    /** Side wall of one chapter or special room, frame set by the game */
-    6365: {
+    6346: {
         1($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Side wall of one chapter or special room, frame set by the game */
-    6375: {
-        1($: MovieClip) {
-            $.stop();
+            $.gotoAndStop(random($._totalframes) + 1);
         },
     },
     /** Side walls (leftWall, rightWall) of all chapters and special rooms */
@@ -3215,18 +2095,6 @@ export const clips: Record<number, FrameScripts> = {
             $.stop();
         },
     },
-    /** Sign over the door of the challenge room by challengeRoomType: 1 normal, 2 boss, 3 eternal */
-    6533: {
-        1($: MovieClip) {
-            if (_root.challengeRoomType == 2) {
-                $.gotoAndStop(3);
-            } else if (_root.challengeRoomType) {
-                $.gotoAndStop(2);
-            } else {
-                $.gotoAndStop(1);
-            }
-        },
-    },
     /** Door of the challenge room opening */
     6534: {
         7($: MovieClip) {
@@ -3267,28 +2135,6 @@ export const clips: Record<number, FrameScripts> = {
     6542: {
         9($: MovieClip) {
             $.stop();
-        },
-    },
-    /** Door of the curse room opening */
-    6545: {
-        9($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Door of the curse room closing */
-    6546: {
-        14($: MovieClip) {
-            _root.playSound("Door_Heavy_Close.mp", 100);
-        },
-        23($: MovieClip) {
-            $.stop();
-        },
-    },
-    /** Door to the angel room appearing */
-    6549: {
-        42($: MovieClip) {
-            $._parent?.nextFrame?.();
-            if (gone($)) return;
         },
     },
     /** Door (leftDoor..topDoor): one frame for each kind and state */
@@ -3490,12 +2336,6 @@ export const clips: Record<number, FrameScripts> = {
     6636: {
         1($: MovieClip) {
             _root.room?.placeTile?.($, -64);
-        },
-    },
-    /** Marker in the room plans: enemy 87 (Gurgle) */
-    6637: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -78);
         },
     },
     /** Marker in the room plans: enemy 24 (Globin) */
@@ -3824,126 +2664,6 @@ export const clips: Record<number, FrameScripts> = {
             $.gotoAndStop(random($._totalframes) + 1);
         },
     },
-    /** Marker in the room plans: enemy 99 (Gurdy Jr.) */
-    6727: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -90);
-        },
-    },
-    /** Marker in the room plans: enemy 100 (Widow) */
-    6728: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -91);
-        },
-    },
-    /** Marker in the room plans: enemy 97 (Mask of Infamy) */
-    6729: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -88);
-        },
-    },
-    /** Marker in the room plans: enemy 102 (Isaac as a boss) */
-    6730: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -93);
-        },
-    },
-    /** Marker in the room plans: enemy 101 (Daddy Long Legs) */
-    6731: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -92);
-        },
-    },
-    /** Marker in the room plans: enemy 85 (Spider) */
-    6734: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -76);
-        },
-    },
-    /** Marker in the room plans: cobweb (1.94) */
-    6736: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, 1.94);
-        },
-    },
-    /** Marker in the room plans: enemy 94 (Big spider) */
-    6737: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -85);
-        },
-    },
-    /** Marker in the room plans: red fireplace (1.41) */
-    6738: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, 1.41);
-        },
-    },
-    /** Marker in the room plans: enemy 86 (Keeper) */
-    6741: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -77);
-        },
-    },
-    /** Marker in the room plans: poop with corn (1.495) */
-    6743: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, 1.495);
-        },
-    },
-    /** Marker in the room plans: enemy 88 (Walking boil) */
-    6744: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -79);
-        },
-    },
-    /** Marker in the room plans: enemy 89 (Buttlicker) */
-    6745: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -80);
-        },
-    },
-    /** Marker in the room plans: enemy 93 (Mask) */
-    6748: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -84);
-        },
-    },
-    /** Marker in the room plans: enemy 92 (Heart) */
-    6749: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -83);
-        },
-    },
-    /** Marker in the room plans: enemy 91 (Swarmer) */
-    6750: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -82);
-        },
-    },
-    /** Marker in the room plans: enemy 90 (Hanger) */
-    6751: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -81);
-        },
-    },
-    /** Marker in the room plans: red poop (1.49) */
-    6759: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, 1.49);
-        },
-    },
-    /** Marker in the room plans: golden poop (1.4955) */
-    6762: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, 1.4955);
-        },
-    },
-    /** Marker in the room plans: enemy 19 (Larry Jr.) */
-    6764: {
-        1($: MovieClip) {
-            _root.room?.placeTile?.($, -10);
-        },
-    },
     /** Picture over the screen: The Book of Belial, card The Devil */
     6771: {
         32($: MovieClip) {
@@ -4035,13 +2755,6 @@ export const clips: Record<number, FrameScripts> = {
             if (gone($)) return;
         },
     },
-    /** Picture over the screen: eternal heart, two make a new container */
-    6831: {
-        32($: MovieClip) {
-            $._parent?.gotoAndStop?.(1);
-            if (gone($)) return;
-        },
-    },
     /** Picture over the whole screen for an item or card: 1 nothing, other frames play once */
     6832: {
         1($: MovieClip) {
@@ -4115,16 +2828,6 @@ export const clips: Record<number, FrameScripts> = {
             if (gone($)) return;
         },
     },
-    /** Collection of the items in the menu, 3 pages */
-    7106: {
-        1($: MovieClip) {
-            $.stop();
-            $._parent?.showCollection?.();
-        },
-        3($: MovieClip) {
-            $._parent?.showCollection?.();
-        },
-    },
     /** First item of Isaac in the menu: 1 none, 2 The D6 (unlock 38) */
     7127: {
         1($: MovieClip) {
@@ -4144,65 +2847,36 @@ export const clips: Record<number, FrameScripts> = {
     /** Choice of the character: wheel with all figures */
     7160: {
         1($: Page) {
-            /** Chooses one of the unlocked characters at random and starts the game. Works once and only if there is more than one. */
-            $.pickRandomCharacter = function pickRandomCharacter(): void {
-                if (!$.isFinished) {
-                    $.isFinished = true;
-                    $.tmp2 = $.chosenCharacter;
-                    if ($.unlockedCharacters?.length > 1) {
-                        $.tmp1 = $.unlockedCharacters?.[random($.unlockedCharacters?.length)];
-                        $.chosenCharacter = $.tmp1;
-                        safe($._parent).page = 3;
-                        _root.challengeNumber = undefined;
-                        _root.fadeScreen(150);
-                        if (gone($)) return;
-                        _root.debugText = $.unlockedCharacters + " " + $.chosenCharacter;
-                    }
-                }
-            };
             /**
              * One frame of the choice of the character: R picks at random, the wheel turns to the chosen one, its name and stats are
              * shown, and the figures are placed on an ellipse, larger in front, locked ones as shadows. Collects the unlocked characters
              * for the random choice.
              */
             $.onEnterFrame = function onEnterFrame() {
-                if (Key.isDown(82)) {
-                    if ($.randomKeyReleased) {
-                        $.pickRandomCharacter();
-                        if (gone($)) return;
-                        $.randomKeyReleased = false;
+                if (!_root.unlocks?.[Unlock.BlueBaby]) {
+                    $.characterCount = 5;
+                } else {
+                    $.characterCount = 6;
+                }
+                if ($.characterCount == 5) {
+                    while ($.chosenCharacter > 4) {
+                        $.chosenCharacter -= 5;
+                    }
+                    while ($.chosenCharacter < 0) {
+                        $.chosenCharacter += 5;
                     }
                 } else {
-                    $.randomKeyReleased = true;
-                }
-                if (!_root.unlocks?.[Unlock.BlueBaby]) {
-                    $.characterCount = 6;
-                } else {
-                    $.characterCount = 7;
-                }
-                if ($.characterCount == 6) {
                     while ($.chosenCharacter > 5) {
                         $.chosenCharacter -= 6;
                     }
                     while ($.chosenCharacter < 0) {
                         $.chosenCharacter += 6;
                     }
-                } else {
-                    while ($.chosenCharacter > 6) {
-                        $.chosenCharacter -= 7;
-                    }
-                    while ($.chosenCharacter < 0) {
-                        $.chosenCharacter += 7;
-                    }
                 }
                 $.tmp2 = 360 / $.characterCount;
                 _root.character = $.chosenCharacter;
                 if ($.chosenCharacter == Character.Eve) {
-                    if ($.characterCount == 6) {
-                        _root.character = Character.Samson;
-                    } else {
-                        _root.character = Character.BlueBaby;
-                    }
+                    _root.character = Character.BlueBaby;
                 } else if ($.chosenCharacter == Character.BlueBaby) {
                     _root.character = Character.Eve;
                 }
@@ -4218,35 +2892,25 @@ export const clips: Record<number, FrameScripts> = {
                 $.turnSpeed *= 0.8;
                 $.angle += $.turnSpeed;
                 $.characterInfo?.gotoAndStop?.($.chosenCharacter + 1);
-                $.tmp1 = !!(_root.unlocks?.[$.chosenCharacter] && $.chosenCharacter != Character.BlueBaby || $.chosenCharacter == Character.BlueBaby && _root.unlocks?.[Unlock.Eve]);
-                if (_root.character == Character.Samson) {
-                    $.characterInfo?.gotoAndStop?.(7);
-                    $.tmp1 = _root.unlocks?.[Unlock.Samson];
-                }
-                if ($.tmp1) {
+                if (_root.unlocks?.[$.chosenCharacter] && $.chosenCharacter != Character.BlueBaby || $.chosenCharacter == Character.BlueBaby && _root.unlocks?.[Unlock.Eve]) {
                     $.characterInfo?.sprite?.gotoAndStop?.(1);
                 } else {
                     $.characterInfo?.sprite?.gotoAndStop?.(2);
                 }
-                $.unlockedCharacters = [0];
                 for ($.index = 0; $.index < $.characterCount; $.index++) {
                     $.current = this["i" + $.index as `i${number}`];
                     if ($.index == 5) {
-                        if ($.characterCount == 6) {
-                            $.current = $.i6;
-                        } else {
-                            $.current = $.i4;
-                        }
+                        $.current = $.i4;
                     } else if ($.index == 4) {
                         $.current = $.i5;
                     }
-                    if ($.characterCount == 6) {
-                        $.tmp1 = [0, 3, 2, 1, 4, 5];
-                        $.n = -$.tmp1?.[$.index];
+                    if ($.characterCount == 5) {
+                        $.tmp1 = [0, 2, 3, 4, 1];
+                        $.n = $.tmp1?.[$.index];
                     } else {
                         $.n = $.index;
-                        $.tmp1 = [0, 3, 2, 1, 4, 5, 6];
-                        $.n = -$.tmp1?.[$.index];
+                        $.tmp1 = [0, 3, 4, 5, 2, 1];
+                        $.n = $.tmp1?.[$.index];
                     }
                     $.tmp1 = ($.angle + $.n * $.tmp2) / 180 * 3.141592653589793;
                     safe($.current)._x = -Math.sin($.tmp1) * 100 + 100;
@@ -4255,14 +2919,9 @@ export const clips: Record<number, FrameScripts> = {
                     safe($.current)._alpha = safe($.current)._xscale = safe($.current)._yscale = $.tmp1;
                     safe($.current)._alpha += 20;
                     $.current?.swapDepths?.(Math.round($.current?._y) * 10 + $.index);
-                    if ($.characterCount == 6) {
-                        $.tmp1 = [0, 3, 2, 1, 54, 88];
-                    } else {
-                        $.tmp1 = [0, 3, 2, 1, 54, 41, 88];
-                    }
+                    $.tmp1 = [0, 3, 2, 1, 54, 1];
                     if (_root.unlocks?.[$.tmp1?.[$.index]]) {
                         $.current?.gotoAndStop?.(1);
-                        $.unlockedCharacters?.push?.(-$.n);
                     } else {
                         $.current?.gotoAndStop?.(2);
                     }
@@ -4322,21 +2981,6 @@ export const clips: Record<number, FrameScripts> = {
             $.toggleSecrets = function toggleSecrets(): void {
                 $.showsSecrets = !$.showsSecrets;
             };
-            /** Shows the 200 items of the collection, 201 is an item that was not found yet, and adds the found ones to the two counters. */
-            $.showCollection = function showCollection(): void {
-                for ($.index = 0; $.index < 200; $.index++) {
-                    $.current = $.subtype?.["i" + $.index as `i${number}`];
-                    if (_root.collectedItems?.[$.index + 1]) {
-                        if ($.index < 132) {
-                            _root.basicItemsFound++;
-                        }
-                        _root.itemsFound++;
-                        $.current?.gotoAndStop?.($.index + 1);
-                    } else {
-                        $.current?.gotoAndStop?.(201);
-                    }
-                }
-            };
             /**
              * One frame of the main menu: arrow keys, Space, Escape, O and C choose the page, the menu slides to it, the item under the
              * mouse is named, the secret viewer is moved in. In its second frame it fills the statistics and checks the unlocks for a
@@ -4366,9 +3010,6 @@ export const clips: Record<number, FrameScripts> = {
                 if (Key.isDown(79)) {
                     $.page = 5;
                 }
-                if (Key.isDown(67)) {
-                    $.page = 7;
-                }
                 $.fire--;
                 $.escapePressed = Key.isDown(27);
                 if ($.page != 1 || _root.secretViewer?.closeRequested || _root.foundSecrets?.length < 1) {
@@ -4393,15 +3034,12 @@ export const clips: Record<number, FrameScripts> = {
                 } else if (_root.secretViewer?._currentframe == 1) {
                     $.secretIndex = 0;
                 }
-                if ($.page != 5 && $.page != 7) {
+                if ($.page != 5) {
                     _root.pauseMenu?.gotoAndStop?.(1);
                 }
                 if ($.fire < 0) {
                     $.tmp1 = $.page;
                     switch ($.page) {
-                        case 7:
-                            _root.pauseMenu?.gotoAndStop?.(9);
-                            break;
                         case 5:
                             if (_root.pauseMenu?._currentframe != 8) {
                                 _root.pauseMenu?.gotoAndStop?.(5);
@@ -4422,17 +3060,6 @@ export const clips: Record<number, FrameScripts> = {
                         case 3:
                             if ($.vectorY < 0) {
                                 $.page = -1;
-                            }
-                            if (!$.characterPage?.isFinished) {
-                                safe($.characterPage).chosenCharacter += $.vectorX;
-                                if ($.vectorX == 1) {
-                                    _root.playSound("character_select_right.wav");
-                                } else if ($.vectorX == -1) {
-                                    _root.playSound("character_select_left.wav");
-                                }
-                            }
-                            if ($.vectorX != 0) {
-                                $.fire = 8;
                             }
                             break;
                         case 1:
@@ -4479,7 +3106,6 @@ export const clips: Record<number, FrameScripts> = {
                     $.fire = 0;
                 }
                 switch ($.page) {
-                    case 7:
                     case 5:
                     default:
                         $.positionX = $.positionY = 0;
@@ -4508,27 +3134,23 @@ export const clips: Record<number, FrameScripts> = {
                 $.frame++;
                 if ($.frame == 2) {
                     _root.basicItemsFound = 0;
-                    _root.itemsFound = 0;
-                    $.showCollection();
+                    for ($.index = 0; $.index < 150; $.index++) {
+                        $.current = this["i" + $.index as `i${number}`];
+                        if (_root.collectedItems?.[$.index + 1]) {
+                            _root.basicItemsFound++;
+                            $.current?.gotoAndStop?.($.index + 1);
+                        } else {
+                            $.current?.gotoAndStop?.(201);
+                        }
+                    }
                     if (!(_root.basicItemsFound < 131)) {
                         safe(_root.unlocks)[Unlock.GoldenGod] = true;
                     }
-                    $.tmp8 = $.tmp7 = 0;
-                    for ($.index = 0; $.index < 99; $.index++) {
+                    $.tmp7 = 0;
+                    for ($.index = 0; $.index < 150; $.index++) {
                         if (_root.unlocks?.[$.index + 1]) {
                             $.tmp7++;
                         }
-                    }
-                    for ($.index = 0; $.index < 120; $.index++) {
-                        if (_root.unlocks?.[$.index + 1]) {
-                            $.tmp8++;
-                        }
-                    }
-                    if (!(_root.itemsFound < 197) && !($.tmp7 < 97)) {
-                        safe(_root.unlocks)[Unlock.PlatinumGod] = true;
-                    }
-                    if (_root.unlocks?.[Unlock.PlatinumGod] && _root.unlocks?.[Unlock.EternalMom] && _root.unlocks?.[Unlock.EternalSatan] && _root.unlocks?.[Unlock.EternalIsaac] && _root.unlocks?.[Unlock.EternalHeart] && _root.unlocks?.[Unlock.EternalBlueBaby] && _root.unlocks?.[Unlock.EternalPersonalities] && _root.unlocks?.[Unlock.EternalAsIsaac] && _root.unlocks?.[Unlock.EternalAsJudas] && _root.unlocks?.[Unlock.EternalAsMagdalene] && _root.unlocks?.[Unlock.EternalAsCain] && _root.unlocks?.[Unlock.EternalAsEve] && _root.unlocks?.[Unlock.EternalAsSamson] && _root.unlocks?.[Unlock.EternalAsBlueBaby] && _root.unlocks?.[Unlock.EternalLife]) {
-                        safe(_root.unlocks)[Unlock.EternalGod] = true;
                     }
                     $.tmp3 = _root.saveFile?.data?.deads;
                     $.tmp4 = _root.saveFile?.data?.wins;
@@ -4541,22 +3163,13 @@ export const clips: Record<number, FrameScripts> = {
                     } else {
                         $.statsPage?.endingsList?.ending11?.gotoAndStop?.(2);
                     }
-                    if (_root.unlocks?.[Unlock.DadsKey]) {
-                        $.statsPage?.endingsList?.ending13?.gotoAndStop?.(1);
-                    } else {
-                        $.statsPage?.endingsList?.ending13?.gotoAndStop?.(2);
-                    }
-                    if (_root.saveFile?.data?.icer > 0) {
-                        $.statsPage?.endingsList?.ending12?.gotoAndStop?.(1);
-                    } else {
-                        $.statsPage?.endingsList?.ending12?.gotoAndStop?.(2);
-                    }
+                    _root.debugText = $.tmp5;
                     $.statsPage?.endingsList?.gotoAndStop?.($.tmp5);
-                    $.tmp5 = _root.itemsFound;
+                    $.tmp5 = _root.basicItemsFound;
                     $.showNumber($.statsPage?.n1, $.tmp3);
                     $.showNumber($.statsPage?.n2, $.tmp4);
                     $.showNumber($.statsPage?.n3, $.tmp5);
-                    $.showNumber($.statsPage?.n4, $.tmp8);
+                    $.showNumber($.statsPage?.n4, $.tmp7);
                 }
             };
             $.positionX = $.positionY = 0;
@@ -4565,7 +3178,6 @@ export const clips: Record<number, FrameScripts> = {
             $.frame = 0;
             $.fire = 0;
             $.secretIndex = 0;
-            _root.refreshOptions();
         },
     },
     /** Question before leaving the game: 1 hidden, 2 yes or no, 3 'press Alt+F4' */
@@ -4718,20 +3330,6 @@ export const clips: Record<number, FrameScripts> = {
     7777: {
         627($: MovieClip) {
             _root.gotoAndStop(21);
-            if (gone($)) return;
-        },
-    },
-    /** Ending 12, then the credits */
-    7790: {
-        415($: MovieClip) {
-            _root.gotoAndStop(21);
-            if (gone($)) return;
-        },
-    },
-    /** Ending 13, then the menu */
-    7808: {
-        1047($: MovieClip) {
-            _root.gotoAndStop("menu");
             if (gone($)) return;
         },
     },

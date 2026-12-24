@@ -8,7 +8,7 @@ const loopGuard: Plugin = {
     name: "loop-guard",
     enforce: "pre",
     transform(code, id) {
-        if (!/\/src\/game\/\w+\.ts/.test(id)) return;
+        if (!/\/src\/game\/\w+\/\w+\.ts/.test(id)) return;
         const check = "(globalThis.loops = (globalThis.loops || 0) + 1) < 2e6 || (() => { throw new Error('endless loop'); })()";
         return code
             .replace(/while \((.*)\) \{$/gm, `while ((${check}) && ($1)) {`)
@@ -18,7 +18,8 @@ const loopGuard: Plugin = {
 
 /** Changes with the resources, so that a browser that keeps them for long does not mix old ones with new code. */
 const hash = createHash("sha256");
-for (const f of ["library.json", "meshes.json", "meshes.bin"]) if (existsSync(`public/assets/${f}`)) hash.update(readFileSync(`public/assets/${f}`));
+const files = ["versions.json", "meshes.bin", ...["original", "wotl", "eternal"].flatMap(v => [`${v}/library.json`, `${v}/meshes.json`, `${v}/logo.svg`])];
+for (const f of files) if (existsSync(`public/assets/${f}`)) hash.update(readFileSync(`public/assets/${f}`));
 
 export default defineConfig(({mode}) => ({
     base: "./",

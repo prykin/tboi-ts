@@ -1,5 +1,5 @@
 // Shows in the running game what `fixBugs` and `questionableFixes` of src/settings.ts change: every repair of tools/names/bugs.ts that can be seen
-// is tried without a setting, with the one that is not its own, which must not change anything, and with its own. In the console of the dev server, opened with ?nowait&paused: (await import("/tools/repairs.ts")).repairs()
+// is tried without a setting, with the one that is not its own, which must not change anything, and with its own. In the console of the dev server, opened with ?version=eternal&nowait&paused: (await import("/tools/repairs.ts")).repairs()
 // It turns the game upside down: reload the page before anything else is tried.
 import type * as Display from "../src/flash/display";
 import type {Room, Thing} from "../src/game/types";

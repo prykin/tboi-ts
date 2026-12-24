@@ -9,6 +9,8 @@
 // Only what is proved by the code belongs here: what is written there, what was meant and what the difference is in the game. Names in the
 // causes are those of the original, because most of these mistakes are misprints. Repeated or superfluous conditions without any effect are
 // no bugs, those the compiler complains about are in `exceptions` in types.ts.
+import type {Version} from "../versions.ts";
+
 export type Fix = {
     /** Another line than the one of the mistake, found in the same way. */
     at?: string;
@@ -26,8 +28,10 @@ export interface Bug {
     /** A part of the line as it is printed, and of the two lines above it if that is not enough. */
     at: string;
     above?: string;
+    /** The versions that have this mistake, all of them without it. */
+    in?: Version[];
     /** In how many places it is, 1 without it. */
-    times?: number;
+    times?: number | Partial<Record<Version, number>>;
     cause: string;
     effect: string;
     /** The compiler finds it too, so the line needs an exception. */
@@ -40,16 +44,20 @@ export interface Bug {
     unfixed?: string;
 }
 
+const SINCE_WOTL: Version[] = ["wotl", "eternal"], ONLY_ETERNAL: Version[] = ["eternal"];
+
 export const bugs: Bug[] = [
     // names
     {
         at: "$.randrom?.(3) == 0", found: true,
+        in: ONLY_ETERNAL,
         cause: "Misprint: `randrom(3)` instead of `random(3)`. There is no such function, the call gives undefined and that is never 0.",
         effect: "As the champion 23 Mom always calls the monsters of the second list, those of the first one never come.",
         fix: [{change: "$.randrom?.(3)", by: "random(3)"}],
         questionable: true,
     }, {
         at: "?.sprite?.currentframe != 4", found: true,
+        in: ONLY_ETERNAL,
         cause: "Misprint: `currentframe` instead of `_currentframe`. It is undefined and so never 4.",
         effect: "None in the game: in frame 4 of his picture Monstro spits, and this action has no extra step that the condition could prevent.",
         fix: [{change: "$.current?.sprite?.currentframe", by: "$.current?.sprite?._currentframe"}],
@@ -63,12 +71,14 @@ export const bugs: Bug[] = [
         questionable: true,
     }, {
         at: "_root.chap > 2 ||",
+        in: SINCE_WOTL,
         cause: "Misprint: `chap` instead of `chaps`, the number of the floor. Nothing sets it, so the comparison is never true.",
         effect: "On the alternative floors this group of bosses never comes, instead of only from the third floor on.",
         fix: [{change: "_root.chap", by: "_root.floorNumber"}],
         questionable: true,
     }, {
         at: "_root.bosslv1 < 70",
+        in: SINCE_WOTL,
         cause: "Wrong name: `bosslv1` is set nowhere, the three conditions next to it use `bossl`, the cell of the boss room. The comparison is never true.",
         effect: "On a floor with two bosses the second boss room is never tried below the first one.",
         fix: [{change: "_root.bosslv1", by: "_root.bossRoom"}],
@@ -76,6 +86,7 @@ export const bugs: Bug[] = [
         questionable: true,
     }, {
         at: "!eq(targetX, $.gro)",
+        in: ONLY_ETERNAL,
         cause: "Misprint: `gro` instead of `grox`, which the function has set to the first tile of the line. Nothing sets `gro`.",
         effect: "The first tile is not left out: whoever is on a closed block himself never has a free line.",
         fix: [{change: "$.gro", by: "$.lineStartTile"}],
@@ -88,6 +99,7 @@ export const bugs: Bug[] = [
         questionable: true,
     }, {
         at: "$.current?.speczo != 23",
+        in: ONLY_ETERNAL,
         cause: "Misprint: `speczo` instead of `specoz`, the type of a champion. Nothing sets it, so the comparison is always true.",
         effect: "The exception for the champion 23 has no effect, he charges here like the others.",
         unfixed: "this branch has code of its own for the champion 23, which could never run then. So it is not certain what was meant.",
@@ -98,6 +110,7 @@ export const bugs: Bug[] = [
         fix: [{change: "thing?.freez", by: "thing?.freezeTimer"}],
     }, {
         at: "safe($.tgr2).actsWhileAppearing = true;",
+        in: SINCE_WOTL,
         cause: "Misprint: `tgr2` instead of `trg2`, and the hopper is in a local variable here anyway. Nothing gets the value.",
         effect: "None in the game: the hopper is switched to frame 2 above, and the value counts only in frame 4, while a monster appears.",
         fix: [{change: "$.tgr2", by: "hopper"}],
@@ -123,6 +136,7 @@ export const bugs: Bug[] = [
         questionable: true,
     }, {
         at: "(!$.current?.kind as any) == 88",
+        in: SINCE_WOTL,
         cause: "`!x == 88` instead of `x != 88`: the `!` belongs to `x` alone, and true or false is never equal to 88.",
         effect: "This part of the condition is never true: every boil starts its attack only with a chance of 1 in 50 per frame.",
         fix: [{change: "(!$.current?.kind as any) == 88", by: "$.current?.kind != Kind.WalkingBoil"}],
@@ -131,6 +145,7 @@ export const bugs: Bug[] = [
         questionable: true,
     }, {
         at: "(!$.current?.sprite?._currentframe as any) != 9",
+        in: ONLY_ETERNAL,
         cause: "`!x != 9` instead of `x != 9`: the `!` belongs to `x` alone, and true or false is never equal to 9.",
         effect: "This part of the condition is always true, frame 9 is not left out. That is the cocoon of the eternal charger and maggot: it bleeds, and " +
             "now and then it begins anew, so the pooter in it often needs longer to hatch.",
@@ -144,6 +159,7 @@ export const bugs: Bug[] = [
         unfixed: "the first branch gives the item a look of its own, and picture 11 is the same as the one without any item.",
     }, {
         at: "} else if ($.tmp9) {", above: "\"m28-1.mp3\"",
+        in: ONLY_ETERNAL,
         cause: "`tmp9`, the super secret room, a second time instead of `tmp11`. That is the angel room: the function finds out whether it is one, but " +
             "never uses the answer.",
         effect: "The angel room has the music of the devil room, `m14`, instead of `m25`.",
@@ -167,17 +183,20 @@ export const bugs: Bug[] = [
         fixed: "the angel room has the music `m25`, that of the Cathedral. The lines that end the music of another room know it now too.",
     }, {
         at: "if (_root.floorNumber > 1) {", above: "$.fillItemPools();",
+        in: ONLY_ETERNAL,
         cause: "The function has set the floor to 1 further up, so this is never true.",
         effect: "The bombs, keys and items for a start on a later floor are never given.",
         unfixed: "every game starts on the first floor, so there is nobody to give them to.",
     }, {
         at: "if (_root.character == Character.Cain) {", above: "_root.tearRange -= 5;",
+        in: SINCE_WOTL,
         cause: "The condition and the line below it are there twice.",
         effect: "Cain loses 5 of his range two times.",
         fix: [{at: "_root.tearRange -= 5;", above: "} if (_root.character", change: "5", by: "0"}],
         questionable: true,
     }, {
         at: "if (eq($.lastLibraryPick, index)) {",
+        in: SINCE_WOTL,
         cause: "The variable is set only inside of the condition that asks for it, so it stays undefined and the condition is never true.",
         effect: "The library may offer the same item twice in a row, which this was to prevent.",
         fix: [{
@@ -210,6 +229,7 @@ export const bugs: Bug[] = [
         fixed: "the gibs of a dying monster fly in all directions alike, and about twice as far.",
     }, {
         at: "safe($.other).maxHp = safe($.third).hp *= 0.5;",
+        in: ONLY_ETERNAL,
         cause: "`trg2.mhp` a second time instead of `trg3.mhp`, copied from the line above.",
         effect: "The third part of The Fallen keeps the full maximum: its share of the health bar is only half full, and it gets to the phase that " +
             "depends on the health sooner.",
@@ -222,6 +242,7 @@ export const bugs: Bug[] = [
         fix: [{instead: ["amount = Math.min(amount, 15);"]}],
     }, {
         at: "$.rateWalkTile = function",
+        in: ONLY_ETERNAL,
         cause: "The parameter is replaced by the value of the tile, and then this value is compared with the number of the first tile.",
         effect: "The first tile is not left out. The same in `rateShotTile`.",
         fix: [
@@ -245,6 +266,7 @@ export const bugs: Bug[] = [
     // arguments
     {
         at: "$.getDistanceWithin($.current, $.targetTileX, ", found: true,
+        in: ONLY_ETERNAL,
         cause: "A comma instead of a dot: `trg, xpp` instead of `trg.xpp`. So there is one argument more, and the first one is a thing instead of a number.",
         effect: "The distance is always undefined: the baby drops the place it has chosen every time, instead of only if it is near Isaac.",
         fix: [{
@@ -276,6 +298,7 @@ export const bugs: Bug[] = [
     // loops
     {
         at: "for ($.i = 0; $.i < $.doors?.length; $.i++) {", above: "let isBreakable = true;",
+        in: ONLY_ETERNAL,
         cause: "The search for a door uses `trg`, which holds the thing that is moved in this loop, and does not put it back.",
         effect: "What breaks rocks, a shot of an embryo, is not handled further in this frame, the last door is instead. A door has no speed, so the rubble of " +
             "the rock always falls up and fills a pit there, wherever the shot came from.",

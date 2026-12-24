@@ -34,8 +34,11 @@ function parseAttrs(s: string, from: number, to: number): Record<string, string>
     return a;
 }
 
-/** Calls `onTag` for every direct child of <tags> (top-level SWF tags), in file order. */
-export async function readSwfXml(path: string, onHeader: (n: Node) => void, onTag: (n: Node) => void): Promise<void> {
+/** The attributes that hold the number of a character. */
+const NUMBERS = /^(bitmap|button|character|font|shape|sound|sprite|text)I[dD]$/;
+
+/** Calls `onTag` for every direct child of <tags> (top-level SWF tags), in file order. `numbers` changes the numbers of the characters. */
+export async function readSwfXml(path: string, onHeader: (n: Node) => void, onTag: (n: Node) => void, numbers: (id: number) => number): Promise<void> {
     const stack: Node[] = [];
     let inHeaderComment = false;
 
@@ -71,6 +74,7 @@ export async function readSwfXml(path: string, onHeader: (n: Node) => void, onTa
         if (sp < 0 || sp > attrEnd) sp = attrEnd;
         const tag = l.slice(i + 1, sp);
         const a = sp < attrEnd ? parseAttrs(l, sp, attrEnd) : {};
+        for (const k in a) if (NUMBERS.test(k)) a[k] = String(numbers(Number(a[k])));
         const n: Node = {tag, type: a.type ?? "", a, c: [], text: ""};
         const closeInline = !selfClosing && l.indexOf("</", gt) >= 0;
         if (closeInline) n.text = unescape(l.slice(gt + 1, l.indexOf("</", gt)));

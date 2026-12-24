@@ -69,6 +69,8 @@ export const properties: Record<"all" | "root" | "game" | "other" | "sound", Rec
         wtfuuz: "gotChallengeItems",
     },
     game: {
+        // only in the older versions
+        arrr: "blockedNeighbors", arrrr: "unusedNeighborMarks", whuzzz: "takesFromShopPool",
         ablub: "blueFlyCount", ablufer: "lastFamiliarTarget", acts: "frontier", acts2: "nextFrontier", ahpp: "previousArmor",
         alad: "lastLadderTile", allets: "allEternal", alltimer: "sectionTimes", altb: "altChapterBosses", altboss: "bossVariant",
         altgo: "usesFloorLook", analt: "bombRainType", anarch: "bombRainTimer", apau: "wasRunning", ashut: "lastEnemyCount",
@@ -152,7 +154,7 @@ export const properties: Record<"all" | "root" | "game" | "other" | "sound", Rec
         trriss: "lastBossSoundFrame", trrisss: "lastMomCallFrame", trrisx: "lastMomLaughFrame", turdb: "ignoredTile",
         turdz: "ignoredTileValue", unic: "unicornTimer", unlo: "pausedByOverlay", unpause: "isRunning", unspace: "pauseKeyReleased",
         ups: "itemCounts", v: "massShare", v111: "brimstoneCharge", v4: "bestPathTile", v5: "isPathClear", v6: "isDamagingFamiliar",
-        vv: "otherMassShare", watz: "goodsWithoutItem", webs: "webCells", whuf: "monstroExtraStep", worm: "scolexSegments",
+        vv: "otherMassShare", watz: "goodsWithoutItem", webs: "webCells", wetwwer: "isRoomBuilt", whuf: "monstroExtraStep", worm: "scolexSegments",
         wormet: "wormSegmentCount", wormfo: "nextVolleyFrame", wtfe: "bossVariantDecided", wtff: "qualityRaiseTimer", wtfps: "averageFps",
         wtfps2: "lastFrameTime", wtftex: "debugMessage", xbewenf: "relativeVelocityX", xenf1: "predictedOffsetX", xpp: "targetTileX",
         xppp: "ownTileX", xxenf: "aimX", ybewenf: "relativeVelocityY", ypp: "targetTileY", yppp: "ownTileY", yyenf: "aimY",

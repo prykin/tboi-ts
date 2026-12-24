@@ -490,6 +490,8 @@ class Script {
                 if (c.type === "Identifier") {
                     const a = args();
                     if (c.name === "eq") return m.bin("==", a[0], a[1]);
+                    if (c.name === "either") return bool(m, m.truth(a[0]) ? a[0] : a[1]);
+                    if (c.name === "both") return bool(m, m.truth(a[0]) ? a[1] : a[0]);
                     if (c.name === "random") return m.random(a[0]);
                     if (c.name === "int") return m.sh.terms.make(`int ${a[0]}`);
                     if (c.name === "getTimer") return "getTimer";

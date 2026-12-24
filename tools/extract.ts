@@ -1,344 +1,103 @@
-// Turns extracted/tboi.xml (FFDec) into runtime assets:
-//   public/assets/library.json   characters, timelines, fonts, exports
-//   public/assets/meshes.json    ranges inside meshes.bin
-//   public/assets/meshes.bin     triangulated vector shapes and glyphs, packed
-//   public/assets/images/*.png   bitmaps
-//   public/assets/sounds/*.mp3   event sounds and timeline streams
-// and extracted/actions.json (AVM1 bytecode) for tools/convert.ts.
-import {copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync} from "node:fs";
+// Turns extracted/<version>/tboi.xml (FFDec) into runtime assets:
+//   public/assets/<version>/library.json   characters, timelines, fonts, exports
+//   public/assets/<version>/meshes.json    ranges inside meshes.bin
+//   public/assets/<version>/logo.svg       the title for the choice at the start
+//   public/assets/meshes.bin               triangulated vector shapes and glyphs of all versions, packed
+//   public/assets/images/*.png             bitmaps
+//   public/assets/sounds/*.mp3             event sounds and timeline streams
+//   public/assets/versions.json            what is there, and how much has to be loaded for it
+// and extracted/<version>/actions.json (AVM1 bytecode) for tools/convert.ts.
+//
+// The versions share nearly all of their drawings, bitmaps and sounds, so each of them is written once.
+import {createHash} from "node:crypto";
+import {mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {cpus} from "node:os";
 import {Worker} from "node:worker_threads";
-import type {Node} from "./swf/xml.ts";
-import {bool, child, num, readSwfXml} from "./swf/xml.ts";
-import type {Layer, Mesh, Paint} from "./swf/shape.ts";
-import {color, matrix, morphLayers, parseLayers} from "./swf/shape.ts";
+import type {Edge, Layer, Mesh, Paint} from "./swf/shape.ts";
+import type {Movie} from "./swf/movie.ts";
+import {readMovie} from "./swf/movie.ts";
+import {bitrate} from "./swf/mp3.ts";
+import {logo} from "./swf/logo.ts";
 import {packPart} from "../src/flash/pack.ts";
+import type {Version} from "./versions.ts";
+import {extracted, MAIN, paths, root} from "./versions.ts";
 
-const root = new URL("..", import.meta.url).pathname;
-const src = root + "extracted/tboi.xml";
+type Any = any;
+
 const out = root + "public/assets/";
 rmSync(out, {recursive: true, force: true});
-mkdirSync(out + "images", {recursive: true});
-mkdirSync(out + "sounds", {recursive: true});
+for (const d of ["images", "sounds"]) mkdirSync(out + d, {recursive: true});
 
 const t0 = Date.now();
 const log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`);
+const digest = (x: string | Uint8Array) => createHash("sha1").update(x).digest("hex");
 
-// ---------------------------------------------------------------- mesh worker pool
+if (!extracted().includes(MAIN)) throw new Error(`${paths(MAIN).xml} is missing, run "npm run extract" first`);
+// ours first: what looks or sounds the same in an older version is taken from it
+const movies = new Map<Version, Movie>();
+for (const v of extracted().reverse()) {
+    const movie = await readMovie(paths(v).xml, v);
+    movies.set(v, movie);
+    writeFileSync(paths(v).actions, JSON.stringify(movie.actions));
+    mkdirSync(`${out}${v}`);
+    log(`${v}: ${Object.keys(movie.chars).length} characters, ${movie.root.n} frames of the main timeline`);
+}
 
+// ---------------------------------------------------------------- drawings
+
+/** The order of the edges and of the styles differs between the versions, although the drawing is the same. */
+function contentOf(layers: Layer[], tol?: number): string {
+    const undirected = ([x0, y0, cx, cy, x1, y1]: Edge) => {
+        const a = `${x0},${y0},${cx},${cy},${x1},${y1}`, b = `${x1},${y1},${cx},${cy},${x0},${y0}`;
+        return a < b ? a : b;
+    };
+    const group = (edges: Map<number, Edge[]>, styles: unknown[]) => {
+        const by = new Map<string, string[]>();
+        for (const [k, list] of edges) {
+            const style = JSON.stringify(styles[k - 1]) ?? "";
+            by.set(style, [...by.get(style) ?? [], ...list.map(undirected)]);
+        }
+        return [...by].map(([style, list]) => `${style} ${list.sort().join(" ")}`).sort();
+    };
+    return digest(JSON.stringify([tol, layers.map(l => [group(l.fillEdges, l.fills), group(l.lineEdges, l.lines)])]));
+}
+
+/** The drawings of each version by their key, as their content. */
+const contents = new Map<Movie, Map<string, string>>();
+/** The meshes by the content of their drawing. */
 const meshes = new Map<string, Mesh>();
-const workers: Worker[] = [];
-let pending = 0, allDone: (() => void) | undefined, nextWorker = 0;
-for (let i = 0; i < Math.max(2, cpus().length - 3); i++) {
-    const w = new Worker(new URL("./swf/tess-worker.ts", import.meta.url));
-    w.on("message", m => {
-        if (m.error) throw new Error(`mesh ${m.key}: ${m.error}`);
-        meshes.set(m.key, m.mesh);
-        if (--pending === 0) allDone?.();
+{
+    const workers = Array.from({length: Math.max(2, cpus().length - 3)}, () => new Worker(new URL("./swf/tess-worker.ts", import.meta.url)));
+    let pending = 0, next = 0;
+    await new Promise<void>((done, failed) => {
+        for (const w of workers) w.on("message", m => {
+            if (m.error) failed(new Error(`mesh ${m.key}: ${m.error}`));
+            meshes.set(m.key, m.mesh);
+            if (--pending === 0) done();
+        });
+        for (const movie of movies.values()) for (const [key, {layers, tol}] of movie.drawings) {
+            const content = contentOf(layers, tol);
+            contents.set(movie, (contents.get(movie) ?? new Map()).set(key, content));
+            if (meshes.has(content)) continue;
+            // reserves the place: the output must not depend on which worker finishes first
+            meshes.set(content, undefined!);
+            pending++;
+            workers[next++ % workers.length].postMessage({key: content, layers, tol});
+        }
     });
-    workers.push(w);
+    workers.forEach(w => void w.terminate());
 }
-function mesh(key: string, layers: Layer[], tol?: number): void {
-    pending++;
-    // reserves the place: the output must not depend on which worker finishes first
-    if (!meshes.has(key)) meshes.set(key, undefined!);
-    workers[nextWorker++ % workers.length].postMessage({key, layers, tol});
-}
-
-// ---------------------------------------------------------------- tags
-
-type Any = any;
-const chars: Record<string, Any> = {};
-const exports: Record<string, number> = {};
-/** Clips with a sound of their own that runs along with the pictures. It has no name in the movie, so these are ours, see tools/names/clips.ts. */
-const FILMS: Record<number, string> = {7317: "film_logos", 7563: "film_intro", 7678: "film_epilogue"};
-[7706, 7712, 7717, 7720, 7727, 7738, 7741, 7745, 7749, 7758, 7777, 7790].forEach((id, i) => FILMS[id] = `film_ending_${i + 1}`);
-const actions = {frames: {} as Record<string, Record<number, string[]>>, buttons: {} as Record<string, {cond: Any; code: string}[]>};
-const stage = {width: 0, height: 0, fps: 30, background: [255, 255, 255, 255]};
-const morphRatios = new Map<number, Set<number>>();
-const morphTags = new Map<number, Node>();
-
-const bounds = (n: Node) => [num(n, "Xmin"), num(n, "Ymin"), num(n, "Xmax"), num(n, "Ymax")];
-
-function cxform(n: Node | undefined): number[] | undefined {
-    if (!n) return undefined;
-    const m = bool(n, "hasMultTerms"), a = bool(n, "hasAddTerms");
-    if (!m && !a) return undefined;
-    const c = ["red", "green", "blue", "alpha"];
-    return [...c.map(k => m ? num(n, k + "MultTerm", 256) / 256 : 1), ...c.map(k => a ? num(n, k + "AddTerm") : 0)];
-}
-
-function filters(n: Node | undefined): Any[] | undefined {
-    if (!n) return undefined;
-    return n.c.map(f => {
-        if (f.type === "BLURFILTER") return {k: "blur", x: num(f, "blurX"), y: num(f, "blurY"), q: num(f, "passes")};
-        if (f.type === "GLOWFILTER")
-            return {
-                k: "glow", x: num(f, "blurX"), y: num(f, "blurY"), q: num(f, "passes"), s: num(f, "strength"), c: color(child(f, "glowColor")),
-                inner: bool(f, "innerGlow"), knockout: bool(f, "knockout"), source: bool(f, "compositeSource"),
-            };
-        throw new Error("Unsupported filter " + f.type);
-    });
-}
-
-/** Collects the tags of one timeline (root or sprite) into per-frame command lists. */
-class Timeline {
-    frames: Any[][] = [];
-    labels: Record<string, number> = {};
-    cur: Any[] = [];
-    stream: Buffer[] = [];
-    streamStart = 0;
-    readonly id: number;
-
-    constructor(id: number) {
-        this.id = id;
-    }
-
-    tag(t: Node): boolean {
-        const frame = this.frames.length + 1;
-        switch (t.type) {
-            case "ShowFrameTag":
-                this.frames.push(this.cur);
-                this.cur = [];
-                return true;
-            case "PlaceObject2Tag":
-            case "PlaceObject3Tag": {
-                const p: Any = {d: num(t, "depth")};
-                if (bool(t, "placeFlagMove")) p.v = 1;
-                if (bool(t, "placeFlagHasCharacter")) p.c = num(t, "characterId");
-                if (bool(t, "placeFlagHasMatrix")) p.m = matrix(child(t, "matrix"));
-                if (bool(t, "placeFlagHasColorTransform")) p.x = cxform(child(t, "colorTransform")) ?? [1, 1, 1, 1, 0, 0, 0, 0];
-                if (bool(t, "placeFlagHasRatio")) p.r = num(t, "ratio");
-                if (bool(t, "placeFlagHasName")) p.n = t.a.name;
-                if (bool(t, "placeFlagHasClipDepth")) throw new Error("Clip depth is not supported");
-                if (bool(t, "placeFlagHasClipActions")) throw new Error("Clip actions are not supported");
-                if (t.type === "PlaceObject3Tag") {
-                    if (bool(t, "placeFlagHasFilterList")) p.f = filters(child(t, "surfaceFilterList"));
-                    if (bool(t, "placeFlagHasCacheAsBitmap")) p.b = 1;
-                }
-                this.cur.push(p);
-                return true;
-            }
-            case "RemoveObject2Tag":
-                this.cur.push({k: "-", d: num(t, "depth")});
-                return true;
-            case "FrameLabelTag":
-                this.labels[t.a.name] ??= frame;
-                return true;
-            case "DoActionTag":
-                ((actions.frames[this.id] ??= {})[frame] ??= []).push(t.a.actionBytes);
-                return true;
-            case "StartSoundTag": {
-                const i = child(t, "soundInfo")!;
-                const env = child(i, "envelopeRecords")?.c.map(e => [num(e, "pos44"), num(e, "leftLevel"), num(e, "rightLevel")]);
-                const s: Any = {k: "s", s: num(t, "soundId")};
-                if (env?.length) s.e = env;
-                if (bool(i, "syncStop")) s.stop = 1;
-                this.cur.push(s);
-                return true;
-            }
-            case "SoundStreamHeadTag":
-            case "SoundStreamHead2Tag":
-                return true;
-            case "SoundStreamBlockTag": {
-                if (!this.stream.length) this.streamStart = frame;
-                this.stream.push(Buffer.from(t.a.streamSoundData, "hex").subarray(4)); // sample count, seek samples
-                return true;
-            }
-        }
-        return false;
-    }
-
-    finish(): Any {
-        const d: Any = {t: "sprite", n: this.frames.length, f: this.frames};
-        if (Object.keys(this.labels).length) d.l = this.labels;
-        if (this.stream.length) {
-            const file = `${FILMS[this.id] ?? `stream_${this.id}`}.mp3`;
-            writeFileSync(`${out}sounds/${file}`, Buffer.concat(this.stream));
-            d.stream = {file, start: this.streamStart};
-        }
-        return d;
-    }
-}
-
-const rootTimeline = new Timeline(0);
-const fontInfo = new Map<number, Any>();
-
-function onTag(t: Node): void {
-    if (rootTimeline.tag(t)) return;
-    switch (t.type) {
-        case "DefineShapeTag":
-        case "DefineShape2Tag":
-        case "DefineShape3Tag":
-        case "DefineShape4Tag": {
-            const id = num(t, "shapeId");
-            chars[id] = {t: "shape", b: bounds(child(t, "shapeBounds")!)};
-            mesh(String(id), parseLayers(child(t, "shapes")!));
-            break;
-        }
-        case "DefineMorphShapeTag":
-            morphTags.set(num(t, "characterId"), t);
-            break;
-        case "DefineSpriteTag": {
-            const tl = new Timeline(num(t, "spriteId"));
-            for (const s of child(t, "subTags")!.c)
-                if (!tl.tag(s)) throw new Error("Unsupported tag in sprite: " + s.type);
-            for (const f of tl.frames)
-                for (const p of f) if (p.c !== undefined && morphTags.has(p.c)) {
-                    if (!morphRatios.has(p.c)) morphRatios.set(p.c, new Set());
-                    morphRatios.get(p.c)!.add(p.r ?? 0);
-                }
-            // ratio changes on "move" records
-            const at = new Map<number, number>();
-            for (const f of tl.frames) for (const p of f) {
-                if (p.k === "-") at.delete(p.d);
-                else if (p.k) continue;
-                else {
-                    if (p.c !== undefined) at.set(p.d, p.c);
-                    const c = at.get(p.d)!;
-                    if (morphTags.has(c) && p.r !== undefined) morphRatios.get(c)!.add(p.r);
-                }
-            }
-            chars[tl.id] = tl.finish();
-            break;
-        }
-        case "DefineButton2Tag": {
-            const id = num(t, "buttonId");
-            chars[id] = {
-                t: "button", menu: bool(t, "trackAsMenu") ? 1 : undefined,
-                r: child(t, "characters")!.c.filter(r => r.type === "BUTTONRECORD").map(r => ({
-                    s: (bool(r, "buttonStateUp") ? 1 : 0) | (bool(r, "buttonStateOver") ? 2 : 0) | (bool(r, "buttonStateDown") ? 4 : 0) | (bool(r, "buttonStateHitTest") ? 8 : 0),
-                    c: num(r, "characterId"), d: num(r, "placeDepth"), m: matrix(child(r, "placeMatrix")), x: cxform(child(r, "colorTransform")),
-                })),
-            };
-            const a = child(t, "actions")?.c ?? [];
-            if (a.length) actions.buttons[id] = a.map(c => ({
-                cond: {
-                    key: num(c, "condKeyPress"),
-                    on: Object.keys(c.a).filter(k => /^cond(?!KeyPress)/.test(k) && c.a[k] === "true").map(k => k.slice(4)),
-                },
-                code: c.a.actionBytes,
-            }));
-            break;
-        }
-        case "DefineTextTag":
-        case "DefineText2Tag": {
-            const runs: Any[] = [];
-            let font = 0, h = 0, x = 0, y = 0, c = [0, 0, 0, 255];
-            for (const r of child(t, "textRecords")!.c) {
-                if (bool(r, "styleFlagsHasFont")) {
-                    font = num(r, "fontId");
-                    h = num(r, "textHeight");
-                }
-                if (bool(r, "styleFlagsHasColor")) c = color(child(r, "textColor") ?? child(r, "textColorA"));
-                if (bool(r, "styleFlagsHasXOffset")) x = num(r, "xOffset");
-                if (bool(r, "styleFlagsHasYOffset")) y = num(r, "yOffset");
-                const g: number[] = [];
-                const x0 = x;
-                for (const e of child(r, "glyphEntries")!.c) {
-                    g.push(num(e, "glyphIndex"), num(e, "glyphAdvance"));
-                    x += num(e, "glyphAdvance");
-                }
-                runs.push({font, h, x: x0, y, c, g});
-            }
-            chars[num(t, "characterID")] = {t: "text", b: bounds(child(t, "textBounds")!), m: matrix(child(t, "textMatrix")), runs};
-            break;
-        }
-        case "DefineEditTextTag": {
-            const html = bool(t, "html");
-            const init = t.a.initialText ?? "";
-            const attr = (k: string) => new RegExp(k + "=\"([^\"]*)\"").exec(init)?.[1];
-            const plain = html ? init.replace(/<\/p>(?=.)|<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : init;
-            const htmlColor = html && attr("color");
-            chars[num(t, "characterID")] = {
-                t: "edit", b: bounds(child(t, "bounds")!), font: num(t, "fontId"),
-                h: html && attr("size") ? Number(attr("size")) * 20 : num(t, "fontHeight"),
-                c: htmlColor ? [parseInt(htmlColor.slice(1, 3), 16), parseInt(htmlColor.slice(3, 5), 16), parseInt(htmlColor.slice(5, 7), 16), 255] : color(child(t, "textColor")),
-                align: num(t, "align"), leading: num(t, "leading"), left: num(t, "leftMargin"), right: num(t, "rightMargin"), indent: num(t, "indent"),
-                multiline: bool(t, "multiline"), wrap: bool(t, "wordWrap"), html, variable: t.a.variableName || undefined, text: plain,
-            };
-            break;
-        }
-        case "DefineFont3Tag": {
-            const id = num(t, "fontID");
-            const codes = (child(t, "codeTable")?.c ?? []).map(c => Number(c.text));
-            const adv = (child(t, "fontAdvanceTable")?.c ?? []).map(c => Number(c.text));
-            fontInfo.set(id, {
-                t: "font", name: t.a.fontName, ascent: num(t, "fontAscent"), descent: num(t, "fontDescent"), leading: num(t, "fontLeading"), codes, adv,
-                kern: child(t, "fontKerningTable")?.c.map(k => [num(k, "fontKerningCode1"), num(k, "fontKerningCode2"), num(k, "fontKerningAdjustment")]),
-            });
-            chars[id] = fontInfo.get(id);
-            child(t, "glyphShapeTable")!.c.forEach((g, i) => {
-                if (child(g, "shapeRecords")!.c.length < 2) return;
-                mesh(`f${id}_${i}`, parseLayers(g, {fills: [{k: "solid", c: [255, 255, 255, 255]}], lines: []}), 20);
-            });
-            break;
-        }
-        case "DefineBitsLossless2Tag":
-        case "DefineBitsTag": {
-            const id = num(t, "characterID");
-            chars[id] = {t: "image"};
-            break;
-        }
-        case "DefineSoundTag": {
-            const id = num(t, "soundId");
-            const fmt = num(t, "soundFormat"), data = Buffer.from(t.a.soundData, "hex");
-            if (fmt !== 2) throw new Error("Unexpected sound format " + fmt);
-            const file = `${id}.mp3`;
-            writeFileSync(`${out}sounds/${file}`, data.subarray(2));
-            chars[id] = {t: "sound", file, rate: [5512.5, 11025, 22050, 44100][num(t, "soundRate")], samples: num(t, "soundSampleCount"), seek: data.readInt16LE(0)};
-            break;
-        }
-        case "ExportAssetsTag": {
-            const ids = child(t, "tags")!.c, names = child(t, "names")!.c;
-            ids.forEach((n, i) => exports[names[i].text] = Number(n.text));
-            break;
-        }
-        case "SetBackgroundColorTag":
-            stage.background = color(child(t, "backgroundColor"));
-            break;
-        case "FileAttributesTag":
-        case "JPEGTablesTag":
-        case "CSMSettingsTag":
-        case "DefineFontNameTag":
-        case "DefineFontAlignZonesTag":
-            break;
-        default:
-            throw new Error("Unsupported tag " + t.type);
-    }
-}
-
-// ---------------------------------------------------------------- run
-
-let gotRect = false;
-await readSwfXml(src, n => {
-    if (n.tag === "swf") stage.fps = num(n, "frameRate");
-    if (n.tag === "displayRect" && !gotRect) {
-        gotRect = true;
-        stage.width = (num(n, "Xmax") - num(n, "Xmin")) / 20;
-        stage.height = (num(n, "Ymax") - num(n, "Ymin")) / 20;
-    }
-}, onTag);
-log(`parsed, ${Object.keys(chars).length} characters`);
-
-for (const [id, t] of morphTags) {
-    const ratios = [...morphRatios.get(id) ?? [0]].sort((a, b) => a - b);
-    chars[id] = {t: "morph", b: bounds(child(t, "startBounds")!), ratios};
-    for (const r of ratios) mesh(`m${id}_${r}`, morphLayers(t, r));
-}
-
-if (pending) await new Promise<void>(r => allDone = r);
-workers.forEach(w => w.terminate());
 log(`tessellated ${meshes.size} meshes`);
 
 let nv = 0, ni = 0, at = 0;
 const packed: Uint8Array[] = [];
-const index: Record<string, Any> = {};
+/** Where a mesh is in the packed geometry. */
+const index = new Map<string, Any>();
 for (const [key, m] of meshes) {
     let max = 1;
     for (const p of m.parts) for (const c of p.pts) max = Math.max(max, Math.abs(c));
     const scale = max / 32767;
-    index[key] = {
+    index.set(key, {
         s: scale,
         p: m.parts.map(p => {
             const bytes = packPart(p.pts.map(c => Math.round(c / scale)), p.col, p.idx), part = [p.paint, p.pts.length / 2, p.idx.length, at];
@@ -349,30 +108,73 @@ for (const [key, m] of meshes) {
             return part;
         }),
         ...(m.paints.length ? {f: m.paints as Paint[]} : {}),
-    };
+    });
 }
 writeFileSync(out + "meshes.bin", Buffer.concat(packed));
-writeFileSync(out + "meshes.json", JSON.stringify(index));
+for (const [v, movie] of movies)
+    writeFileSync(`${out}${v}/meshes.json`, JSON.stringify(Object.fromEntries([...contents.get(movie)!].map(([key, content]) => [key, index.get(content)]))));
 
-for (const f of readdirSync(root + "extracted/media/images")) {
-    const id = Number(/^\d+/.exec(f)![0]);
-    if (!chars[id]) throw new Error("Unknown image " + f);
-    chars[id].file = f;
-    copyFileSync(`${root}extracted/media/images/${f}`, `${out}images/${f}`);
+// ---------------------------------------------------------------- bitmaps
+
+const images = new Map<string, string>();
+for (const [v, {chars, numbers}] of movies) {
+    for (const f of readdirSync(paths(v).images).filter(f => /^\d+\.\w+$/.test(f))) {
+        const [own, extension] = f.split("."), id = numbers(Number(own)), data = readFileSync(paths(v).images + f), key = digest(data);
+        if (chars[id]?.t !== "image") throw new Error(`${v}: unknown image ${f}`);
+        if (!images.has(key)) {
+            const file = v === MAIN ? f : `${v}_${id}.${extension}`;
+            images.set(key, file);
+            writeFileSync(`${out}images/${file}`, data);
+        }
+        chars[id].file = images.get(key);
+    }
+    for (const [id, c] of Object.entries(chars)) if (c.t === "image" && !c.file) console.warn(`${v}: no image file for ${id}`);
 }
-for (const [id, c] of Object.entries(chars)) if (c.t === "image" && !c.file) console.warn("No image file for", id);
 
-// the sounds get the names that the scripts use, without spaces because not every server finds such files. Many of these names end in .wav, but
-// every sound of the movie is an MP3
-for (const [name, id] of Object.entries(exports)) {
-    const c = chars[id];
-    if (c?.t !== "sound") continue;
-    const file = name.replace(/\.(mp3|wav)$/, "").replaceAll(" ", "_") + ".mp3";
-    if (existsSync(`${out}sounds/${file}`)) throw new Error("Two sounds with the name " + file);
-    renameSync(`${out}sounds/${c.file}`, `${out}sounds/${file}`);
-    c.file = file;
+// ---------------------------------------------------------------- sounds
+
+/**
+ * The sounds get the names that the scripts use, without spaces because not every server finds such files. Many of these names end in .wav, but
+ * every sound of the movie is an MP3. All versions have the same recordings under the same names, only compressed more or less: the music of the
+ * first release has twice the bit rate of the later ones. The best one is taken for all of them, ours if there are several.
+ */
+interface Recording { data: Buffer; from: Version; def: Any }
+const recordings = new Map<string, Recording>();
+const offer = (file: string, r: Recording) => {
+    const known = recordings.get(file);
+    if (!known || bitrate(r.data) > bitrate(known.data)) recordings.set(file, r);
+};
+/** The file of each sound of a version. */
+const files = new Map<Any, string>();
+for (const [v, {chars, exports, sounds}] of movies) {
+    const taken = new Map<string, number>();
+    for (const [name, id] of Object.entries(exports)) {
+        const def = chars[id];
+        if (def?.t !== "sound") continue;
+        const file = name.replace(/\.(mp3|wav)$/, "").replaceAll(" ", "_") + ".mp3";
+        if (taken.has(file)) throw new Error("Two sounds with the name " + file);
+        taken.set(file, id);
+        files.set(def, file);
+        offer(file, {data: sounds.get(String(id))!, from: v, def: {...def}});
+    }
+    // the sounds of the timelines have no names
+    for (const [id, def] of Object.entries(chars)) if (def.t === "sound" && !files.has(def)) {
+        files.set(def, `${id}.mp3`);
+        offer(`${id}.mp3`, {data: sounds.get(id)!, from: v, def: {...def}});
+    }
+    for (const [file, data] of sounds) if (file.endsWith(".mp3")) offer(file, {data, from: v, def: undefined});
 }
+for (const [file, {data}] of recordings) writeFileSync(`${out}sounds/${file}`, data);
+for (const [def, file] of files) Object.assign(def, {file, ...recordings.get(file)!.def});
+for (const v of movies.keys()) log(`${[...recordings.values()].filter(r => r.from === v).length} sounds from ${v}`);
 
-writeFileSync(out + "library.json", JSON.stringify({stage, chars, exports, root: rootTimeline.finish()}));
-writeFileSync(root + "extracted/actions.json", JSON.stringify(actions));
-log(`done: ${nv} vertices, ${ni / 3} triangles, root frames ${rootTimeline.frames.length}`);
+// ----------------------------------------------------------------
+
+const bytes: Record<string, number> = {};
+for (const [v, {stage, chars, exports, root: timeline}] of movies) {
+    writeFileSync(`${out}${v}/library.json`, JSON.stringify({stage, chars, exports, root: timeline}));
+    writeFileSync(`${out}${v}/logo.svg`, logo(movies.get(v)!));
+    bytes[v] = [`${v}/library.json`, `${v}/meshes.json`, "meshes.bin"].reduce((sum, f) => sum + statSync(out + f).size, 0);
+}
+writeFileSync(out + "versions.json", JSON.stringify(bytes));
+log(`done: ${nv} vertices, ${ni / 3} triangles`);

@@ -1,0 +1,139 @@
+.start {
+    --ink: #2b1a14;
+    --blood: #7d1414;
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5vh;
+    overflow: hidden;
+    color: var(--ink);
+    font: 16px/1.35 Georgia, serif;
+    /* old paper, as in the menu of the game */
+    background: radial-gradient(ellipse at 50% 45%, #dccdb0 0%, #cbb893 45%, #8f7a58 80%, #4a3b28 115%);
+}
+
+.start button {
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    background: none;
+    cursor: pointer;
+}
+
+.start .release {
+    /* three logos and the switches fit into the window */
+    width: min(78vw, 66vh);
+    outline: none;
+    transition: transform 0.12s ease-out, filter 0.12s ease-out;
+}
+
+.start .release img {
+    display: block;
+    width: 100%;
+}
+
+.start .release:hover, .start .release:focus {
+    transform: scale(1.07);
+}
+
+.start .release:focus-visible {
+    filter: drop-shadow(0 0 1.2vh #fff6df);
+}
+
+.start .release:active {
+    transform: scale(1);
+}
+
+.start .switches {
+    display: grid;
+    gap: 1.2vh;
+    margin-top: 2vh;
+}
+
+.start .switch {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 14px;
+    align-items: center;
+    text-align: left;
+    border-radius: 6px;
+}
+
+.start .switch:focus {
+    outline: none;
+}
+
+.start .switch:focus-visible {
+    outline: 2px solid var(--blood);
+    outline-offset: 5px;
+}
+
+.start .switch i {
+    grid-row: span 2;
+    position: relative;
+    width: 46px;
+    height: 24px;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    transition: background 0.12s;
+}
+
+.start .switch i::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--ink);
+    transition: transform 0.12s, background 0.12s;
+}
+
+.start .switch[aria-checked="true"] i {
+    background: var(--blood);
+}
+
+.start .switch[aria-checked="true"] i::after {
+    transform: translateX(22px);
+    background: #f3e7cd;
+}
+
+.start .switch span {
+    font-size: 13px;
+    opacity: 0.8;
+}
+
+.start .ribbon {
+    position: absolute;
+    top: 46px;
+    right: -58px;
+    width: 230px;
+    padding: 7px 0;
+    color: #f3e7cd;
+    font: bold 14px/1.2 Georgia, serif;
+    text-align: center;
+    text-decoration: none;
+    background: var(--blood);
+    outline: 1px dashed rgba(243, 231, 205, 0.6);
+    outline-offset: -4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    transform: rotate(45deg);
+}
+
+.start .ribbon:hover, .start .ribbon:focus-visible {
+    background: #a01c1c;
+}
+
+@media (max-width: 620px) {
+    .start .ribbon {
+        top: 30px;
+        right: -62px;
+        width: 200px;
+        font-size: 11px;
+    }
+}

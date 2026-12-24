@@ -2,7 +2,7 @@
 import {BitmapData} from "./bitmap";
 import {ColorTransform, Matrix, Point, Rectangle, Transform} from "./geom";
 
-export {eq, getTimer, gone, int, keys, num, random, safe} from "./avm1";
+export {both, either, eq, getTimer, gone, int, keys, num, random, safe} from "./avm1";
 export {_root} from "./display";
 export {Sound} from "./sound";
 export {ContextMenu, fscommand, Key, mdm, Mouse, SharedObject} from "./system";

@@ -5,7 +5,7 @@ import {extname} from "node:path";
 import * as engines from "playwright";
 
 const name = process.argv[2], mute = name.endsWith("-mute");
-const TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".mp3": "audio/mpeg", ".bin": "application/octet-stream"};
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".mp3": "audio/mpeg", ".svg": "image/svg+xml", ".css": "text/css", ".bin": "application/octet-stream"};
 createServer((q, r) => {
     const path = new URL(q.url, "http://x").pathname.replace(/\.\./g, "");
     const file = path.startsWith("/assets/") && existsSync("/app-assets" + path.slice(7)) ? "/app-assets" + path.slice(7) : "/app" + (path === "/" ? "/index.html" : path);
@@ -51,13 +51,68 @@ const skip = n => page.evaluate(n => {
     for (let i = 0; i < n; i++) flash.step();
 }, n);
 
-async function open() {
+/** Opens the page and clicks on the logo of a version. */
+async function open(version = "Eternal Edition") {
     await go("?");
-    const gate = await until(() => window.flash || document.querySelector("#message")?.textContent === "Click to start", undefined, 60000);
-    const waits = await page.evaluate(() => !window.flash);
-    if (waits) await page.mouse.click(300, 300);
+    await page.locator(".release", {has: page.getByAltText(version, {exact: true})}).click({timeout: 60000});
     await ready();
-    return gate && waits;
+}
+
+/** The page before the game: what is on it, the switches and what it remembers. */
+async function choice() {
+    await go("?");
+    await page.waitForSelector(".release");
+    await until(() => [...document.querySelectorAll(".release img")].every(i => i.complete));
+    const look = () => page.evaluate(() => ({
+        logos: [...document.querySelectorAll(".release img")].filter(i => i.naturalWidth > 0).map(i => i.alt),
+        on: [...document.querySelectorAll(".switch")].map(s => s.getAttribute("aria-checked")).join(),
+        fits: [...document.querySelectorAll(".release, .switch")].every(e => {
+            const r = e.getBoundingClientRect();
+            return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+        }),
+        link: document.querySelector(".ribbon").href,
+    }));
+    const first = await look();
+    await page.screenshot({path: `/out/${name}-start.png`});
+    check("the start shows three versions and two switches", first.logos.length === 3 && first.on === "false,false" && first.fits
+        && first.link === "https://github.com/prykin/tboi-ts", first);
+    // by the keyboard: the version played last has the focus, below it are the switches
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    const both = (await look()).on;
+    await page.keyboard.press("Enter");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await ready();
+    const game = await page.evaluate(() => ({title: document.title, state: flash.audio.state, saves: Object.keys(localStorage).join()}));
+    await go("?");
+    await page.waitForSelector(".release");
+    const again = (await look()).on, focus = await page.evaluate(() => document.activeElement?.querySelector("img")?.alt);
+    check("the start works with the keyboard and remembers the choice", both === "true,true" && again === "true,false"
+        && game.title === "The Binding of Isaac" && focus === "The Binding of Isaac", {both, again, focus, ...game});
+    await page.evaluate(() => localStorage.clear());
+}
+
+/** The older versions have their own saves and other rooms, monsters and items. */
+async function versions() {
+    for (const [id, title] of [["original", "The Binding of Isaac"], ["wotl", "Wrath of the Lamb"]]) {
+        await open(title);
+        const report = await page.evaluate(async () => {
+            window.bot = await import("/bot.js");
+            await bot.start(5);
+            const rooms = await bot.tour([2, 6], {frames: 60, items: 3, shot: () => flash.render()});
+            flash.display._root.saveFile.data.deads = 77;
+            return rooms;
+        });
+        await shot(id);
+        const errors = await page.evaluate(() => bot.errors.slice(0, 3));
+        await page.waitForTimeout(1500);
+        const saves = await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes(":so:")));
+        check(`${title} plays`, report.every(x => !x.failed && x.rooms > 5) && !errors.length, report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms`).join(", ") + errors);
+        check(`${title} has its own saves`, saves.includes(`tboi-${id}:so:/so`) && !saves.includes("tboi:so:/so"), saves);
+    }
 }
 const shot = async file => writeFileSync(`/out/${name}-${file}.png`, Buffer.from((await page.evaluate(() => {
     flash.render();
@@ -73,7 +128,7 @@ async function exit() {
     }).catch(() => {});
     const [tab] = await Promise.all([context.waitForEvent("page"), page.evaluate(() => {
         flash.control.paused = true;
-        window.open("/?nowait");
+        window.open("/?version=eternal&nowait");
     })]);
     await tab.waitForFunction(() => window.flash?.display._root?.quitGame, undefined, {timeout: 60000});
     const closes = tab.waitForEvent("close", {timeout: 20000}).then(() => true, () => false);
@@ -243,7 +298,7 @@ async function windowAndSaves() {
     check("progress survives a reload", after.wins === 3 && after.deads === 12 && before.unlocked === after.unlocked && !after.cookies, after);
     if (existsSync("/original/serial.txt")) {
         const serial = readFileSync("/original/serial.txt", "utf8");
-        await go("assets/library.json");
+        await go("assets/versions.json");
         await page.evaluate(s => {
             localStorage.clear();
             localStorage.setItem("tboi:file:serial.txt", s);
@@ -251,7 +306,7 @@ async function windowAndSaves() {
         await open();
         const r = await progress(), f = serial.split(",");
         check("serial.txt of the Steam version is restored", r.wins === Number(f[4]) && r.deads === Number(f[10]) && r.unlocked > 0, r);
-        await go("assets/library.json");
+        await go("assets/versions.json");
         await page.evaluate(() => localStorage.clear());
         await open();
     }
@@ -270,7 +325,7 @@ async function controls() {
         Object.defineProperty(navigator, "getGamepads", {value: () => [window.pad]});
     });
     // a sound whose blob the browser can not read any more, that one has not been played yet
-    const {chars, exports} = JSON.parse(readFileSync("/app-assets/library.json", "utf8"));
+    const {chars, exports} = JSON.parse(readFileSync("/app-assets/eternal/library.json", "utf8"));
     const sound = await page.evaluate(async size => {
         const read = Blob.prototype.arrayBuffer, decode = AudioContext.prototype.decodeAudioData;
         let reads = 0, decoded = 0;
@@ -588,8 +643,11 @@ async function walks() {
 
 try {
     console.log(`${name.padEnd(12)} ${browser.version()}`);
-    const waited = await open();
-    check("starts", true, waited ? "after a click" : "sound was allowed at once");
+    await choice();
+    if (!process.env.QUICK && !mute) await versions();
+    await page.evaluate(() => localStorage.clear());
+    await open();
+    check("starts", await page.evaluate(() => !document.querySelector("#message")));
     if (mute) check("starts without a sound device", true, await page.evaluate(() => flash.audio.state));
     else check("sound runs", await until(() => flash.audio.state === "running" && flash.audio.currentTime > 0), await page.evaluate(() => flash.audio.state));
     await page.waitForTimeout(2500);

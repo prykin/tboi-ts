@@ -22,7 +22,9 @@
     window.addEventListener("load", () => {
         const player = window.RufflePlayer.newest().createPlayer();
         document.body.append(player);
-        player.ruffle().load({url: "/original/tboi.swf"});
+        // ?version=wotl or original shows an older release
+        const version = new URLSearchParams(location.search).get("version") ?? "eternal";
+        player.ruffle().load({url: version === "eternal" ? "/original/tboi.swf" : `/original/versions/tboi-${version}.swf`});
         window.player = player;
     });
 </script>

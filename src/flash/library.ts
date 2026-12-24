@@ -77,8 +77,15 @@ export const base = "assets/";
 /** Set by vite.config.ts. */
 declare const ASSETS_VERSION: string;
 
-export async function loadAssets(progress: (loaded: number, total: number) => void): Promise<Assets> {
-    const total = 53e6;
+/** The versions whose files are there, and how many bytes `loadAssets` has to load for each. */
+export async function versionsThere(): Promise<Record<string, number>> {
+    const r = await fetch(`${base}versions.json?${ASSETS_VERSION}`);
+    // the dev server answers with the page itself if there is no such file
+    if (!r.ok || !r.headers.get("content-type")?.includes("json")) throw new Error('There are no files of the game. Run "npm run extract" first.');
+    return r.json();
+}
+
+export async function loadAssets(version: string, total: number, progress: (loaded: number, total: number) => void): Promise<Assets> {
     let loaded = 0;
     const fetchBuffer = async (name: string): Promise<ArrayBuffer> => {
         const r = await fetch(`${base}${name}?${ASSETS_VERSION}`);
@@ -103,7 +110,7 @@ export async function loadAssets(progress: (loaded: number, total: number) => vo
         return all.buffer;
     };
     const json = async (name: string) => JSON.parse(new TextDecoder().decode(await fetchBuffer(name)));
-    const [library, meshes, geometry] = await Promise.all([json("library.json") as Promise<Library>, json("meshes.json"), fetchBuffer("meshes.bin")]);
+    const [library, meshes, geometry] = await Promise.all([json(`${version}/library.json`) as Promise<Library>, json(`${version}/meshes.json`), fetchBuffer("meshes.bin")]);
     const images = new Map<number, ImageBitmap>();
     await Promise.all(Object.entries(library.chars).map(async ([id, c]) => {
         if (c.t !== "image") return;

@@ -19,6 +19,13 @@ export const casts: [string, string][] = [
     ["$.current?.[\"h\" + $.index as `h${number}`]", "($.current as unknown as Page)?.[\"h\" + $.index as `h${number}`]"],
     ["$.pickupsToDrop?.pop?.();", "$.pickupsToDrop?.pop?.()!;"],
     ["$.reflectedShots?.pop?.()", "$.reflectedShots?.pop?.()!"],
+    // an older version gives nothing back
+    ["$.addEternalFly?.(thing);", "$.addEternalFly?.(thing)!;"],
+    // only in the older versions
+    ["$.other = ($.current as unknown as Page)?.h0;", "$.other = ($.current as unknown as Page)?.h0 as unknown as Picture;"],
+    ["$.other = ($.current as unknown as Page)?.[\"h\" + $.index as `h${number}`];", "$.other = ($.current as unknown as Page)?.[\"h\" + $.index as `h${number}`] as unknown as Picture;"],
+    ["if (thing?.kind == Kind.EnemyShot || thing?.kind == Kind.Gib) {", "if ((thing as Thing)?.kind == Kind.EnemyShot || (thing as Thing)?.kind == Kind.Gib) {"],
+    ["safe($.other).kind = Kind.GasCloud;", "(safe($.other) as Thing).kind = Kind.GasCloud;"],
     ["$.heartEnemies?.[$.current?.linked]", "$.heartEnemies?.[$.current?.linked as unknown as number]"],
 ];
 
@@ -51,8 +58,9 @@ export const exceptions: [string, string, string?][] = [
     // right, but the compiler can not know it
     ["if ($.current?.sprite?._currentframe == 1) {", "Right: playNextFrame has moved the playhead, the compiler does not know that.", "_currentframe == 5) { $.playNextFrame();"],
     ["if ($.current?.sprite?._currentframe == 1) {", "Right: playNextFrame has moved the playhead, the compiler does not know that.", "safe($.current).heightOffset = 0;"],
-    ["safe($.current?.linked).passesThroughEnemies = true;", "Right: the line above has set `linked`, the compiler does not know that.", "otherScope.other = safe($.current).linked = "],
-    ["safe(thing).isChampion = random(20) == 0;", "Right: the list holds numbers, and Flash calculates with true as with 1."],
+    ["if ($.current?.sprite?._currentframe == 1) {", "Right: playNextFrame has moved the playhead, the compiler does not know that.", "safe($.current).velocityX = safe($.current).velocityY = 0; safe($.current?.sprite)._y = 0;"],
+    ["safe($.current?.linked).passesThroughEnemies = true;", "Right: the line above has set `linked`, the compiler does not know that.", "safe($.current).linked = $.createThing("],
+    ["[thing?.enemyNumber] = safe(thing).isChampion = random(20) == 0;", "Right: the list holds numbers, and Flash calculates with true as with 1."],
     ["$.windowsVersion > 0", "Right: the version is a text such as \"6.1\", Flash compares it as a number."],
 ];
 
@@ -180,10 +188,10 @@ export const classes: Record<string, Class> = {
                 canBeEternal canSearchPath candleBurning challengeHeartsDropped chubListStarted cubeOfMeatSpawned daddyLonglegsSpawned
                 daggerSpawned deadCatSpawned didBibleKillMom doorsForcedOpen doorsOpened fightMusicEnded firedLaser hairballSpawned
                 hasBeenClear hasCreatedEffect hasDevilDoor hasDevilPower hasEmotionSound hasGurdy hasNoWay hasSpecialLayout hidesHats
-                holyWaterSpawned ignoresSpikes isAutoQuality isBabylonActive isBibleActive isBloodRaining isBrimstone isDeadSeaScrolls
+                holyWaterSpawned isAutoQuality isBabylonActive isBibleActive isBloodRaining isBrimstone isDeadSeaScrolls
                 isDevilRoom isDirectionKeyDown isErrorRoom isEternalBossDecided isEvenFrame isFifthFrame isGamekidActive isGuppy
                 isIsaacFight isItemPush isMomsBraActive isMouseDown isMovementBlocked isNextBombReady isPathClear isPoisonGasPending
-                isPolaroidNext isRepeatJump isRestoredRoom isRoomSetUp isRunning isSaleUsed isSatanHpRaised isSecondLokiCreated isSpaceDown
+                isPolaroidNext isRepeatJump isRestoredRoom isRoomBuilt isRoomSetUp isRunning takesFromShopPool isSaleUsed isSatanHpRaised isSecondLokiCreated isSpaceDown
                 isSpaceHandled isTenthFrame isThirdFrame isUpscaled isYellowHollow itemFromChest keepsPlayerInside littleChadSpawned
                 littleChubbySpawned miniBossRewardGiven monstroExtraStep mustClearTiles noHomingShots oneUpSpawned pacoo pauseKeyReleased
                 pausedByOverlay peeperSpawned pilll playerTookDamage playerWasHit playsWalkerVoice puddlesSlowPlayer relicSpawned
@@ -191,8 +199,8 @@ export const classes: Record<string, Class> = {
                 suppressEternal tmp18 unhurtInRoom usedExtraSearch usesFloorLook versusTextShown wasRunning wtfpsh`,
             "number[]": `
                 altChapterBosses altLayoutRanges cellsBetweenPits deadEnds frontier healthByKind itemCounts layoutRanges massByKind
-                neighborTiles nextFrontier orbitalIndices otherBlastedCells outlineStepByKind pickupsToDrop playerOnlyThings profileStarts
-                radii reflectedShots roomsToCharge sectionTimes solidTiles tileValues webCells`,
+                blockedNeighbors neighborTiles nextFrontier orbitalIndices otherBlastedCells outlineStepByKind pickupsToDrop playerOnlyThings profileStarts
+                radii reflectedShots roomsToCharge sectionTimes solidTiles tileValues unusedNeighborMarks webCells`,
             "number <- undefined": `
                 chargeStartFrame decoyTimer distance eternalHeartTimer familiarTearKind ignoredTile ignoredTileValue ladderTile laserTimer
                 lastChargeStart lastLadderTile lineStartTile mapMaxX ponyChargeTimer portableSlotTimer previousHeadX
@@ -201,7 +209,7 @@ export const classes: Record<string, Class> = {
             Thing: `
                 bottomDoor deathBoss dukeOfFlies fifth fourth harmfulPuddle lastOrbitalFly leftDoor lifestealBoss minimapTile missileTarget
                 momsHeart momsKnife peepBoss previousHead rightDoor satanBoss topDoor`,
-            Unset: "boss drawer gopill gro hops leg mhheart nomore pauseSnapshotClip shadowCanvas tgr2 tier",
+            Unset: "ahsut boss chestopenchestopen clevzc drawer gopill gro hops leg mhheart nomore pauseSnapshotClip shadowCanvas tgr2 tier",
             "Thing[]": `
                 chubSegments doors effects heartEnemies maskEnemies momParts regrowingTiles scolexSegments shootingFamiliars shootingFires
                 things`,
@@ -230,6 +238,7 @@ export const classes: Record<string, Class> = {
             "Thing <- false | number | undefined": "openingContainer",
             "[x: number, y: number, blastType?: boolean | number, poisonType?: number][]": "pendingExplosions",
             "boolean <- Thing | number | undefined": "flag",
+            "boolean <- number": "ignoresSpikes",
             "boolean | number | string": "pushedTile",
             "boolean[]": "shopGoodsLeft",
             "number <- boolean | undefined": "isFullHeartHit lowestItemCharge",
@@ -243,6 +252,7 @@ export const classes: Record<string, Class> = {
         extends: "MovieClip",
         members: [
             "[link: `n${number} ${number}`]: Picture",
+            "[bead: `n${number}`]: Picture",
         ],
         variables: {
             boolean: `
@@ -271,7 +281,7 @@ export const classes: Record<string, Class> = {
                 hpAtCharge hpCheckpoint hppp jumpSpeed laserLength laserSoundFrame lastActionFrame lastAttack lastChargeFrame 
                 lastFireHissFrame lastGroanFrame lastHazardHitFrame lastLaserFrame lastStaggerFrame lastWanderFrame launchFrame leapVelocity
                 limitCounter lingerTimer mass maxHp md modeStartFrame momPart nextBumpSoundFrame nuts pathTimer pickupGiverType
-                pocketPicture poisonDamage poisonDuration poisonTimer positionX positionY pushX pushY regenerationCount rejectedSpotCount
+                pocketPicture poisonDamage poisonTimer positionX positionY pushX pushY regenerationCount rejectedSpotCount
                 restsUntil retreatTimer rotn satanPhase savedX savedY sca segmentIndex segmentNumber shellPrize shotCharge slothExtraAttacks
                 slowKind slowTimer speedFactor splatColor splitLevel stompFrame stompNumber streamAimX streamAimY subtype targetRoom
                 teleportCharge tileAhead tileIndex tiletimer tiltOffsetX tintEndFrame touchImmuneUntil trinketEffect velocityX velocityY
@@ -281,7 +291,7 @@ export const classes: Record<string, Class> = {
                 variantSprite`,
             "number <- boolean": `
                 altState dealsContactDamage direction fire hasBumped hasFollower isBlueFly lastAction launchState meatLevel miniBossLevel
-                poisonType voiceStage wtf`,
+                poisonDuration poisonType voiceStage wtf`,
             "number <- undefined": `
                 aimX aimY championType cocoonTimer currentAction heightOffset page shotWindupTimer spinTimer summonTimer variant`,
             "boolean | number": "birdType extraLifeType fallsSlowly homing isEternal isFlying trinketFamiliar",
