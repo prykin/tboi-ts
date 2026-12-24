@@ -8,7 +8,7 @@ The game itself is not included. You need your own copy from [Steam](https://sto
 
 ## Running
 
-Requirements: Node 22.18 or newer, Docker (Colima is fine) for the extraction.
+Requirements: Node 22.18 or newer, Docker for the extraction.
 
 1. Put the main SWF of the game to `original/tboi.swf`.
 2. `npm install`
