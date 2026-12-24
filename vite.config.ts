@@ -3,13 +3,16 @@ import {existsSync, readFileSync} from "node:fs";
 import {defineConfig} from "vite";
 import type {Plugin} from "vite";
 
-/** LOOP_GUARD=1 npm run dev: stops scripts that would hang the page, so that the smoke test can report where it happened. */
+/**
+ * LOOP_GUARD=1 npm run dev: stops scripts that would hang the page, so that the smoke test can report where it happened. The limit is high because
+ * Wrath of the Lamb may need hundreds of attempts for a floor.
+ */
 const loopGuard: Plugin = {
     name: "loop-guard",
     enforce: "pre",
     transform(code, id) {
         if (!/\/src\/game\/\w+\/\w+\.ts/.test(id)) return;
-        const check = "(globalThis.loops = (globalThis.loops || 0) + 1) < 2e6 || (() => { throw new Error('endless loop'); })()";
+        const check = "(globalThis.loops = (globalThis.loops || 0) + 1) < 2e7 || (() => { throw new Error('endless loop'); })()";
         return code
             .replace(/while \((.*)\) \{$/gm, `while ((${check}) && ($1)) {`)
             .replace(/for \((?!const |let \w+ of|\$\.\w+ of)(.*?); (.*); (.*)\) \{$/gm, `for ($1; (${check}) && ($2); $3) {`);

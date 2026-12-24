@@ -189,14 +189,21 @@ export function script(run: () => void): void {
     step();
 }
 
+/** Goes on until Isaac stands in a room. */
+async function arrive(): Promise<void> {
+    for (let i = 0; i < 60 && (root()._currentframe !== 2 || !game()?.player); i++) await press(32, 3, 20);
+}
+
 export async function level(chapter: number, alternative = false): Promise<void> {
+    // a way to another floor that has begun comes to its end first, the first release never finds rooms for a floor 0
+    await arrive();
     script(() => {
         root().floorNumber = chapter - 1;
         // the Cathedral instead of Sheol
         root().heavenlyLight = alternative ? 2 : 0;
         game()?.startNextFloor(false);
     });
-    for (let i = 0; i < 60 && (root()._currentframe !== 2 || !game()?.player); i++) await press(32, 3, 20);
+    await arrive();
     step(40);
 }
 

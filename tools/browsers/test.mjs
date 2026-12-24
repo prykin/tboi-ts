@@ -1,5 +1,5 @@
 // Plays the real build in one browser engine: start by a click, keyboard, sound, saves, full screen and a tour with the bot.
-import {readFileSync, writeFileSync} from "node:fs";
+import {existsSync, readFileSync, writeFileSync} from "node:fs";
 import * as engines from "playwright";
 import {serve} from "./serve.mjs";
 
