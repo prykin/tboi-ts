@@ -1,7 +1,7 @@
 // Sound objects, StartSound tags and streaming timeline audio on top of WebAudio.
 import type {ClipNode} from "./display";
 import type {SoundDef} from "./library";
-import {assets, base} from "./library";
+import {assets, base, findExport} from "./library";
 import {toNumber} from "./avm1";
 
 let ctx: AudioContext | undefined;
@@ -181,12 +181,12 @@ export class Sound {
     constructor(_target?: any) {}
 
     attachSound(name: any): void {
-        const d = assets.library.chars[assets.library.exports[String(name)]];
+        const d = assets.library.chars[findExport(name)!];
         this.def = d?.t === "sound" ? d : undefined;
         if (!this.def) console.debug("attachSound: no sound", name);
         // the looped part of the music follows its intro without a gap
         const next = String(name).replace(/-0\.mp3$/, "-1.mp3");
-        const n = next !== name ? assets.library.chars[assets.library.exports[next]] : undefined;
+        const n = next !== name ? assets.library.chars[findExport(next)!] : undefined;
         if (ctx && n?.t === "sound") decode(n.file).catch(() => {});
     }
 

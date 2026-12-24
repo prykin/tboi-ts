@@ -64,6 +64,15 @@ export interface Assets {
 }
 
 export let assets: Assets;
+/** The exported characters by their names in lower case. */
+const exported = new Map<string, number>();
+
+/**
+ * The number of a character that scripts ask for by name. Flash does not tell upper and lower case apart here: the game plays "fart.mp3", and
+ * the sound is called "Fart.mp3".
+ */
+export const findExport = (name: unknown): number | undefined => exported.get(String(name).toLowerCase());
+
 export const base = "assets/";
 /** Set by vite.config.ts. */
 declare const ASSETS_VERSION: string;
@@ -102,6 +111,7 @@ export async function loadAssets(progress: (loaded: number, total: number) => vo
         images.set(Number(id), await createImageBitmap(blob, {premultiplyAlpha: "premultiply"}));
     }));
     for (const c of Object.values(library.chars)) if (c.t === "font") c.index = new Map(c.codes.map((x, i) => [x, i]));
+    for (const [name, id] of Object.entries(library.exports)) exported.set(name.toLowerCase(), id);
     return assets = {library, meshes, geometry: new Uint8Array(geometry), images};
 }
 

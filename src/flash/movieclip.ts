@@ -4,7 +4,7 @@ import {BitmapData} from "./bitmap";
 import type {ClipNode, Node} from "./display";
 import {BitmapNode, ClipNode as ClipNodeClass, rootNode, _root as root, createNode, scripts} from "./display";
 import {invert} from "./geom";
-import {assets} from "./library";
+import {findExport} from "./library";
 import {input} from "./input";
 import {stopStream} from "./sound";
 import {toNumber} from "./avm1";
@@ -174,7 +174,7 @@ export class MovieClip extends DisplayObject {
     }
 
     attachMovie(linkage: any, name: any, depth: any, init?: any): any {
-        const id = assets.library.exports[String(linkage)];
+        const id = findExport(linkage);
         const node = id === undefined ? undefined : createNode(id);
         if (!node) {
             console.warn("attachMovie: no symbol", linkage);
