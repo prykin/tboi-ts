@@ -398,6 +398,27 @@ async function controls() {
     const pace = {none: await speedAt(0.07), slight: await speedAt(0.14), half: await speedAt(0.5), almost: await speedAt(0.88), full: await speedAt(1)};
     await page.evaluate(() => pad.axes[0] = 0);
     check("the stick sets the speed", pace.none < 0.1 && pace.slight > 0.3 && pace.slight < 1 && pace.half > 2 && pace.half < pace.full * 0.7 && Math.abs(pace.full - pace.almost) < 0.3, pace);
+    // the full speed is the one of the character with his items, the same as with the keys
+    const keysAt = async () => {
+        await page.keyboard.down("KeyD");
+        const speed = await speedAt(0);
+        await page.keyboard.up("KeyD");
+        return speed;
+    };
+    const full = [];
+    for (const [character, belt] of [[0, 0], [1, 0], [2, 1]]) {
+        const old = await page.evaluate(([character, belt]) => {
+            const {_root} = flash.display, old = [_root.character, _root.room.itemCounts[28]];
+            [_root.character, _root.room.itemCounts[28]] = [character, belt];
+            return old;
+        }, [character, belt]);
+        full.push({character, belt, keys: await keysAt(), stick: await speedAt(1)});
+        await page.evaluate(old => {
+            pad.axes[0] = 0;
+            [flash.display._root.character, flash.display._root.room.itemCounts[28]] = old;
+        }, old);
+    }
+    check("the stick reaches the full speed of the character", full.every(f => Math.abs(f.keys - f.stick) < 0.3) && full[1].stick < full[0].stick - 0.5 && full[2].stick > full[0].stick + 1, full);
     // the window about something new: the room goes on below it, Start closes it and does not pause
     const room = await page.evaluate(() => {
         const {room: a, unlocks} = flash.display._root;
