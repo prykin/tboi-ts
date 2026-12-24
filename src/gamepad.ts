@@ -22,9 +22,9 @@ const SPACE = 32, SKIPS = 1000;
 const READ = 25;
 
 /** Where the stick begins to move Isaac, where it stops to do so, and from where on he walks as fast as he can. */
-const WALK = [0.25, 0.2], FULL = 0.85;
-/** Part of the full speed at the beginning. The game shows Isaac standing if he is slower. */
-const SLOWEST = 0.3;
+const WALK = [0.12, 0.08], FULL = 0.85;
+/** Part of the full speed at the beginning, half a pixel in a frame, and how slowly it grows then: 1 would be a straight line. */
+const SLOWEST = 0.06, CURVE = 1.6;
 
 /** Limits of the stick in the menus. */
 const MENU = [0.5, 0.35];
@@ -46,7 +46,8 @@ class Stick {
     }
 
     get speed(): number {
-        return Math.min(1, Math.max(0, (this.length - WALK[0]) / (FULL - WALK[0])) * (1 - SLOWEST) + SLOWEST);
+        const way = Math.min(1, Math.max(0, (this.length - WALK[0]) / (FULL - WALK[0])));
+        return way ** CURVE * (1 - SLOWEST) + SLOWEST;
     }
 
     private read(pad: Gamepad): [number, number] | undefined {

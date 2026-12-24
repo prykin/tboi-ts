@@ -27,7 +27,7 @@ A gamepad with the standard mapping works in the game, with the layout of *Repen
 
 | Gamepad | Game |
 | --- | --- |
-| Left stick, D-pad | move, in eight directions like the keyboard; the further the stick, the faster |
+| Left stick, D-pad | move, in eight directions like the keyboard; the further the stick, the faster, from half a pixel in a frame on |
 | Right stick, A B X Y | shoot |
 | LB / L1 | bomb |
 | LT / L2 | item |

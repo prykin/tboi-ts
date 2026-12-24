@@ -403,9 +403,9 @@ async function controls() {
         await until(n => flash.stats.frames > n + 14, frame);
         return page.evaluate(() => Math.round(Math.abs(flash.display._root.room.player.velocityX) * 100) / 100);
     };
-    const pace = {half: await speedAt(0.5), almost: await speedAt(0.88), full: await speedAt(1)};
+    const pace = {none: await speedAt(0.07), slight: await speedAt(0.14), half: await speedAt(0.5), almost: await speedAt(0.88), full: await speedAt(1)};
     await page.evaluate(() => pad.axes[0] = 0);
-    check("the stick sets the speed", pace.half > 2 && pace.half < pace.full * 0.7 && Math.abs(pace.full - pace.almost) < 0.3, pace);
+    check("the stick sets the speed", pace.none < 0.1 && pace.slight > 0.3 && pace.slight < 1 && pace.half > 2 && pace.half < pace.full * 0.7 && Math.abs(pace.full - pace.almost) < 0.3, pace);
     // the window about something new: the room goes on below it, Start closes it and does not pause
     const room = await page.evaluate(() => {
         const {room: a, unlocks} = flash.display._root;

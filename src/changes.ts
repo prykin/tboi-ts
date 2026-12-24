@@ -1,7 +1,7 @@
 // What this version does differently from the original game on purpose. `src/game` stays as it was generated, its scripts are wrapped here.
 import {random} from "./flash/avm1";
 import {_root, HIT, scripts} from "./flash/display";
-import type {ButtonNode, Node} from "./flash/display";
+import type {ButtonNode, ClipNode, Node} from "./flash/display";
 import {IDENTITY_CX, invert, mul} from "./flash/geom";
 import type {Cx, Mat} from "./flash/geom";
 import {assets, IDENTITY} from "./flash/library";
@@ -204,19 +204,45 @@ function lastShot(): void {
     });
 }
 
-/** The further the stick of a gamepad is moved, the faster Isaac walks. Keys and the cross of the gamepad mean full speed as before. */
+/** The speed below which the game shows Isaac standing, and the one from which on his legs move as fast as they can. */
+const STANDS = 2, STRIDES = 3;
+
+/**
+ * The further the stick of a gamepad is moved, the faster Isaac walks. Keys and the cross of the gamepad mean full speed as before. With the
+ * stick he can be so slow that the game would show him standing, then his legs move slowly too.
+ */
 function walkByStick(): void {
     const room = scripts.clips.get(6765)!;
     scripts.clips.set(6765, {
         ...room,
         1($: Room) {
             room[1]($);
-            const {readDirectionKeys, startPonyCharge} = $;
+            const {readDirectionKeys, startPonyCharge, getVectorLength, updatePlayer} = $;
+            let byStick = false, legs = 0;
+            const held = new Set<ClipNode>();
             $.readDirectionKeys = function (shoot: boolean) {
                 readDirectionKeys(shoot);
-                if (shoot || walk.speed === 1 || heldBy("keyboard", _root.saveFile?.data?.left ? [37, 38, 39, 40] : [65, 68, 81, 83, 87, 90])) return;
+                if (shoot) return;
+                byStick = walk.speed < 1 && ($.vectorX !== 0 || $.vectorY !== 0)
+                    && !heldBy("keyboard", _root.saveFile?.data?.left ? [37, 38, 39, 40] : [65, 68, 81, 83, 87, 90]);
+                if (!byStick) return;
                 $.vectorX *= walk.speed;
                 $.vectorY *= walk.speed;
+            };
+            $.getVectorLength = function (x: number, y: number) {
+                const length = getVectorLength(x, y);
+                return byStick && length < STANDS && x === $.player?.velocityX && y === $.player.velocityY ? STANDS : length;
+            };
+            $.updatePlayer = function () {
+                updatePlayer();
+                legs = byStick ? legs % 1 + Math.min(1, getVectorLength($.player.velocityX, $.player.velocityY) / STRIDES) : 1;
+                for (const n of held) n.playing = true;
+                held.clear();
+                if (legs >= 1) return;
+                for (const n of ($.player?.sprite?.body?.sprite?.__ as ClipNode | undefined)?.children ?? []) if ((n as ClipNode).playing) {
+                    (n as ClipNode).playing = false;
+                    held.add(n as ClipNode);
+                }
             };
             // a charge on the pony goes with the direction only
             $.startPonyCharge = function (shoot?: boolean) {
