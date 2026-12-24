@@ -50,6 +50,9 @@ function mesh(key: string, layers: Layer[], tol?: number): void {
 type Any = any;
 const chars: Record<string, Any> = {};
 const exports: Record<string, number> = {};
+/** Clips with a sound of their own that runs along with the pictures. It has no name in the movie, so these are ours, see tools/names/clips.ts. */
+const FILMS: Record<number, string> = {7317: "film_logos", 7563: "film_intro", 7678: "film_epilogue"};
+[7706, 7712, 7717, 7720, 7727, 7738, 7741, 7745, 7749, 7758, 7777, 7790].forEach((id, i) => FILMS[id] = `film_ending_${i + 1}`);
 const actions = {frames: {} as Record<string, Record<number, string[]>>, buttons: {} as Record<string, {cond: Any; code: string}[]>};
 const stage = {width: 0, height: 0, fps: 30, background: [255, 255, 255, 255]};
 const morphRatios = new Map<number, Set<number>>();
@@ -150,7 +153,7 @@ class Timeline {
         const d: Any = {t: "sprite", n: this.frames.length, f: this.frames};
         if (Object.keys(this.labels).length) d.l = this.labels;
         if (this.stream.length) {
-            const file = `stream_${this.id}.mp3`;
+            const file = `${FILMS[this.id] ?? `stream_${this.id}`}.mp3`;
             writeFileSync(`${out}sounds/${file}`, Buffer.concat(this.stream));
             d.stream = {file, start: this.streamStart};
         }
