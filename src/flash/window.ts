@@ -44,11 +44,10 @@ export function onClose(f: () => void): void {
     closed = f;
 }
 
-/** Browsers close a tab only if a link or a script has opened it. In other ones the page stays and has to say that the game is over. */
+/** The page decides what comes after the game, see main.ts. */
 export function closeWindow(): void {
     setFullScreen(false);
     closed?.();
-    window.close();
 }
 
 /** The game goes back to its window when it hears that it lost the focus; it ignores that for the first seconds, so this may be true for long. */

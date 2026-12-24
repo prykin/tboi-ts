@@ -94,14 +94,12 @@ async function main(): Promise<void> {
     };
     watchOtherDevices();
     control.fade = fade;
+    // Exit Game leads back to the page with the choice, without what the address says about the version
     onClose(() => {
         control.paused = control.over = true;
         void audio.suspend();
         canvas.hidden = true;
-        message.textContent = "The game is saved, you can close this tab. Click to play again";
-        document.body.append(message);
-        // not the second click of a double click on the button of the game
-        setTimeout(() => window.addEventListener("pointerdown", () => location.reload()), 500);
+        location.replace(location.pathname);
     });
     play(canvas, audio);
     setInterval(() => fps.textContent = control.paused ? "" : `${Math.round(stats.fps)} fps, logic ${Math.round(stats.ticks)}`, 500);

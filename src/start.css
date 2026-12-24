@@ -36,15 +36,16 @@
     width: 100%;
 }
 
-.start .release:hover, .start .release:focus {
+/* the one under the mouse, or with .keys the one chosen with the keyboard or the gamepad */
+.start:not(.keys) .release:hover, .start.keys .release:focus {
     transform: scale(1.07);
 }
 
-.start .release:focus-visible {
+.start.keys .release:focus {
     filter: drop-shadow(0 0 1.2vh #fff6df);
 }
 
-.start .release:active {
+.start .release.release:active {
     transform: scale(1);
 }
 
@@ -67,7 +68,7 @@
     outline: none;
 }
 
-.start .switch:focus-visible {
+.start.keys .switch:focus {
     outline: 2px solid var(--blood);
     outline-offset: 5px;
 }

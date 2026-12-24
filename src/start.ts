@@ -88,31 +88,46 @@ export function choose(releases: Release[]): Promise<Release> {
         ribbon.rel = "noopener";
         page.append(ribbon);
 
+        // Nothing is chosen until the first key or button of the gamepad, which only shows where the choice is: at the version that was played
+        // last. The mouse takes it away again, so there are never two large logos.
+        let at = releases.findIndex(r => r.id === last.version);
+        if (at < 0) at = releases.length - 1;
+        const isShown = () => page.classList.contains("keys");
         const move = (way: number) => {
-            const at = all.indexOf(document.activeElement as HTMLButtonElement);
-            all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + way))].focus();
+            if (isShown()) at = Math.min(all.length - 1, Math.max(0, at + way));
+            page.classList.add("keys");
+            all[at].focus();
         };
+        page.addEventListener("focusin", e => {
+            const now = all.indexOf(e.target as HTMLButtonElement);
+            if (now >= 0) at = now;
+        });
+        page.addEventListener("mousemove", e => {
+            if (!isShown() || !e.movementX && !e.movementY) return;
+            page.classList.remove("keys");
+            all[at].blur();
+        });
         const keys = (e: KeyboardEvent) => {
-            const way = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-            if (!way) return;
-            e.preventDefault();
-            move(way);
+            const way = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0, isOk = e.key === "Enter" || e.key === " ";
+            if (e.key === "Tab") page.classList.add("keys");
+            // a key that is still down from the game before does nothing
+            if (way || isOk && (e.repeat || !isShown())) {
+                e.preventDefault();
+                if (!e.repeat || way) move(way);
+            }
         };
         window.addEventListener("keydown", keys);
 
-        // a button that is still down from the game before does nothing
         let before = readPads(), frame = 0;
         const poll = () => {
             frame = requestAnimationFrame(poll);
             const now = readPads(), {way, ok} = before;
             before = now;
             if (now.way && now.way !== way) move(now.way);
-            if (now.ok && !ok) (document.activeElement as HTMLElement | null)?.click();
+            if (now.ok && !ok) isShown() ? all[at].click() : move(0);
         };
         frame = requestAnimationFrame(poll);
 
         document.body.append(page);
-        // the one that was played last, so that Enter is enough
-        (all[releases.findIndex(r => r.id === last.version)] ?? all[releases.length - 1]).focus({focusVisible: false} as FocusOptions);
     });
 }

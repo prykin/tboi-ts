@@ -162,8 +162,7 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
 ## Known differences
 
 - Steam achievements have no effect.
-- Exit Game closes the tab, but browsers allow that only if a link or a script has opened it. In other tabs the game stops, says that the tab
-  can be closed, and starts again with a click.
+- Exit Game leads back to the page with the choice of the version.
 - The game always starts in the window, even if the tab was closed in full screen.
 - Random turns the characters around once before the fade. The original turns only as far as needed, not at all for the character in front.
   It starts a game with Isaac while nobody else is unlocked. In the original it does nothing then and blocks the arrow keys.
