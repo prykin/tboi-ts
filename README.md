@@ -1,8 +1,9 @@
 # The Binding of Isaac (Flash) in TypeScript
 
-A port of the original 2011 game (ActionScript 2.0, SWF 8, with *Wrath of the Lamb*) that runs in the browser on WebGL2.
-The game code is converted from the bytecode of the SWF, and `src/flash` reproduces the parts of the Flash player it relies on:
-timelines, the display list, the action queue, AVM1 semantics, filters, `BitmapData`, sound.
+A port of the original 2011 game (ActionScript 2.0, SWF 8) that runs in the browser on WebGL2, in three versions: the first release,
+*Wrath of the Lamb* 1.48 and the *Eternal Edition* 1.666. The code of each is converted from the bytecode of its own SWF, and `src/flash`
+reproduces the parts of the Flash player they rely on: timelines, the display list, the action queue, AVM1 semantics, filters, `BitmapData`,
+sound.
 
 The game itself is not included. You need your own copy from [Steam](https://store.steampowered.com/app/113200/The_Binding_of_Isaac/).
 
@@ -10,14 +11,22 @@ The game itself is not included. You need your own copy from [Steam](https://sto
 
 Requirements: Node 22.18 or newer, Docker for the extraction.
 
-1. Put the main SWF of the game to `original/tboi.swf`.
+1. Put the main SWF of the game to `original/tboi.swf`. Steam has the *Eternal Edition*. The older versions are optional:
+   `original/versions/tboi-wotl.swf` and `original/versions/tboi-original.swf`.
 2. `npm install`
 3. `npm run extract` builds the FFDec image and writes the assets to `public/assets`.
 4. `npm run dev` and open http://localhost:5173.
 
-`npm run build` makes a static version in `dist`: 100 MB, half of it is loaded before the game starts. Any web server can deliver it, also
-from a subfolder, but over HTTPS, because browsers may keep the gamepad from other pages. Everything in `dist/assets` may be cached for long,
-the names or addresses of the files that can differ between two versions contain a hash. `index.html` should not be cached.
+The first page has a logo for each version that was extracted. A click on it starts the game, the arrow keys with Enter and a gamepad work too.
+The two switches below repair mistakes of the original, see [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md): *Fix bugs* those that are only seen or heard,
+*Fix the questionable ones too* those that change how the game plays. Without them the game does what the SWF does. The page remembers the
+choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with `&fixBugs` and
+`&questionableFixes` for the switches.
+
+`npm run build` makes a static version in `dist`: 120 MB, less than 50 of them are loaded before a version starts. Any web server can
+deliver it, also from a subfolder, but over HTTPS, because browsers may keep the gamepad from other pages. Everything in `dist/assets` may
+be cached for long, the names or addresses of the files that can differ between two versions contain a hash. `index.html` should not be
+cached.
 
 Controls are the original ones: WASD to move, arrows to shoot, E for a bomb, Space for an item, Q for a card or pill, P or Esc for pause. F
 switches full screen in the menu and in a pause, the cursor disappears there after two seconds without a movement. The corner of the page
@@ -43,23 +52,28 @@ full screen too.
 
 ### Saves
 
-The Steam version keeps its progress in a Flash shared object and in `serial.txt`. Here both are entries of the browser's `localStorage`
-(no cookies): `tboi:so:/so` and `tboi:file:serial.txt`. They belong to the browser and to the address of the page, so another port or
-another browser starts from zero, and clearing the site data deletes them. As in the original, a game without a shared object takes the
-progress from `serial.txt`.
+The Steam version keeps its progress in a Flash shared object and in `serial.txt`. Here both are entries of the browser's `localStorage` (no
+cookies): `tboi:so:/so` and `tboi:file:serial.txt`. Each version has its own, because they know other items and endings: the names of *Wrath
+of the Lamb* begin with `tboi-wotl:`, those of the first release with `tboi-original:`. They belong to the browser and to the address of the
+page, so another port or another browser starts from zero, and clearing the site data deletes them. As in the original, a game without a
+shared object takes the progress from `serial.txt`.
 
 ## How it works
 
 | Step | Command | Result |
 | --- | --- | --- |
-| Dump the SWF with [FFDec](https://github.com/jindrapetrik/jpexs-decompiler) in Docker | `npm run ffdec:xml`, `npm run ffdec:media` | `extracted/` |
+| Dump each SWF with [FFDec](https://github.com/jindrapetrik/jpexs-decompiler) in Docker | `npm run ffdec:versions` | `extracted/<version>/` |
 | Build runtime assets | `npm run assets` | `public/assets/`: timelines, triangulated shapes, PNG, MP3. Restart the dev server afterwards |
-| Convert the bytecode | `npm run convert` | `src/game/*.ts` |
-| Check the converted code against the bytecode | `npm run verify` | a report, must end with 0 mismatches |
+| Convert the bytecode, needs the SWF of all versions | `npm run convert` | `src/game/<version>/*.ts` and what they share: `types.ts`, `values.ts`, `names.ts` |
+| Check the converted code against the bytecode | `npm run verify` | a report for each version, must end with 0 mismatches |
 
+- **Versions.** Each has its own generated code, so none has to ask which one it is, and `npm run verify` compares each with its own SWF. The
+  names, types and repairs, the player and everything the port changes are the same for all of them (`src/versions.ts`). Shapes, pictures
+  and sounds that several versions have are stored once.
 - **Shapes** are triangulated once instead of being exported to SVG. The game has thousands of small vector frames, and drawing them as
   triangles with multisampling gives the same edges as Flash without rasterizing SVG at runtime. Bitmaps are PNG, sounds are the original
-  MP3 data in files with the names that the game has for them.
+  MP3 data in files with the names that the game has for them. The versions have the same recordings in different quality, all of them use the
+  best one: the music comes from the first release with 128 kbit/s if its SWF is there, the later ones have it with less.
 - **Code** is generated from the bytecode and not from the `.as` files of FFDec, because the latter are wrong in several places.
   `npm run verify` runs the bytecode and the TypeScript symbolically along the same paths, which are steered towards every branch, and
   compares every side effect.
@@ -68,9 +82,9 @@ progress from `serial.txt`.
   [Names](#names).
 - **Types** come from the same dictionary. They are only annotations, the check removes them, and everything passes `strict`. See
   [Types](#types).
-- **Mistakes of the original** stay in the code, with a note `BUG OF THE ORIGINAL` that tells the cause and the effect. All of them are listed
-  in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md). Two settings in `src/settings.ts` repair them: `fixBugs` those that
-  only change what is seen or heard, `questionableFixes` those that change how the game plays. Both are off and have no switch in the game yet.
+- **Mistakes of the original** stay in the code, with a note `BUG OF THE ORIGINAL` that tells the cause and the effect. All of them are
+  listed in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md) with the versions that have them. Two settings in `src/settings.ts`, the switches of the
+  first page, repair them: `fixBugs` those that only change what is seen or heard, `questionableFixes` those that change how the game plays.
   The repaired and the original variant are side by side in the code, `npm run verify` compares the original one with the bytecode.
 - **Frames.** The logic runs at the 30 frames per second of the original, the picture at the rate of the display. Between two frames of the
   logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
@@ -89,9 +103,9 @@ progress from `serial.txt`.
   played sounds are kept decoded.
 - When the game cuts to black, the last picture goes dark in a shader and the new one comes up on an eased curve in the same time.
 - **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
-  is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The game moves
-  objects before it reads the keys, which costs another frame; `src/lead.ts` hides that by showing Isaac where the next frame will put him.
-  `(await import("/tools/latency.ts")).measure()` in the console of the dev server measures the result.
+  is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The *Eternal
+  Edition* moves objects before it reads the keys, which costs another frame; `src/lead.ts` hides that by showing Isaac where the next frame
+  will put him. `(await import("/tools/latency.ts")).measure()` in the console of the dev server measures the result.
 - **Window.** The game runs with `allowscale=false` and picks its own scale for each window size and display mode. `src/flash/window.ts`
   keeps that size and shows it as large as the page allows.
 
@@ -104,11 +118,12 @@ progress from `serial.txt`.
 | `tools/names/values.ts` | numbers with a meaning (`Kind.Monstro`, `Item.D20`) and the variables that hold them |
 | `tools/names/clips.ts` | what the clips in `src/game/clips.ts` are |
 | `tools/names/types.ts` | types of the variables; those of the functions are in `functions.ts` |
-| `tools/names/bugs.ts` | mistakes of the original: where, why, what they lead to, and the repair or the reason why there is none |
+| `tools/names/bugs.ts` | mistakes of the original: where, in which versions, why, what they lead to, and the repair or the reason why there is none |
 
 To change a name, edit the dictionary, then `npm run convert` and `npm run verify`. Both complain about names that collide or are not used, and
 the check also finds old names in the code around the generated one (`src/*.ts`, `src/flash`, the bot and the tests), which does not follow by
-itself. `src/game/names.ts` tells the player how the clips are called that the movie places on its own.
+itself. The names are the same in all versions; a function that does something else in one of them can have another comment there (`in`).
+`src/game/names.ts` tells the player how the clips are called that the movie places on its own.
 
 A name has to be proved by the code, by a text or by a picture of the game. What has several meanings, none at all, or is a typing error of
 the original keeps its old name. Many functions share the same scratch variables, whatever they need them for: `tmp1`, `aux1`, `vectorX`,
@@ -131,11 +146,14 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
 ## Checking against the original
 
 - http://localhost:5173/tools/progress/ adds two characters and five items to the progress of the browser and opens the game.
-- http://localhost:5173/tools/oracle/ runs the original SWF in [Ruffle](https://ruffle.rs) for a side-by-side comparison.
-- `tools/repairs.ts` tries every repair that can be seen without a setting, with the wrong and with the right one:
-  `(await import("/tools/repairs.ts")).repairs()` in the console of http://test.localhost:5173/?nowait&paused gives a list where each `ok` has to
-  be true.
-- `tools/bot.ts` is a smoke test for the browser console of the dev server, faster than real time and with repeatable random numbers:
+- http://localhost:5173/tools/oracle/ runs the original SWF in [Ruffle](https://ruffle.rs) for a side-by-side comparison,
+  with `?version=wotl` or `original` an older one.
+- `npm run repairs` tries every repair that can be seen in the running game, without a setting, with the wrong and with the right one, in
+  all versions at the same time. It needs the Docker image of `npm run browsers:build` and takes less than a minute. `ALL=1` prints the
+  values of each check. In a browser it is `(await import("/tools/repairs.ts")).repairs()` in the console of
+  http://test.localhost:5173/?version=eternal&nowait&paused, each `ok` has to be true. The checks themselves are in `tools/repairs`.
+- `tools/bot.ts` is a smoke test for the browser console of the dev server, faster than real time and with repeatable random numbers. Open it with
+  `?version=…&nowait&paused`:
 
   ```js
   const bot = await import("/tools/bot.ts");
@@ -149,20 +167,23 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   items), `bot.doors(8)` walks through doors and checks the pace and that Isaac stays under the lintels. They look at each picture of a made
   up display and report figures whose parts do not stay together or that are not on the way between the last frames of the logic.
   `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
+  `bot.walk()` measures how evenly Isaac walks.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.
 
   `bot.trace([[1, false], [2, true]])` plays the same game every time, here chapter 1 and the alternative chapter 2, and returns a checksum of
   everything on the screen for each room. Two versions of the code that are meant to do the same have to give the same list. It deletes the
-  saves, so it runs only on http://test.localhost:5173/?nowait&paused and has to be the first thing there.
+  saves, so it runs only on http://test.localhost:5173/?version=eternal&nowait&paused (or another version) and has to be the first thing there.
 
   `LOOP_GUARD=1 npm run dev` turns endless loops in the game code into errors, otherwise they hang the page.
-- `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: start by a click, sound, saves, full screen, cursor, the
-  bot, Exit Game. Screenshots are written to `extracted/browsers`. `QUICK=1 npm run browsers` leaves out the long walks of the bot.
+- `npm run browsers` plays the build in Chromium, Firefox and WebKit inside Docker: the first page, sound, saves, full screen, cursor, the
+  bot in each version, Exit Game. Screenshots are written to `extracted/browsers`. `QUICK=1 npm run browsers` leaves out the long walks of
+  the bot.
 
 ## Known differences
 
 - Steam achievements have no effect.
 - Exit Game leads back to the page with the choice of the version.
+- Esc also ends the pause. In the original it asks there whether to leave the game.
 - The game always starts in the window, even if the tab was closed in full screen.
 - Random turns the characters around once before the fade. The original turns only as far as needed, not at all for the character in front.
   It starts a game with Isaac while nobody else is unlocked. In the original it does nothing then and blocks the arrow keys.
@@ -181,4 +202,4 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   large window. The game does the same when it runs outside of its Steam shell. On the graphics card they are as large as the screen needs.
 - `_quality` is stored but does not change the rendering, it is always antialiased. Detail, Fullscreen Resolutions and
   Window Size in the options are grey for that reason and can not be changed: the page always draws in the resolution of the screen.
-- Browsers do not play sound before the first click or key press, so the game waits for it.
+- Browsers do not play sound before the first click or key press. The choice of a version is one, otherwise the game waits for it.
