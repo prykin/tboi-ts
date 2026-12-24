@@ -1,5 +1,5 @@
-// Shows in the running game what `settings.fixBugs` changes: every repair of tools/names/bugs.ts that can be seen is tried without and with the
-// setting. In the console of the dev server, opened with ?nowait&paused: (await import("/tools/repairs.ts")).repairs()
+// Shows in the running game what `fixBugs` and `questionableFixes` of src/settings.ts change: every repair of tools/names/bugs.ts that can be seen
+// is tried without a setting, with the one that is not its own, which must not change anything, and with its own. In the console of the dev server, opened with ?nowait&paused: (await import("/tools/repairs.ts")).repairs()
 // It turns the game upside down: reload the page before anything else is tried.
 import type * as Display from "../src/flash/display";
 import type {Room, Thing} from "../src/game/types";
@@ -61,6 +61,7 @@ function wait(frames: number, x: number, y: number, each: () => void): void {
 
 interface Check {
     name: string;
+    setting: keyof typeof settings;
     measure: () => unknown;
     original: (v: any) => boolean;
     repaired: (v: any) => boolean;
@@ -68,6 +69,7 @@ interface Check {
 
 const checks: Check[] = [{
     name: "Mom, champion 23: monsters of the first list",
+    setting: "questionableFixes",
     measure: async () => {
         const kinds = new Set<number>();
         await level(6);
@@ -87,6 +89,7 @@ const checks: Check[] = [{
     original: v => v === 0, repaired: v => v > 0,
 }, {
     name: "Monstro, champion 23: extra step in frame 4",
+    setting: "fixBugs",
     measure: async () => {
         await level(1);
         clear();
@@ -104,6 +107,7 @@ const checks: Check[] = [{
     original: v => v === 1, repaired: v => v === 0,
 }, {
     name: "bosses of the group of Gemini on the alternative floor 3",
+    setting: "questionableFixes",
     measure: async () => {
         await level(3, true);
         root().altFloorOffset = 20;
@@ -118,6 +122,7 @@ const checks: Check[] = [{
     original: v => v === 0, repaired: v => v > 0,
 }, {
     name: "second boss room below the first one",
+    setting: "questionableFixes",
     measure: async () => {
         let below = 0;
         for (let i = 0; i < 40; i++) {
@@ -132,6 +137,7 @@ const checks: Check[] = [{
     original: v => v === 0, repaired: v => v > 0,
 }, {
     name: "free lines from a closed tile: wall, walk, shot",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         clear();
@@ -153,6 +159,7 @@ const checks: Check[] = [{
     original: v => `${v}` === "false,-1,-1", repaired: v => `${v}` === "true,1,1",
 }, {
     name: "speed of the smallest parts of Envy",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         clear();
@@ -164,6 +171,7 @@ const checks: Check[] = [{
     original: v => v > 5, repaired: v => v > 2 && v < 5,
 }, {
     name: "Mom's Heart laughs at a wounded Isaac",
+    setting: "fixBugs",
     measure: async () => {
         await level(1);
         clear();
@@ -181,6 +189,7 @@ const checks: Check[] = [{
     original: v => v === "", repaired: v => v === "Mom_Vox_Filtered_EvilLaugh.mp",
 }, {
     name: "clotties that leave the monster 17 behind, of 40",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         let left = 0;
@@ -197,6 +206,7 @@ const checks: Check[] = [{
     original: v => v === 0, repaired: v => v > 8 && v < 32,
 }, {
     name: "shots of a full-grown boil near Isaac in 30 seconds",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         clear();
@@ -209,6 +219,7 @@ const checks: Check[] = [{
     original: v => v > 0, repaired: v => v > 90,
 }, {
     name: "trail of an eternal charger in frame 9",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         clear();
@@ -227,6 +238,7 @@ const checks: Check[] = [{
     original: v => v > 0, repaired: v => v === 0,
 }, {
     name: "music of the angel room",
+    setting: "fixBugs",
     measure: async () => {
         await level(2);
         root().hasAngelRoom = true;
@@ -248,6 +260,7 @@ const checks: Check[] = [{
     original: v => v === "m14-0.mp3", repaired: v => v === "m25-0.mp3",
 }, {
     name: "way of a pushed trinket in 20 frames",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         clear();
@@ -261,6 +274,7 @@ const checks: Check[] = [{
     original: v => v < 40, repaired: v => v > 80,
 }, {
     name: "range that Cain loses",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         const range = (character: Character) => {
@@ -277,6 +291,7 @@ const checks: Check[] = [{
     original: v => v === 10, repaired: v => v === 5,
 }, {
     name: "the same book twice in a row, of 200",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         const {currentRoom, libraryRoom} = root();
@@ -294,6 +309,7 @@ const checks: Check[] = [{
     original: v => v[0] > 0 && v[1] === 0, repaired: v => v[0] === 0 && v[1] === 0,
 }, {
     name: "Lil Chubby unlocked: items in the pool",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         const {unlocks} = root();
@@ -311,6 +327,7 @@ const checks: Check[] = [{
     original: v => v === "LokisHorns", repaired: v => v === "LilChubby",
 }, {
     name: "gibs of a hive without a vertical speed",
+    setting: "fixBugs",
     measure: async () => {
         await level(1);
         let broken = 0, all = 0;
@@ -334,6 +351,7 @@ const checks: Check[] = [{
     original: v => v[0] > 0, repaired: v => v[0] === 0 && v[1] > 0,
 }, {
     name: "The Fallen: health of the two parts",
+    setting: "questionableFixes",
     measure: async () => {
         await level(3);
         clear();
@@ -346,6 +364,7 @@ const checks: Check[] = [{
     original: v => /0\.5/.test(v), repaired: v => v === "1,1",
 }, {
     name: "darkness of 100 after a hitch of 1.5 seconds",
+    setting: "fixBugs",
     measure: () => {
         let left = 0;
         script(() => {
@@ -361,6 +380,7 @@ const checks: Check[] = [{
     original: v => v <= 0, repaired: v => v === 85,
 }, {
     name: "each of six options, of 6000",
+    setting: "fixBugs",
     measure: async () => {
         await level(1);
         const hits = [0, 0, 0, 0, 0, 0, 0];
@@ -376,6 +396,7 @@ const checks: Check[] = [{
     original: v => v[5] === 0, repaired: v => v[6] === 0 && v.slice(0, 6).every((n: number) => n > 850 && n < 1150),
 }, {
     name: "places that a baby gives up far from Isaac, of 20",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         let given = 0;
@@ -401,6 +422,7 @@ const checks: Check[] = [{
     original: v => v === 20, repaired: v => v === 0,
 }, {
     name: "largest speed that a hopper notices",
+    setting: "questionableFixes",
     measure: async () => {
         await level(1);
         clear();
@@ -412,6 +434,7 @@ const checks: Check[] = [{
     original: v => v <= 0.001, repaired: v => v > 0.75,
 }, {
     name: "strength of a strong tear for the tile above it",
+    setting: "fixBugs",
     measure: async () => {
         await level(1);
         clear();
@@ -431,6 +454,7 @@ const checks: Check[] = [{
     original: v => v === "true,true,true,true,", repaired: v => v === "true,true,true,true,true",
 }, {
     name: "direction of a rock that a shot of an embryo breaks",
+    setting: "fixBugs",
     measure: async () => {
         await level(1);
         clear();
@@ -447,6 +471,7 @@ const checks: Check[] = [{
     original: v => v === "false", repaired: v => v === "true",
 }, {
     name: "finished neighbours that are left after a frame",
+    setting: "fixBugs",
     measure: async () => {
         await level(1);
         clear();
@@ -458,14 +483,18 @@ const checks: Check[] = [{
     original: v => v > 0, repaired: v => v === 0,
 }];
 
-/** Every check with the values without and with the setting; `ok` tells whether both are what the dictionary says. */
-export async function repairs(only = "", notes?: (list: unknown[]) => void): Promise<{ok: boolean; name: string; original: unknown; repaired: unknown}[]> {
-    const list: {ok: boolean; name: string; original: unknown; repaired: unknown}[] = [], before = settings.fixBugs;
+interface Result { ok: boolean; name: string; setting: string; original: unknown; other: unknown; repaired: unknown }
+
+/** Every check with the values without a setting, with the wrong and with the right one; `ok` tells whether all are what the dictionary says. */
+export async function repairs(only = "", notes?: (list: Result[]) => void): Promise<Result[]> {
+    const list: Result[] = [], before = {...settings};
+    const set = (fixBugs: boolean, questionableFixes: boolean) => Object.assign(settings, {fixBugs, questionableFixes});
     await start(1);
     try {
         for (const c of checks) if (c.name.includes(only)) {
-            const values: unknown[] = [];
-            for (settings.fixBugs of [false, true]) {
+            const values: unknown[] = [], isVisible = c.setting === "fixBugs";
+            for (const [mine, other] of [[false, false], [false, true], [true, false]]) {
+                set(isVisible ? mine : other, isVisible ? other : mine);
                 try {
                     values.push(await c.measure());
                 } catch (e) {
@@ -474,14 +503,14 @@ export async function repairs(only = "", notes?: (list: unknown[]) => void): Pro
             }
             let ok = false;
             try {
-                ok = c.original(values[0]) && c.repaired(values[1]) && String(values[0]) !== String(values[1]);
+                ok = c.original(values[0]) && c.original(values[1]) && c.repaired(values[2]) && String(values[0]) !== String(values[2]);
             } catch { /* a value of another type */ }
-            list.push({ok, name: c.name, original: values[0], repaired: values[1]});
+            list.push({ok, name: c.name, setting: c.setting, original: values[0], other: values[1], repaired: values[2]});
             notes?.(list);
         }
     } finally {
-        settings.fixBugs = before;
+        Object.assign(settings, before);
     }
-    if (errors.length) list.push({ok: false, name: "errors", original: errors.length, repaired: errors[0]});
+    if (errors.length) list.push({ok: false, name: "errors", setting: "", original: errors.length, other: undefined, repaired: errors[0]});
     return list;
 }

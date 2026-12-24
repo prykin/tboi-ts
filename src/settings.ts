@@ -1,8 +1,14 @@
-/** Settings of the port. Nothing shows them yet, a switch for them comes later. */
+/**
+ * Settings of the port. Nothing shows them yet, a switch for them comes later. The game reads them wherever they count, so they can change at
+ * any time. With all of them off the game does exactly what the SWF does, mistakes included. ORIGINAL-BUGS.md lists the mistakes and tells which
+ * setting repairs which of them.
+ */
 export const settings = {
-    /**
-     * Repairs the mistakes of the original game that ORIGINAL-BUGS.md lists. The game reads it wherever such a mistake is, so it can change at
-     * any time. False: the game does exactly what the SWF does, mistakes included.
-     */
+    /** Repairs the mistakes of the original that only change what is seen or heard, or nothing that anybody would notice. */
     fixBugs: false,
+    /**
+     * Repairs the mistakes of the original that change how the game plays: who comes and how he moves and attacks, which items there are, what
+     * a character can do, how a floor is laid out. The code tells what was meant, but the game was never played that way.
+     */
+    questionableFixes: false,
 };

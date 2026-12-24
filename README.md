@@ -69,8 +69,9 @@ progress from `serial.txt`.
 - **Types** come from the same dictionary. They are only annotations, the check removes them, and everything passes `strict`. See
   [Types](#types).
 - **Mistakes of the original** stay in the code, with a note `BUG OF THE ORIGINAL` that tells the cause and the effect. All of them are listed
-  in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md). `fixBugs` in `src/settings.ts` repairs them, it is off and has no switch in the game yet. The
-  repaired and the original variant are side by side in the code, `npm run verify` compares the original one with the bytecode.
+  in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md). Two settings in `src/settings.ts` repair them: `fixBugs` those that
+  only change what is seen or heard, `questionableFixes` those that change how the game plays. Both are off and have no switch in the game yet.
+  The repaired and the original variant are side by side in the code, `npm run verify` compares the original one with the bytecode.
 - **Frames.** The logic runs at the 30 frames per second of the original, the picture at the rate of the display. Between two frames of the
   logic the renderer moves everything from where the last picture had it to its new place; jumps, flashes and frame-by-frame drawings stay
   sharp. Only the picture knows about this, scripts see the same positions as in Flash. Safari draws every page at 60 pictures per second
@@ -131,7 +132,7 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
 
 - http://localhost:5173/tools/progress/ adds two characters and five items to the progress of the browser and opens the game.
 - http://localhost:5173/tools/oracle/ runs the original SWF in [Ruffle](https://ruffle.rs) for a side-by-side comparison.
-- `tools/repairs.ts` tries every repair of `fixBugs` that can be seen, without and with the setting:
+- `tools/repairs.ts` tries every repair that can be seen without a setting, with the wrong and with the right one:
   `(await import("/tools/repairs.ts")).repairs()` in the console of http://test.localhost:5173/?nowait&paused gives a list where each `ok` has to
   be true.
 - `tools/bot.ts` is a smoke test for the browser console of the dev server, faster than real time and with repeatable random numbers:

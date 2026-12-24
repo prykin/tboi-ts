@@ -487,11 +487,11 @@ export const game: FrameScripts = {
             // Horns into the pool of the treasure rooms, and Loki's Horns unlocked bring Lil Chubby.
             if (_root.unlocks?.[Unlock.LilChubby]) {
                 // Repair of mistake 21 in ORIGINAL-BUGS.md.
-                _root.treasurePool?.push?.(settings.fixBugs ? Item.LilChubby : Item.LokisHorns);
+                _root.treasurePool?.push?.(settings.questionableFixes ? Item.LilChubby : Item.LokisHorns);
             }
             if (_root.unlocks?.[Unlock.LokisHorns]) {
                 // Repair of mistake 21 in ORIGINAL-BUGS.md.
-                _root.treasurePool?.push?.(settings.fixBugs ? Item.LokisHorns : Item.LilChubby);
+                _root.treasurePool?.push?.(settings.questionableFixes ? Item.LokisHorns : Item.LilChubby);
             }
             if (_root.unlocks?.[Unlock.Bandage] && random(3) != 0) {
                 _root.bossPool?.push?.(Item.SuperBandage);
@@ -743,7 +743,7 @@ export const game: FrameScripts = {
             // BUG OF THE ORIGINAL: The condition and the line below it are there twice. Effect: Cain loses 5 of his range two times.
             if (_root.character == Character.Cain) {
                 // Repair of mistake 19 in ORIGINAL-BUGS.md.
-                _root.tearRange -= (settings.fixBugs ? 0 : 5);
+                _root.tearRange -= (settings.questionableFixes ? 0 : 5);
                 _root.tearDelay -= 2;
             }
             let characterBonus: any = [0, 0, 0.2, 0.35, 0.05, -0.25, 0];
@@ -893,7 +893,7 @@ export const game: FrameScripts = {
                     $.tmp1 = "a" + $.tmp1 + "-" + random(3);
                 // BUG OF THE ORIGINAL: Misprint: `chap` instead of `chaps`, the number of the floor. Nothing sets it, so the comparison is
                 // never true. Effect: On the alternative floors this group of bosses never comes, instead of only from the third floor on.
-                } else if (_root.isGeminiGroupAvailable && random(4) == 0 && ((settings.fixBugs ? _root.floorNumber : _root.chap) > 2 || !_root.altFloorOffset)) {
+                } else if (_root.isGeminiGroupAvailable && random(4) == 0 && ((settings.questionableFixes ? _root.floorNumber : _root.chap) > 2 || !_root.altFloorOffset)) {
                     _root.isGeminiGroupAvailable = false;
                     $.tmp1 = Math.round(_root.floorNumber / 2) + 4;
                     _root.bossNumber = $.tmp1 + 12;
@@ -1252,7 +1252,7 @@ export const game: FrameScripts = {
                         // BUG OF THE ORIGINAL: The variable is set only inside of the condition that asks for it, so it stays undefined and
                         // the condition is never true. Effect: The library may offer the same item twice in a row, which this was to
                         // prevent.
-                        if (settings.fixBugs) {
+                        if (settings.questionableFixes) {
                             // 0 lets the loop pick again, the -1 of the original would end it without an item
                             if (eq($.lastLibraryPick, index)) {
                                 item = 0;
@@ -3445,7 +3445,7 @@ export const game: FrameScripts = {
                             // BUG OF THE ORIGINAL: `!x == 2` instead of `x != 2`: the `!` belongs to `x` alone, and true or false is never
                             // equal to 2. Effect: A clotty never turns into the monster 17 when it dies, a lump of flesh that crawls about
                             // and bleeds. The game has it with its picture and its behaviour, but nobody has ever met it.
-                            } else if (thing?.kind == Kind.Clotty && random(2) == 0 && (settings.fixBugs ? $.blackBloodMode != 2 : (!$.blackBloodMode as any) == 2)) {
+                            } else if (thing?.kind == Kind.Clotty && random(2) == 0 && (settings.questionableFixes ? $.blackBloodMode != 2 : (!$.blackBloodMode as any) == 2)) {
                                 safe(thing).splatterPending = true;
                                 safe(thing).kind = Kind.Unnamed17;
                                 $.attachPicture(thing, 17);
@@ -4683,7 +4683,7 @@ export const game: FrameScripts = {
         // first tile. Effect: The first tile is not left out. The same in `rateShotTile`.
         $.rateWalkTile = function rateWalkTile(tile: number): void {
             // Repair of mistake 25 in ORIGINAL-BUGS.md.
-            if (settings.fixBugs) {
+            if (settings.questionableFixes) {
                 if (eq($.lineStartTile, tile)) {
                     return;
                 }
@@ -4700,7 +4700,7 @@ export const game: FrameScripts = {
         /** The same as `rateWalkTile` for shots: pits do not count, while 0.99 takes 0.1 away. */
         $.rateShotTile = function rateShotTile(tile: number): void {
             // Repair of mistake 25 in ORIGINAL-BUGS.md.
-            if (settings.fixBugs) {
+            if (settings.questionableFixes) {
                 if (eq($.lineStartTile, tile)) {
                     return;
                 }
@@ -4736,7 +4736,7 @@ export const game: FrameScripts = {
                     // BUG OF THE ORIGINAL: Misprint: `gro` instead of `grox`, which the function has set to the first tile of the line.
                     // Nothing sets `gro`. Effect: The first tile is not left out: whoever is on a closed block himself never has a free
                     // line.
-                    if (!($.getTile(targetX)! < 1.8) && $.getTile(targetX) != 1.85 && $.getTile(targetX) != 3 && !eq(targetX, settings.fixBugs ? $.lineStartTile : $.gro)) {
+                    if (!($.getTile(targetX)! < 1.8) && $.getTile(targetX) != 1.85 && $.getTile(targetX) != 3 && !eq(targetX, settings.questionableFixes ? $.lineStartTile : $.gro)) {
                         clearness = -1;
                     }
                 }
@@ -6765,7 +6765,7 @@ export const game: FrameScripts = {
                 }
                 // BUG OF THE ORIGINAL: A plus instead of a comma between the two arguments, so the second one is missing. Effect: The speed
                 // is always 0.001, so whoever jumps always counts as slow and the branch for a fast jump below is never reached.
-                $.currentSpeed = settings.fixBugs ? $.getVectorLength($.current?.velocityX, $.current?.velocityY) : $.getVectorLength($.current?.velocityX + $.current?.velocityY);
+                $.currentSpeed = settings.questionableFixes ? $.getVectorLength($.current?.velocityX, $.current?.velocityY) : $.getVectorLength($.current?.velocityX + $.current?.velocityY);
                 if ($.current?.sprite?.sprite?._currentframe + 6 > $.current?.sprite?.sprite?._totalframes) {
                     safe($.current).velocityX *= 0.4;
                     safe($.current).velocityY *= 0.4;
@@ -11283,7 +11283,7 @@ export const game: FrameScripts = {
             // of the condition is always true: cards, pills and trinkets, the pickups with frame 7, stop as soon as they are pushed, like
             // chests, although they were to be left out.
             // @ts-expect-error
-            if (!($.current?.sprite?._currentframe < 5) && (settings.fixBugs ? $.current?.sprite?._currentframe : $.current?.sprite?._curretnframe) != 7) {
+            if (!($.current?.sprite?._currentframe < 5) && (settings.questionableFixes ? $.current?.sprite?._currentframe : $.current?.sprite?._curretnframe) != 7) {
                 safe($.current).velocityX *= 0.8;
                 safe($.current).velocityY *= 0.8;
             }
@@ -11812,7 +11812,7 @@ export const game: FrameScripts = {
                 // BUG OF THE ORIGINAL: `!x == 88` instead of `x != 88`: the `!` belongs to `x` alone, and true or false is never equal to
                 // 88. Effect: This part of the condition is never true: every boil starts its attack only with a chance of 1 in 50 per
                 // frame.
-                if (!$.current?.belongsToBoss && (settings.fixBugs ? $.current?.kind != Kind.WalkingBoil : (!$.current?.kind as any) == 88) || random(50) == 0) {
+                if (!$.current?.belongsToBoss && (settings.questionableFixes ? $.current?.kind != Kind.WalkingBoil : (!$.current?.kind as any) == 88) || random(50) == 0) {
                     if (($.getDistanceWithin($.current?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 230) || random(4) == 0) && ($.current?.variant != 3 || $.lastEnemyCount < 10 && random($.lastEnemyCount) == 0 || $.current?.isEternal)) {
                         $.current?.sprite?.gotoAndStop?.(5);
                     } else {
@@ -13133,8 +13133,8 @@ export const game: FrameScripts = {
                     }
                     safe($.current).isTangible = ($.current?.sprite?._currentframe != 6 || $.current?.sprite?.sprite?._currentframe > 22 || $.current?.sprite?.sprite?._currentframe < 8) && ($.current?.sprite?._currentframe != 2 || $.current?.sprite?.sprite?._currentframe < 8) && ($.current?.sprite?._currentframe != 3 || $.current?.sprite?.sprite?._currentframe > 33) && $.current?.sprite?._currentframe != 5;
                     // BUG OF THE ORIGINAL: Misprint: `currentframe` instead of `_currentframe`. It is undefined and so never 4. Effect:
-                    // This part of the condition is always true: as the champion 23 Monstro makes his extra step in frame 4 of his picture
-                    // too.
+                    // None in the game: in frame 4 of his picture Monstro spits, and this action has no extra step that the condition could
+                    // prevent.
                     // @ts-expect-error
                     $.monstroExtraStep = ($.current?.kind == Kind.MonstroII && $.isEvenFrame && $.current?.championType == 14 || $.current?.championType == 23 && $.current?.kind == Kind.Monstro && $.isEvenFrame && (settings.fixBugs ? $.current?.sprite?._currentframe : $.current?.sprite?.currentframe) != 4 && !$.current?.isSmallCopy) && !$.current?.weapon;
                     if ($.current?.weapon) {
@@ -13730,8 +13730,10 @@ export const game: FrameScripts = {
                     if ($.current?.kind == Kind.Maggot || $.current?.kind == Kind.Charger) {
                         if ($.current?.isEternal) {
                             // BUG OF THE ORIGINAL: `!x != 9` instead of `x != 9`: the `!` belongs to `x` alone, and true or false is never
-                            // equal to 9. Effect: This part of the condition is always true, frame 9 is not left out.
-                            if ((settings.fixBugs ? $.current?.sprite?._currentframe != 9 : (!$.current?.sprite?._currentframe as any) != 9) && !($.current?.cocoonTimer > 0)) {
+                            // equal to 9. Effect: This part of the condition is always true, frame 9 is not left out. That is the cocoon of
+                            // the eternal charger and maggot: it bleeds, and now and then it begins anew, so the pooter in it often needs
+                            // longer to hatch.
+                            if ((settings.questionableFixes ? $.current?.sprite?._currentframe != 9 : (!$.current?.sprite?._currentframe as any) != 9) && !($.current?.cocoonTimer > 0)) {
                                 if ($.roomFrame % 4 == 0 || $.roomFrame % 2 == 0 && $.current?.chargeState) {
                                     const arg3 = $.current?.positionY + $.getRandomVectorPart(Math.random() * 8);
                                     $.other = $.createEffect("bloo", $.current?.positionX + $.getRandomVectorPart(), arg3);
@@ -14492,7 +14494,7 @@ export const game: FrameScripts = {
                                         // the call gives undefined and that is never 0. Effect: As the champion 23 Mom always calls the
                                         // monsters of the second list, those of the first one never come.
                                         // @ts-expect-error
-                                        if ((settings.fixBugs ? random(3) : $.randrom?.(3)) == 0) {
+                                        if ((settings.questionableFixes ? random(3) : $.randrom?.(3)) == 0) {
                                             $.tmp1 = [85, -16, -14, 38, -12];
                                         } else {
                                             $.tmp1 = [10, 12, 14, 15, 16, 18, 20, 21, 23, 24, 25.5, 26];
@@ -14999,7 +15001,7 @@ export const game: FrameScripts = {
                     // BUG OF THE ORIGINAL: The thing is missing: `tier == 3` instead of `trg.tier == 3`. The room has no `tier`, so the
                     // condition is never true. Effect: The smallest parts of Envy keep the speed 0.25 + 3 * 0.1 = 0.55 instead of the 0.35
                     // that is meant here.
-                    if ((settings.fixBugs ? $.current?.splitLevel : $.tier) == 3) {
+                    if ((settings.questionableFixes ? $.current?.splitLevel : $.tier) == 3) {
                         $.tmp1 = 0.35;
                     }
                     if ($.current?.velocityY > 0) {
@@ -17922,7 +17924,7 @@ export const game: FrameScripts = {
                                 // BUG OF THE ORIGINAL: `trg2.mhp` a second time instead of `trg3.mhp`, copied from the line above. Effect:
                                 // The third part of The Fallen keeps the full maximum: its share of the health bar is only half full, and
                                 // it gets to the phase that depends on the health sooner.
-                                if (settings.fixBugs) {
+                                if (settings.questionableFixes) {
                                     safe($.third).maxHp = safe($.third).hp *= 0.5;
                                 } else {
                                     safe($.other).maxHp = safe($.third).hp *= 0.5;
@@ -18674,7 +18676,7 @@ export const game: FrameScripts = {
                             // more, and the first one is a thing instead of a number. Effect: The distance is always undefined: the baby
                             // drops the place it has chosen every time, instead of only if it is near Isaac.
                             // @ts-expect-error
-                            if (!((settings.fixBugs ? $.getDistanceWithin($.current?.aimX, $.current?.aimY, $.player?.positionX, $.player?.positionY, 810000) : $.getDistanceWithin($.current, $.targetTileX, $.current?.aimY, $.player?.positionX, $.player?.positionY, 810000))! > 80)) {
+                            if (!((settings.questionableFixes ? $.getDistanceWithin($.current?.aimX, $.current?.aimY, $.player?.positionX, $.player?.positionY, 810000) : $.getDistanceWithin($.current, $.targetTileX, $.current?.aimY, $.player?.positionX, $.player?.positionY, 810000))! > 80)) {
                                 safe($.current).aimX = undefined;
                                 for ($.j = 0; $.j < 100; $.j++) {
                                     if ($.current?.aimX == undefined) {
@@ -19718,8 +19720,9 @@ export const game: FrameScripts = {
                             $.tmp1 = $.getTileAt($.current?.positionX, $.current?.positionY);
                             let isBreakable = true;
                             // BUG OF THE ORIGINAL: The search for a door uses `trg`, which holds the thing that is moved in this loop, and
-                            // does not put it back. Effect: What breaks rocks is not handled further in this frame, the last door is
-                            // instead: the rock flies apart without a direction and the thing does not bounce off it.
+                            // does not put it back. Effect: What breaks rocks, a shot of an embryo, is not handled further in this frame,
+                            // the last door is instead. A door has no speed, so the rubble of the rock always falls up and fills a pit
+                            // there, wherever the shot came from.
                             if (settings.fixBugs) {
                                 for ($.i = 0; $.i < $.doors?.length; $.i++) {
                                     if (eq($.doors?.[$.i]?.doorCell, $.tmp1)) {
@@ -20290,8 +20293,9 @@ export const game: FrameScripts = {
          */
         $.rollNextOption = function rollNextOption(optionCount: number): boolean {
             if (optionCount) {
-                // BUG OF THE ORIGINAL: The number is lowered by one here and once more below. Effect: The last option of every such chain
-                // never comes, the others share its chance.
+                // BUG OF THE ORIGINAL: The number is lowered by one here and once more below. Effect: The last option of such a chain never
+                // comes, the others share its chance. There is only one chain, the colours in which Isaac flashes while he is invincible:
+                // the violet one is missing.
                 $.optionsLeft = settings.fixBugs ? optionCount : optionCount - 1;
             }
             $.optionsLeft--;
@@ -24432,7 +24436,7 @@ export const game: FrameScripts = {
                     // BUG OF THE ORIGINAL: Wrong name: `bosslv1` is set nowhere, the three conditions next to it use `bossl`, the cell of
                     // the boss room. The comparison is never true. Effect: On a floor with two bosses the second boss room is never tried
                     // below the first one.
-                    if ($.countNeighborRooms(_root.bossRoom + 10) == 1 && (settings.fixBugs ? _root.bossRoom : _root.bosslv1) < 70) {
+                    if ($.countNeighborRooms(_root.bossRoom + 10) == 1 && (settings.questionableFixes ? _root.bossRoom : _root.bosslv1) < 70) {
                         $.tmp1 = _root.bossRoom + 10;
                     }
                     if ($.countNeighborRooms(_root.bossRoom - 10) == 1 && _root.bossRoom > 10) {

@@ -1,9 +1,10 @@
 // Mistakes of the original game. The port has to behave like the SWF, so they are all in effect, but the converter puts a note that starts with
 // "BUG OF THE ORIGINAL" above each of them and lists all of them in ORIGINAL-BUGS.md.
 //
-// `fix` is the repair, in the words of the generated code. It is printed beside the original, and `fixBugs` in src/settings.ts chooses between
-// the two. `npm run verify` takes the repairs out again, so it always compares the original variant with the bytecode. A repair does what was
-// meant and nothing more. Without a proof of what was meant, or if nothing would change, the mistake gets `unfixed` with the reason instead.
+// `fix` is the repair, in the words of the generated code. It is printed beside the original, and a setting of src/settings.ts chooses between
+// the two: `fixBugs`, or `questionableFixes` for an entry with `questionable`, whose repair changes how the game plays. `npm run verify` takes the
+// repairs out again, so it always compares the original variant with the bytecode. A repair does what was meant and nothing more. Without a proof
+// of what was meant, or if nothing would change, the mistake gets `unfixed` with the reason instead.
 //
 // Only what is proved by the code belongs here: what is written there, what was meant and what the difference is in the game. Names in the
 // causes are those of the original, because most of these mistakes are misprints. Repeated or superfluous conditions without any effect are
@@ -32,6 +33,8 @@ export interface Bug {
     /** The compiler finds it too, so the line needs an exception. */
     found?: true;
     fix?: Fix[];
+    /** The repair changes how the game plays, not only what is seen or heard: `questionableFixes` decides about it instead of `fixBugs`. */
+    questionable?: true;
     /** What the repair changes in the game, if the effect does not tell it already. */
     fixed?: string;
     unfixed?: string;
@@ -44,10 +47,11 @@ export const bugs: Bug[] = [
         cause: "Misprint: `randrom(3)` instead of `random(3)`. There is no such function, the call gives undefined and that is never 0.",
         effect: "As the champion 23 Mom always calls the monsters of the second list, those of the first one never come.",
         fix: [{change: "$.randrom?.(3)", by: "random(3)"}],
+        questionable: true,
     }, {
         at: "?.sprite?.currentframe != 4", found: true,
         cause: "Misprint: `currentframe` instead of `_currentframe`. It is undefined and so never 4.",
-        effect: "This part of the condition is always true: as the champion 23 Monstro makes his extra step in frame 4 of his picture too.",
+        effect: "None in the game: in frame 4 of his picture Monstro spits, and this action has no extra step that the condition could prevent.",
         fix: [{change: "$.current?.sprite?.currentframe", by: "$.current?.sprite?._currentframe"}],
     }, {
         at: "?._curretnframe != 7", found: true,
@@ -55,26 +59,33 @@ export const bugs: Bug[] = [
         effect: "This part of the condition is always true: cards, pills and trinkets, the pickups with frame 7, stop as soon as they are pushed, " +
             "like chests, although they were to be left out.",
         fix: [{change: "$.current?.sprite?._curretnframe", by: "$.current?.sprite?._currentframe"}],
+        fixed: "they slide about five times as far when Isaac pushes them.",
+        questionable: true,
     }, {
         at: "_root.chap > 2 ||",
         cause: "Misprint: `chap` instead of `chaps`, the number of the floor. Nothing sets it, so the comparison is never true.",
         effect: "On the alternative floors this group of bosses never comes, instead of only from the third floor on.",
         fix: [{change: "_root.chap", by: "_root.floorNumber"}],
+        questionable: true,
     }, {
         at: "_root.bosslv1 < 70",
         cause: "Wrong name: `bosslv1` is set nowhere, the three conditions next to it use `bossl`, the cell of the boss room. The comparison is never true.",
         effect: "On a floor with two bosses the second boss room is never tried below the first one.",
         fix: [{change: "_root.bosslv1", by: "_root.bossRoom"}],
+        fixed: "more than half of these floors have the second boss room below the first one.",
+        questionable: true,
     }, {
         at: "!eq(targetX, $.gro)",
         cause: "Misprint: `gro` instead of `grox`, which the function has set to the first tile of the line. Nothing sets `gro`.",
         effect: "The first tile is not left out: whoever is on a closed block himself never has a free line.",
         fix: [{change: "$.gro", by: "$.lineStartTile"}],
+        questionable: true,
     }, {
         at: "$.tier == 3",
         cause: "The thing is missing: `tier == 3` instead of `trg.tier == 3`. The room has no `tier`, so the condition is never true.",
         effect: "The smallest parts of Envy keep the speed 0.25 + 3 * 0.1 = 0.55 instead of the 0.35 that is meant here.",
         fix: [{change: "$.tier", by: "$.current?.splitLevel"}],
+        questionable: true,
     }, {
         at: "$.current?.speczo != 23",
         cause: "Misprint: `speczo` instead of `specoz`, the type of a champion. Nothing sets it, so the comparison is always true.",
@@ -109,6 +120,7 @@ export const bugs: Bug[] = [
             "its behaviour, but nobody has ever met it.",
         fix: [{change: "(!$.blackBloodMode as any) == 2", by: "$.blackBloodMode != 2"}],
         fixed: "half of the clotties leave this monster behind, it has 13 health and its room stays closed as long as it lives.",
+        questionable: true,
     }, {
         at: "(!$.current?.kind as any) == 88",
         cause: "`!x == 88` instead of `x != 88`: the `!` belongs to `x` alone, and true or false is never equal to 88.",
@@ -116,11 +128,15 @@ export const bugs: Bug[] = [
         fix: [{change: "(!$.current?.kind as any) == 88", by: "$.current?.kind != Kind.WalkingBoil"}],
         fixed: "as long as Isaac is near, a boil that is fully grown attacks without a pause and shoots two to three times as much, unless it belongs " +
             "to a boss. This makes rooms with boils harder.",
+        questionable: true,
     }, {
         at: "(!$.current?.sprite?._currentframe as any) != 9",
         cause: "`!x != 9` instead of `x != 9`: the `!` belongs to `x` alone, and true or false is never equal to 9.",
-        effect: "This part of the condition is always true, frame 9 is not left out.",
+        effect: "This part of the condition is always true, frame 9 is not left out. That is the cocoon of the eternal charger and maggot: it bleeds, and " +
+            "now and then it begins anew, so the pooter in it often needs longer to hatch.",
         fix: [{change: "(!$.current?.sprite?._currentframe as any) != 9", by: "$.current?.sprite?._currentframe != 9"}],
+        fixed: "it always hatches after 82 frames.",
+        questionable: true,
     }, {
         at: "} else if ($.higherThing?.item == Item.WiggleWorm) {", above: "_root.headLook = 11;", found: true,
         cause: "The item 59 has two branches in this chain, only the first one is ever reached.",
@@ -159,6 +175,7 @@ export const bugs: Bug[] = [
         cause: "The condition and the line below it are there twice.",
         effect: "Cain loses 5 of his range two times.",
         fix: [{at: "_root.tearRange -= 5;", above: "} if (_root.character", change: "5", by: "0"}],
+        questionable: true,
     }, {
         at: "if (eq($.lastLibraryPick, index)) {",
         cause: "The variable is set only inside of the condition that asks for it, so it stays undefined and the condition is never true.",
@@ -172,6 +189,7 @@ export const bugs: Bug[] = [
                 "$.lastLibraryPick = index;",
             ],
         }],
+        questionable: true,
     },
     // values
     {
@@ -182,6 +200,7 @@ export const bugs: Bug[] = [
             {at: "_root.treasurePool?.push?.(Item.LokisHorns);", change: "Item.LokisHorns", by: "Item.LilChubby"},
             {at: "_root.treasurePool?.push?.(Item.LilChubby);", change: "Item.LilChubby", by: "Item.LokisHorns"},
         ],
+        questionable: true,
     }, {
         at: "safe(thing).pushX = safe(thing).velocityY = ",
         cause: "`xb` a second time instead of `yb`, copied from the line above.",
@@ -195,6 +214,7 @@ export const bugs: Bug[] = [
         effect: "The third part of The Fallen keeps the full maximum: its share of the health bar is only half full, and it gets to the phase that " +
             "depends on the health sooner.",
         fix: [{instead: ["safe($.third).maxHp = safe($.third).hp *= 0.5;"]}],
+        questionable: true,
     }, {
         at: "$.tmp5 = 15;", above: "amount > 15",
         cause: "The limit is written to `tmp5` instead of the amount.",
@@ -208,10 +228,13 @@ export const bugs: Bug[] = [
             {at: "tile = $.getTile(tile)!;", above: "rateWalkTile(", before: ["if (eq($.lineStartTile, tile)) {", "    return;", "}"]},
             {at: "tile = $.getTile(tile)!;", above: "rateShotTile(", before: ["if (eq($.lineStartTile, tile)) {", "    return;", "}"]},
         ],
+        fixed: "a monster no longer stands in its own way, so it walks straight to Isaac more often.",
+        questionable: true,
     }, {
         at: "$.optionsLeft = optionCount - 1;",
         cause: "The number is lowered by one here and once more below.",
-        effect: "The last option of every such chain never comes, the others share its chance.",
+        effect: "The last option of such a chain never comes, the others share its chance. There is only one chain, the colours in which Isaac flashes while " +
+            "he is invincible: the violet one is missing.",
         fix: [{change: "optionCount - 1", by: "optionCount"}],
     }, {
         at: "if ($.vectorY < $.current?.positionX) {",
@@ -228,6 +251,8 @@ export const bugs: Bug[] = [
             change: "$.getDistanceWithin($.current, $.targetTileX, $.current?.aimY, $.player?.positionX, $.player?.positionY, 810000)",
             by: "$.getDistanceWithin($.current?.aimX, $.current?.aimY, $.player?.positionX, $.player?.positionY, 810000)",
         }],
+        fixed: "it may appear at a distance of 100 from Isaac, in the original it is at least 200.",
+        questionable: true,
     }, {
         at: "$.getVectorLength($.current?.velocityX + $.current?.velocityY)",
         cause: "A plus instead of a comma between the two arguments, so the second one is missing.",
@@ -236,6 +261,7 @@ export const bugs: Bug[] = [
             change: "$.getVectorLength($.current?.velocityX + $.current?.velocityY)",
             by: "$.getVectorLength($.current?.velocityX, $.current?.velocityY)",
         }],
+        questionable: true,
     }, {
         at: "$.current?.positionY - 10, $.aux1));",
         cause: "The bracket is in the wrong place: the strength is passed to `getTileAt` instead of `damageTile`.",
@@ -251,8 +277,8 @@ export const bugs: Bug[] = [
     {
         at: "for ($.i = 0; $.i < $.doors?.length; $.i++) {", above: "let isBreakable = true;",
         cause: "The search for a door uses `trg`, which holds the thing that is moved in this loop, and does not put it back.",
-        effect: "What breaks rocks is not handled further in this frame, the last door is instead: the rock flies apart without a direction and " +
-            "the thing does not bounce off it.",
+        effect: "What breaks rocks, a shot of an embryo, is not handled further in this frame, the last door is instead. A door has no speed, so the rubble of " +
+            "the rock always falls up and fills a pit there, wherever the shot came from.",
         fix: [{
             instead: [
                 "for ($.i = 0; $.i < $.doors?.length; $.i++) {",

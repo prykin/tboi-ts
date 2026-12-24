@@ -36,12 +36,14 @@ function restored(owner: Receiver, name: string): string {
 /** How many repairs of the mistakes of the original were taken out. */
 export let repairs = 0;
 
-const isSwitch = (n: N): boolean => n?.type === "MemberExpression" && n.object.name === "settings" && n.property.name === "fixBugs";
+/** The settings that choose a repair. */
+const SWITCHES = ["fixBugs", "questionableFixes"];
+const isSwitch = (n: N): boolean => n?.type === "MemberExpression" && n.object.name === "settings" && SWITCHES.includes(n.property.name);
 
 /**
  * Takes the repairs of the mistakes of the original (`fix` in bugs.ts) out of the code: what is left is what runs without `settings.fixBugs`, and
  * this has to be the bytecode. Only `settings.fixBugs ? repaired : original` and `if (settings.fixBugs) {repaired} else {original}` are known,
- * anything else with `settings` is a mistake.
+ * with one of the `SWITCHES`, anything else with `settings` is a mistake.
  */
 export function withoutRepairs(n: N): N {
     if (!n || typeof n !== "object") return n;
