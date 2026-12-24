@@ -1,0 +1,441 @@
+// The mistakes that were known before the versions were compared. The older versions have some of them too.
+import type {Thing} from "../../src/game/types";
+import {Challenge, Character, Item, Kind, RoomCell, Unlock} from "../../src/game/values";
+import {level, script, step} from "../bot";
+import {ALWAYS, SINCE_WOTL, clear, count, create, flash, instead, room, root, wait, type Check} from "./helpers";
+
+export const known: Check[] = [{
+    name: "Mom, champion 23: monsters of the first list",
+    setting: "questionableFixes",
+    measure: async () => {
+        const kinds = new Set<number>();
+        await level(6);
+        for (let n = 0; n < 20; n++) {
+            clear();
+            const m = create(Kind.Mom, 320, 200, {championType: 23});
+            step(12);
+            script(() => {
+                // the door is open and somebody comes out
+                m.sprite.gotoAndStop(3);
+                m.sprite.sprite.gotoAndStop(2);
+            });
+            wait(4, 320, 400, () => room().things.forEach(t => kinds.add(t.kind)));
+        }
+        return [Kind.Baby, Kind.BigSpider, Kind.Spider].filter(k => kinds.has(k)).length;
+    },
+    original: v => v === 0, repaired: v => v > 0,
+}, {
+    name: "Monstro, champion 23: extra step in frame 4",
+    setting: "fixBugs",
+    measure: async () => {
+        await level(1);
+        clear();
+        const m = create(Kind.Monstro, 320, 200, {championType: 23});
+        step(20);
+        const steps = count(1, () => {
+            m.sprite.gotoAndStop(4);
+            room().current = m;
+            room().isEvenFrame = true;
+            room().updateMonstro();
+            return room().monstroExtraStep;
+        });
+        return steps;
+    },
+    original: v => v === 1, repaired: v => v === 0,
+}, {
+    name: "bosses of the group of Gemini on the alternative floor 3",
+    in: SINCE_WOTL,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(3, true);
+        root().altFloorOffset = 20;
+        return count(400, () => {
+            root().isGeminiGroupAvailable = true;
+            root().isDukeGroupAvailable = false;
+            root().areBossesSwapped = false;
+            room().chooseBoss();
+            return !root().isGeminiGroupAvailable;
+        });
+    },
+    original: v => v === 0, repaired: v => v > 0,
+}, {
+    name: "second boss room below the first one",
+    in: SINCE_WOTL,
+    setting: "questionableFixes",
+    measure: async () => {
+        let below = 0;
+        for (let i = 0; i < 40; i++) {
+            // every floor of this challenge has two bosses
+            root().challengeNumber = Challenge.LargeMarge;
+            await level(3);
+            if (root().bossRoom - root().firstBossRoom === 10) below++;
+        }
+        root().challengeNumber = 0;
+        return below;
+    },
+    original: v => v === 0, repaired: v => v > 0,
+}, {
+    name: "free lines from a closed tile: wall, walk, shot",
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        clear();
+        const r = room();
+        let result: unknown;
+        script(() => {
+            const tile = r.getTileAt(320, 280);
+            r.tileValues[tile] = 2;
+            const rate = (name: "rateWalkTile" | "rateShotTile") => {
+                r.lineStartTile = tile;
+                r.tmp5 = 1;
+                r[name](tile);
+                return r.tmp5;
+            };
+            result = [r.isWallFreeLine(320, 280, 420, 280), rate("rateWalkTile"), rate("rateShotTile")];
+        });
+        return result;
+    },
+    original: v => `${v}` === "false,-1,-1", repaired: v => `${v}` === "true,1,1",
+}, {
+    name: "speed of the smallest parts of Envy",
+    in: ALWAYS,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        clear();
+        const e = create(Kind.Envy, 320, 280, {splitLevel: 3});
+        let sum = 0;
+        wait(200, 100, 400, () => sum += Math.hypot(e.velocityX, e.velocityY));
+        return +(sum / 200).toFixed(2);
+    },
+    original: v => v > 5, repaired: v => v > 2 && v < 5,
+}, {
+    name: "Mom's Heart laughs at a wounded Isaac",
+    in: ALWAYS,
+    setting: "fixBugs",
+    measure: async () => {
+        await level(1);
+        clear();
+        const r = root() as any, playSound = r.playSound, heard: string[] = [];
+        r.playSound = (name: string) => heard.push(name);
+        script(() => {
+            room().momsHeart = room().player;
+            room().lastMomLaughFrame = -1000;
+            room().hurtPlayer(0.5, Kind.MomsHeart, false);
+            room().momsHeart = undefined as any;
+        });
+        r.playSound = playSound;
+        return heard.filter(n => n.includes("Laugh")).join();
+    },
+    original: v => v === "", repaired: v => v === "Mom_Vox_Filtered_EvilLaugh.mp",
+}, {
+    name: "clotties that leave the monster 17 behind, of 40",
+    in: ALWAYS,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        let left = 0;
+        for (let i = 0; i < 40; i++) {
+            clear();
+            const c = create(Kind.Clotty, 320, 280);
+            step(12);
+            script(() => room().hurtThing(c, 20));
+            step(3);
+            if (room().things.some(t => t.kind === Kind.Unnamed17 && t.hp > 0)) left++;
+        }
+        return left;
+    },
+    original: v => v === 0, repaired: v => v > 8 && v < 32,
+}, {
+    name: "shots of a full-grown boil near Isaac in 30 seconds",
+    in: SINCE_WOTL,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        clear();
+        const b = create(Kind.Boil, 320, 280);
+        b.hp = room().healthByKind[Kind.Boil] * 1.1;
+        const shots = new Set<Thing>();
+        wait(900, 320, 400, () => room().things.forEach(t => t.kind === Kind.EnemyShot && shots.add(t)));
+        return shots.size;
+    },
+    original: v => v > 0, repaired: v => v > 90,
+}, {
+    name: "trail of an eternal charger in frame 9",
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        clear();
+        const c = create(Kind.Charger, 320, 280, {isEternal: true});
+        step(15);
+        let drops = 0;
+        await instead("createEffect", (original, ...args) => {
+            if (room().current === c && args[0] === "bloo") drops++;
+            return original(...args);
+        }, () => wait(40, 100, 400, () => {
+            c.cocoonTimer = undefined as any;
+            c.sprite?.gotoAndStop(9);
+        }));
+        return drops;
+    },
+    original: v => v > 0, repaired: v => v === 0,
+}, {
+    name: "music of the angel room",
+    setting: "fixBugs",
+    measure: async () => {
+        await level(2);
+        root().hasAngelRoom = true;
+        // he never comes to the floors with an angel
+        root().krampusFloor = false;
+        script(() => {
+            room().teleportTarget = RoomCell.DevilOrAngel;
+            room().startTeleport();
+        });
+        const heard: string[] = [];
+        for (let i = 0; i < 500; i++) {
+            step();
+            root().hasAngelRoom = true;
+            const name = root().music?.soundName;
+            if (root().currentRoom == RoomCell.DevilOrAngel && name && heard[heard.length - 1] !== name) heard.push(name);
+        }
+        return heard.slice(1).join();
+    },
+    original: v => v === "m14-0.mp3", repaired: v => v === "m25-0.mp3",
+}, {
+    name: "way of a pushed pill in 20 frames",
+    in: ALWAYS,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        clear();
+        const c = create(5.07, 200, 280);
+        step(20);
+        const from = c.positionX;
+        c.velocityX = 8;
+        step(20);
+        return Math.round(c.positionX - from);
+    },
+    original: v => v < 40, repaired: v => v > 80,
+}, {
+    name: "range that Cain loses",
+    in: SINCE_WOTL,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        const range = (character: Character) => {
+            script(() => {
+                root().character = character;
+                room().resetRun();
+            });
+            return root().tearRange;
+        };
+        const lost = range(Character.Isaac) - range(Character.Cain);
+        range(Character.Isaac);
+        return lost;
+    },
+    original: v => v === 10, repaired: v => v === 5,
+}, {
+    name: "the same book twice in a row, of 200",
+    in: SINCE_WOTL,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        const {currentRoom, libraryRoom} = root();
+        let last = 0, noItem = 0;
+        root().libraryRoom = root().currentRoom;
+        const twice = count(200, () => {
+            const item = room().pickItem(), again = item === last && item > 0;
+            if (!(item > 0)) noItem++;
+            last = item;
+            return again;
+        });
+        Object.assign(root(), {currentRoom, libraryRoom});
+        return [twice, noItem];
+    },
+    original: v => v[0] > 0 && v[1] === 0, repaired: v => v[0] === 0 && v[1] === 0,
+}, {
+    name: "Lil Chubby unlocked: items in the pool",
+    in: ALWAYS,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        const {unlocks} = root();
+        let pool: Item[] = [];
+        script(() => {
+            root().unlocks = [];
+            root().unlocks[Unlock.LilChubby] = true;
+            room().fillItemPools();
+            pool = root().treasurePool.filter(i => i === Item.LilChubby || i === Item.LokisHorns);
+            root().unlocks = unlocks;
+            room().fillItemPools();
+        });
+        return pool.map(i => Item[i]).join();
+    },
+    original: v => v === "LokisHorns", repaired: v => v === "LilChubby",
+}, {
+    name: "gibs of a hive without a vertical speed",
+    in: ALWAYS,
+    setting: "fixBugs",
+    measure: async () => {
+        await level(1);
+        let broken = 0, all = 0;
+        for (let i = 0; i < 6; i++) {
+            clear();
+            const h = create(Kind.Hive, 320, 280);
+            step(12);
+            script(() => room().hurtThing(h, 5000));
+            const seen = new Set<Thing>();
+            for (let k = 0; k < 6; k++) {
+                for (const t of room().things) if (t.kind === Kind.Gib && !seen.has(t)) {
+                    seen.add(t);
+                    all++;
+                    if (Number.isNaN(t.velocityY)) broken++;
+                }
+                step();
+            }
+        }
+        return [broken, all];
+    },
+    original: v => v[0] > 0, repaired: v => v[0] === 0 && v[1] > 0,
+}, {
+    name: "The Fallen: health of the two parts",
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(3);
+        clear();
+        const f = create(Kind.TheFallen, 320, 220);
+        step(15);
+        f.sprite.gotoAndStop(9);
+        for (let i = 0; i < 60 && room().things.filter(t => t.kind === Kind.TheFallen).length < 3; i++) wait(1, 320, 420, () => 0);
+        return room().things.filter(t => t.kind === Kind.TheFallen && t !== f).map(t => +(t.hp / t.maxHp).toFixed(2)).join();
+    },
+    original: v => /0\.5/.test(v), repaired: v => v === "1,1",
+}, {
+    name: "darkness of 100 after a hitch of 1.5 seconds",
+    in: ALWAYS,
+    setting: "fixBugs",
+    measure: () => {
+        let left = 0;
+        script(() => {
+            const {darkness} = root();
+            root().darkness = 100;
+            root().lastFadeTime = flash().clock.now() - 1500;
+            root().fadeScreen(undefined as any);
+            left = root().darkness;
+            root().darkness = darkness;
+        });
+        return Math.round(left);
+    },
+    original: v => v <= 0, repaired: v => v === 85,
+}, {
+    name: "each of six options, of 6000",
+    in: ALWAYS,
+    setting: "fixBugs",
+    measure: async () => {
+        await level(1);
+        const hits = [0, 0, 0, 0, 0, 0, 0];
+        script(() => {
+            for (let n = 0; n < 6000; n++) {
+                let k = 0;
+                if (!room().rollNextOption(6)) for (k = 1; k < 6 && !(room() as any).rollNextOption(); k++);
+                hits[k]++;
+            }
+        });
+        return hits;
+    },
+    original: v => v[5] === 0, repaired: v => v[6] === 0 && v.slice(0, 6).every((n: number) => n > 850 && n < 1150),
+}, {
+    name: "places that a baby gives up far from Isaac, of 20",
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        let given = 0;
+        for (let i = 0; i < 20; i++) {
+            clear();
+            const b = create(Kind.Baby, 160, 200);
+            step(15);
+            let hasGiven = false;
+            await instead("chooseTeleportTarget", (original, ...args) => {
+                hasGiven = true;
+                return original(...args);
+            }, () => {
+                // the end of the picture that lets it vanish
+                b.sprite.gotoAndStop(6);
+                b.sprite.sprite.gotoAndStop(b.sprite.sprite._totalframes);
+                Object.assign(b, {aimX: 480, aimY: 200});
+                wait(3, 160, 400, () => 0);
+            });
+            if (hasGiven) given++;
+        }
+        return given;
+    },
+    original: v => v === 20, repaired: v => v === 0,
+}, {
+    name: "largest speed that a hopper notices",
+    in: ALWAYS,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        clear();
+        const hopper = create(Kind.Hopper, 200, 200);
+        let speed = 0;
+        await instead("getVectorLength", (original, x, y) => {
+            const length = original(x, y);
+            if (room().current === hopper && (y === undefined || x === hopper.velocityX && y === hopper.velocityY)) speed = Math.max(speed, length);
+            return length;
+        }, () => wait(200, 460, 400, () => {}));
+        return +speed.toFixed(3);
+    },
+    original: v => v <= 0.001, repaired: v => v > 0.75,
+}, {
+    name: "strength of a strong tear for the tile above it",
+    in: ALWAYS,
+    setting: "fixBugs",
+    measure: async () => {
+        await level(1);
+        clear();
+        const strengths: unknown[] = [];
+        await instead("damageTile", (_, ...args) => {
+            strengths.push(args[1]);
+            return false;
+        }, () => {
+            script(() => {
+                const t = room().createThing(320, 400, 0, 0, 14, 0, Kind.Tear);
+                Object.assign(t, {damage: 10, heightOffset: -40});
+            });
+            for (let i = 0; i < 30 && strengths.length < 5; i++) step();
+        });
+        return strengths.slice(0, 5).join();
+    },
+    original: v => v === "true,true,true,true,", repaired: v => v === "true,true,true,true,true",
+}, {
+    name: "direction of a rock that a shot of an embryo breaks",
+    setting: "fixBugs",
+    measure: async () => {
+        await level(1);
+        clear();
+        const directions: unknown[] = [];
+        await instead("destroyCell", (_, __, x, y) => directions.push(Number.isFinite(x) && Number.isFinite(y) && Math.abs(y) > 1), () => {
+            script(() => {
+                const t = room().createThing(200, 400, 0, 0, 12, 0, Kind.EnemyShot, Kind.Embryo);
+                Object.assign(t, {breaksRocks: true, heightOffset: -40});
+            });
+            for (let i = 0; i < 30 && !directions.length; i++) step();
+        });
+        return directions.join();
+    },
+    original: v => v === "false", repaired: v => v === "true",
+}, {
+    name: "finished neighbours that are left after a frame",
+    in: ALWAYS,
+    setting: "fixBugs",
+    measure: async () => {
+        await level(1);
+        clear();
+        const things = [0, 1, 2, 3].map(i => create(Kind.Fly, 200 + i * 60, 240));
+        step(12);
+        script(() => things.forEach(t => t.isFinished = true));
+        return things.filter(t => room().things.includes(t)).length;
+    },
+    original: v => v > 0, repaired: v => v === 0,
+}];

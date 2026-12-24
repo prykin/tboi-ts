@@ -19,7 +19,8 @@
     "typecheck": "tsc --noEmit",
     "verify": "node tools/verify.ts",
     "browsers:build": "docker build -t tboi-browsers tools/browsers",
-    "browsers": "npm run browsers:build && tools/browsers/run.sh"
+    "browsers": "npm run browsers:build && tools/browsers/run.sh",
+    "repairs": "sh tools/browsers/repairs.sh"
   },
   "author": "Dmitry Prykin",
   "license": "MIT",

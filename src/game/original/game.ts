@@ -128,7 +128,10 @@ export const game: FrameScripts = {
             let characterBonus: any = [0, 0, 0.2, 0.35, 0.05, -0.25];
             damage *= 1 + characterBonus?.[_root.character];
             _root.tearDamage = damage;
-            if ($.itemCounts?.[Item.ChocolateMilk] && !$.itemCounts?.[Item.Brimstone]) {
+            // BUG OF THE ORIGINAL: While Isaac does not charge a tear, `chargeStartFrame` is undefined, and the damage becomes "not a
+            // number". Effect: With Chocolate Milk Mom's Knife, in Wrath of the Lamb the blue flies too, hurt nobody unless Isaac is
+            // charging.
+            if ($.itemCounts?.[Item.ChocolateMilk] && (settings.questionableFixes ? !$.itemCounts?.[Item.Brimstone] && $.chargeStartFrame != undefined : !$.itemCounts?.[Item.Brimstone])) {
                 $.tearCharge = Math.max(1, Math.min(5, 1 + ($.roomFrame - $.chargeStartFrame) / 10) * 1.8 - 2);
                 damage *= $.tearCharge;
             }
@@ -740,7 +743,9 @@ export const game: FrameScripts = {
                                     $.index = 1000;
                                 }
                             }
-                        } else if (_root.bossNumber == Boss.HeadlessHorseman && !$.itemCounts?.[Item.LittleChad]) {
+                        // BUG OF THE ORIGINAL: The condition for Little C.H.A.D. is copied from the branch below, A Pony is meant. Effect:
+                        // Whoever has Little C.H.A.D. never gets A Pony from the Headless Horseman, whoever has A Pony can get it again.
+                        } else if (_root.bossNumber == Boss.HeadlessHorseman && !$.itemCounts?.[settings.questionableFixes ? Item.APony : Item.LittleChad]) {
                             safe(_root.unlocks)[Unlock.LittleChad] = true;
                             item = Item.APony;
                         } else if (_root.bossNumber == Boss.CHAD && !$.itemCounts?.[Item.LittleChad]) {
@@ -932,7 +937,14 @@ export const game: FrameScripts = {
             safe(thing).shooterKind = shooterKind;
             switch (shooterKind) {
                 case Kind.StoneGrimace:
-                    _root.playSound("stoneshoot" + random(3) + ".wav");
+                    // BUG OF THE ORIGINAL: The `break` is missing. Effect: The shots of the stone faces make the sound of the other
+                    // monsters as well.
+                    if (settings.fixBugs) {
+                        _root.playSound("stoneshoot" + random(3) + ".wav");
+                        break;
+                    } else {
+                        _root.playSound("stoneshoot" + random(3) + ".wav");
+                    }
                 case Kind.Spitty:
                 case Kind.Boil:
                 case Kind.Pooter:
@@ -2033,6 +2045,15 @@ export const game: FrameScripts = {
                     } else {
                         _root.playSound("Isaac_Hurt_Grunt" + random(3) + ".mp");
                     }
+                    // BUG OF THE ORIGINAL: The blood bank takes red hearts, so it puts the soul hearts aside for this call, and here nobody
+                    // knows of them. Effect: From floor 7 on, where every hit takes a whole heart, the blood bank kills whoever has only
+                    // one red heart left, whatever soul hearts he has.
+                    if (settings.questionableFixes) {
+                        // 201 is the blood bank, tmp11 the soul hearts that it gives back
+                        if (killer == 201 && $.tmp11 > 0 && !($.player?.hp > 0)) {
+                            safe($.player).hp = 0.5;
+                        }
+                    }
                     if (!($.player?.hp > 0) || !($.player?.maxHp > 0 || _root.soulHearts > 0)) {
                         $.player?.sprite?.gotoAndStop?.(6);
                         $.player?.sprite?.sprite?.gotoAndStop?.($.skin);
@@ -2083,7 +2104,13 @@ export const game: FrameScripts = {
         $.placeBlock = function placeBlock(blockName: string, tile: number, byMonster: boolean): undefined {
             if ($.roomFrame > 10 && $.tileValues?.[tile] < 0.9) {
                 safe($.tileValues)[tile] = 1.5;
-                safe($.clevzc)[tile] = 1.5;
+                // BUG OF THE ORIGINAL: Misprint: `clevzc` instead of `clevz`, the list in which monsters look for their way. Nothing reads
+                // it. Effect: Monsters plan their way through the poop that Larry Jr. and others have dropped.
+                if (settings.questionableFixes) {
+                    safe($.solidTiles)[tile] = 1.5;
+                } else {
+                    safe($.clevzc)[tile] = 1.5;
+                }
             }
             if ($.tileValues?.[tile] > 1.1) {
                 let loc4 = _root.roomBlockFrames?.[_root.currentRoom]?.[$.nextBlockIndex];
@@ -3624,7 +3651,10 @@ export const game: FrameScripts = {
                             }
                             break;
                         case 5:
-                            if (!$.higherThing?.isEmpty && $.chestopenchestopen == undefined) {
+                            // BUG OF THE ORIGINAL: Wrong name: `chestopenchestopen` instead of `chestopen`, the chest that is being opened.
+                            // Nothing sets it. Effect: A chest that is touched in the same frame as a golden one takes its place: the key
+                            // is gone and the content too.
+                            if (!$.higherThing?.isEmpty && (settings.questionableFixes ? $.openingContainer : $.chestopenchestopen) == undefined) {
                                 _root.playSound("Chest_Open.mp", 100);
                                 $.openingContainer = $.higherThing;
                             }
@@ -3927,12 +3957,21 @@ export const game: FrameScripts = {
                                         if (!$.hasNoEffect) {
                                             if ($.higherThing?.kind == Kind.EnemyShot && eq($.lowerThing, $.player)) {
                                                 safe($.higherThing).isEnding = true;
-                                                if ($.higherThing?.sprite?._xscale > 115) {
-                                                    $.hurtPlayer(1, $.higherThing?.shooterKind);
+                                                // Repair of mistake 105 in ORIGINAL-BUGS.md.
+                                                if (settings.questionableFixes) {
+                                                    if ($.hurtPlayer($.higherThing?.sprite?._xscale > 115 ? 1 : 0.5, $.higherThing?.shooterKind) && $.higherThing?.shooterKind == Kind.Greed) {
+                                                        $.pickupToDrop = true;
+                                                    }
                                                 } else {
-                                                    $.hurtPlayer(0.5, $.higherThing?.shooterKind);
+                                                    if ($.higherThing?.sprite?._xscale > 115) {
+                                                        $.hurtPlayer(1, $.higherThing?.shooterKind);
+                                                    } else {
+                                                        $.hurtPlayer(0.5, $.higherThing?.shooterKind);
+                                                    }
                                                 }
-                                                if ($.higherThing?.shooterKind == Kind.Greed) {
+                                                // BUG OF THE ORIGINAL: Nothing asks whether the shot has hurt Isaac, `hurtPlayer` tells it.
+                                                // Effect: The shots of Greed take coins from Isaac while he is invincible too.
+                                                if (settings.questionableFixes ? false : $.higherThing?.shooterKind == Kind.Greed) {
                                                     $.pickupToDrop = true;
                                                 }
                                             }
@@ -4162,7 +4201,8 @@ export const game: FrameScripts = {
                     }
                 }
                 // BUG OF THE ORIGINAL: A plus instead of a comma between the two arguments, so the second one is missing. Effect: The speed
-                // is always 0.001, so whoever jumps always counts as slow and the branch for a fast jump below is never reached.
+                // is always 0.001, so whoever jumps always counts as slow. In Eternal Edition the branch for a fast jump below is never
+                // reached because of that.
                 if (either($.distance < 10, (settings.questionableFixes ? $.getVectorLength($.current?.velocityX, $.current?.velocityY) : $.getVectorLength($.current?.velocityX + $.current?.velocityY)) < 0.75 && random(10) == 0)) {
                     if ($.current?.sprite?.sprite?._currentframe == $.current?.sprite?.sprite?._totalframes) {
                         safe($.current).aimX = undefined;
@@ -5024,7 +5064,9 @@ export const game: FrameScripts = {
                                     safe($.other).velocityX -= $.vectorX * $.distance;
                                     safe($.other).velocityY -= $.vectorY * $.distance;
                                 }
-                                if (($.other?.kind == Kind.Sloth || $.other?.kind == Kind.Fred || $.other?.kind == Kind.Pestilence || $.other?.kind == Kind.MomsHeart || $.other?.kind == Kind.HeadlessHorseman || $.other?.kind == Kind.HorsemanHead) && $.current?.keepsFrameOnDeath || $.other?.kind == Kind.Pride && $.current?.subtype == 3) {
+                                // BUG OF THE ORIGINAL: Mom is missing among those who are safe from their own stomps. Effect: If Mom's foot
+                                // comes down near one of her open doors, it takes half of her health.
+                                if (($.other?.kind == Kind.Sloth || $.other?.kind == Kind.Fred || $.other?.kind == Kind.Pestilence || $.other?.kind == Kind.MomsHeart || $.other?.kind == Kind.HeadlessHorseman || $.other?.kind == Kind.HorsemanHead) && $.current?.keepsFrameOnDeath || (settings.questionableFixes ? ($.other?.kind == Kind.Pride && $.current?.subtype == 3 || $.other?.kind == Kind.Mom && $.current?.kind == Kind.Mom) : $.other?.kind == Kind.Pride && $.current?.subtype == 3)) {
                                 } else if ($.other?.kind == Kind.Wrath) {
                                     if ($.current?.isWrathBomb) {
                                         $.hurtThing($.other, 10);
@@ -6844,7 +6886,10 @@ export const game: FrameScripts = {
                                             safe($.current).isBroken = true;
                                             _root.playSound("boss1_explosions" + random(3) + ".wav", 80);
                                         } else {
-                                            if ($.itemCounts?.[Item.BobsRottenHead]) {
+                                            // BUG OF THE ORIGINAL: 42, Bob's Rotten Head, instead of 46, the Lucky Foot. The other lines of
+                                            // the machines have it right. Effect: Bob's Rotten Head brings luck at the slot machine, and
+                                            // the Lucky Foot does nothing there.
+                                            if ($.itemCounts?.[settings.questionableFixes ? Item.LuckyFoot : Item.BobsRottenHead]) {
                                                 $.current?.sprite?.sprite?.gotoAndStop?.(3 + random(15));
                                             } else {
                                                 $.current?.sprite?.sprite?.gotoAndStop?.(3 + random(21));
@@ -9856,7 +9901,9 @@ export const game: FrameScripts = {
                                 _root.playSound("summonsound.wav", 120);
                                 for ($.i = 0; $.i < 1.9; $.i++) {
                                     $.other = $.spawnAtFreeSpot($.current?.positionX, $.current?.positionY, 250 + random(100), Kind.Death);
-                                    if ($.getDistanceWithin($.other?.positionX, $.current?.positionY, $.player?.positionX, $.player?.positionY, 150)) {
+                                    // BUG OF THE ORIGINAL: `trg.yp`, the height of Death, instead of `trg2.yp`, that of the scythe. Effect:
+                                    // A scythe can appear right on Isaac, and others are taken away although they are far from him.
+                                    if ($.getDistanceWithin($.other?.positionX, settings.questionableFixes ? $.other?.positionY : $.current?.positionY, $.player?.positionX, $.player?.positionY, 150)) {
                                         safe($.other).isFinished = true;
                                         safe($.other).isScythe = true;
                                         safe($.other)._visible = false;
@@ -10048,7 +10095,11 @@ export const game: FrameScripts = {
                                     }
                                     safe($.current).chargeState--;
                                 }
-                            } else if (($.current?.positionX - $.current?.aimY) * $.current?.velocityX > 0) {
+                            // BUG OF THE ORIGINAL: `aimY` instead of `aimX`: the place from left to right is compared with the height where
+                            // the charge began. Eternal Edition has it right for Famine. Effect: War and the head of the Headless Horseman,
+                            // in the older versions Famine too, end a charge at a column that depends on the height of the charge instead
+                            // of the place where it began.
+                            } else if (($.current?.positionX - (settings.questionableFixes ? $.current?.aimX : $.current?.aimY)) * $.current?.velocityX > 0) {
                                 $.current?.sprite?.gotoAndStop?.(1);
                             }
                     }
@@ -10363,7 +10414,11 @@ export const game: FrameScripts = {
                                     }
                                     safe($.current).chargeState--;
                                 }
-                            } else if (($.current?.positionX - $.current?.aimY) * $.current?.velocityX > 0) {
+                            // BUG OF THE ORIGINAL: `aimY` instead of `aimX`: the place from left to right is compared with the height where
+                            // the charge began. Eternal Edition has it right for Famine. Effect: War and the head of the Headless Horseman,
+                            // in the older versions Famine too, end a charge at a column that depends on the height of the charge instead
+                            // of the place where it began.
+                            } else if (($.current?.positionX - (settings.questionableFixes ? $.current?.aimX : $.current?.aimY)) * $.current?.velocityX > 0) {
                                 $.current?.sprite?.gotoAndStop?.(1);
                             }
                     }
@@ -10528,7 +10583,11 @@ export const game: FrameScripts = {
                                     safe($.current).positionX = 640;
                                     safe($.current).chargeState = false;
                                 }
-                            } else if (($.current?.positionX - $.current?.aimY) * $.current?.velocityX > 0) {
+                            // BUG OF THE ORIGINAL: `aimY` instead of `aimX`: the place from left to right is compared with the height where
+                            // the charge began. Eternal Edition has it right for Famine. Effect: War and the head of the Headless Horseman,
+                            // in the older versions Famine too, end a charge at a column that depends on the height of the charge instead
+                            // of the place where it began.
+                            } else if (($.current?.positionX - (settings.questionableFixes ? $.current?.aimX : $.current?.aimY)) * $.current?.velocityX > 0) {
                                 $.current?.sprite?.gotoAndStop?.(1);
                             }
                     }
@@ -12804,6 +12863,10 @@ export const game: FrameScripts = {
                                     if (_root.floorNumber != 9) {
                                         if ($.tmp1 == 0) {
                                             $.teleportTarget = 169;
+                                        // BUG OF THE ORIGINAL: The condition `tmp1 == 0` is there twice, the branch with the first one has
+                                        // already taken it. Effect: Telepills, in Eternal Edition Teleport! too, never lead to the devil or
+                                        // angel room, only to the error room and the others. Not repaired: a way to a deal for one pill
+                                        // would be too good, so the game is better as it is.
                                         } else if ($.tmp1 == 0 && _root.floorNumber != 1) {
                                             $.teleportTarget = 166;
                                         }
@@ -13789,7 +13852,10 @@ export const game: FrameScripts = {
                 if ($.gameOverTimer++ > 50) {
                     if (_root.itemCounts?.[Item.OneUp] || _root.itemCounts?.[Item.DeadCat] > 0) {
                         _root.soulHearts = 0;
-                        if (!($.ahsut > 0)) {
+                        // BUG OF THE ORIGINAL: Nothing sets `ahsut`, so this is always true. Eternal Edition asks for the number of
+                        // monsters here. Effect: Whoever comes back to life in a room that was already cleared finds all its monsters
+                        // again.
+                        if (settings.questionableFixes ? $.lastEnemyCount > 0 : !($.ahsut > 0)) {
                             safe(_root.visitedRooms)[_root.currentRoom] = false;
                         }
                         _root.revivedBy = true;
@@ -15057,27 +15123,37 @@ export const game: FrameScripts = {
                 _root.challengeRoom = undefined;
                 if ((!($.deadEnds?.length < 5) || _root.floorNumber == 1 && !($.deadEnds?.length < 4)) && !eq(_root.bossRoom, _root.currentRoom) && _root.bossRoom > 0) {
                     while (eq(_root.shopRoom, _root.bossRoom) || !(_root.shopRoom > 0)) {
-                        _root.shopRoom = $.deadEnds?.[random($.deadEnds?.length) + 1];
+                        // BUG OF THE ORIGINAL: The numbers go from 1 to the length instead of from 0: the first dead end is never taken,
+                        // and the last number finds nothing. Effect: The first dead end of a floor never becomes a special room.
+                        _root.shopRoom = $.deadEnds?.[settings.questionableFixes ? random($.deadEnds?.length) : random($.deadEnds?.length) + 1];
                     }
                     while (eq(_root.treasureRoom, _root.bossRoom) || eq(_root.treasureRoom, _root.shopRoom) || !(_root.treasureRoom > 0)) {
-                        _root.treasureRoom = $.deadEnds?.[random($.deadEnds?.length) + 1];
+                        // BUG OF THE ORIGINAL: The numbers go from 1 to the length instead of from 0: the first dead end is never taken,
+                        // and the last number finds nothing. Effect: The first dead end of a floor never becomes a special room.
+                        _root.treasureRoom = $.deadEnds?.[settings.questionableFixes ? random($.deadEnds?.length) : random($.deadEnds?.length) + 1];
                     }
                     $.tmp1 = 4;
                     if ($.deadEnds?.length > $.tmp1 && (random(2) == 0 || _root.floorNumber == 1) && _root.miniBossesLeft?.length > 0) {
                         while (eq(_root.miniBossRoom, _root.bossRoom) || eq(_root.miniBossRoom, _root.treasureRoom) || eq(_root.miniBossRoom, _root.shopRoom) || !(_root.miniBossRoom > 0)) {
-                            _root.miniBossRoom = $.deadEnds?.[random($.deadEnds?.length) + 1];
+                            // BUG OF THE ORIGINAL: The numbers go from 1 to the length instead of from 0: the first dead end is never
+                            // taken, and the last number finds nothing. Effect: The first dead end of a floor never becomes a special room.
+                            _root.miniBossRoom = $.deadEnds?.[settings.questionableFixes ? random($.deadEnds?.length) : random($.deadEnds?.length) + 1];
                         }
                         $.tmp1++;
                     }
                     if ($.deadEnds?.length > $.tmp1 && _root.isHealthFull && _root.floorNumber > 1 && (random(2) == 0 || _root.floorNumber > 2)) {
                         while (eq(_root.challengeRoom, _root.bossRoom) || eq(_root.challengeRoom, _root.treasureRoom) || eq(_root.challengeRoom, _root.shopRoom) || eq(_root.challengeRoom, _root.miniBossRoom) || !(_root.challengeRoom > 0)) {
-                            _root.challengeRoom = $.deadEnds?.[random($.deadEnds?.length) + 1];
+                            // BUG OF THE ORIGINAL: The numbers go from 1 to the length instead of from 0: the first dead end is never
+                            // taken, and the last number finds nothing. Effect: The first dead end of a floor never becomes a special room.
+                            _root.challengeRoom = $.deadEnds?.[settings.questionableFixes ? random($.deadEnds?.length) : random($.deadEnds?.length) + 1];
                         }
                         $.tmp1++;
                     }
                     if ($.deadEnds?.length > $.tmp1 && !(_root.coins < 5) && _root.floorNumber % 2 == 0) {
                         while (eq(_root.arcadeRoom, _root.bossRoom) || eq(_root.arcadeRoom, _root.treasureRoom) || eq(_root.arcadeRoom, _root.shopRoom) || eq(_root.arcadeRoom, _root.miniBossRoom) || eq(_root.arcadeRoom, _root.challengeRoom) || !(_root.arcadeRoom > 0)) {
-                            _root.arcadeRoom = $.deadEnds?.[random($.deadEnds?.length) + 1];
+                            // BUG OF THE ORIGINAL: The numbers go from 1 to the length instead of from 0: the first dead end is never
+                            // taken, and the last number finds nothing. Effect: The first dead end of a floor never becomes a special room.
+                            _root.arcadeRoom = $.deadEnds?.[settings.questionableFixes ? random($.deadEnds?.length) : random($.deadEnds?.length) + 1];
                         }
                         $.tmp1++;
                     }

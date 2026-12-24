@@ -1,18 +1,10 @@
 // Plays the real build in one browser engine: start by a click, keyboard, sound, saves, full screen and a tour with the bot.
-import {createServer} from "node:http";
-import {existsSync, readFileSync, writeFileSync} from "node:fs";
-import {extname} from "node:path";
+import {readFileSync, writeFileSync} from "node:fs";
 import * as engines from "playwright";
+import {serve} from "./serve.mjs";
 
 const name = process.argv[2], mute = name.endsWith("-mute");
-const TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".mp3": "audio/mpeg", ".svg": "image/svg+xml", ".css": "text/css", ".bin": "application/octet-stream"};
-createServer((q, r) => {
-    const path = new URL(q.url, "http://x").pathname.replace(/\.\./g, "");
-    const file = path.startsWith("/assets/") && existsSync("/app-assets" + path.slice(7)) ? "/app-assets" + path.slice(7) : "/app" + (path === "/" ? "/index.html" : path);
-    if (!existsSync(file)) return void r.writeHead(path === "/favicon.ico" ? 204 : 404).end();
-    r.writeHead(200, {"content-type": TYPES[extname(file)] ?? "text/plain"}).end(readFileSync(file));
-}).listen(4173);
-
+serve();
 let failed = 0;
 const check = (what, ok, detail = "") => {
     if (!ok) failed++;

@@ -130,7 +130,7 @@ export function annotate(version: Version, file: string, text: string, timelineO
         else if (line === end + "};") fn = "";
         const fits = (at: string, context?: string) => !isComment(line) && line.includes(at) && (!context || `${above} ${before}`.includes(context));
         const pad = /^ */.exec(line)![0], bug = bugs.find(b => isIn(b, version) && fits(b.at, b.above)), e = exceptions.find(([at, , context]) => fits(at, context));
-        const own = fixes.filter(([b, f]) => !isIn(b, version) ? false : f.at ? fits(f.at, f.above) : b === bug);
+        const own = fixes.filter(([b, f]) => !isIn(b, version) || !isIn(f, version) ? false : f.at ? fits(f.at, f.above) : b === bug);
         if (!isComment(line)) [above, before] = [before, line.trim()];
         if (bug) {
             places.push({bug, version, file, fn, line: result.length + 1});
@@ -172,8 +172,8 @@ const switchOf = (b: Bug): string => `settings.${settingOf(b)}`;
 const fixes: [Bug, Fix][] = bugs.flatMap(b => (b.fix ?? []).map(f => [b, f] as [Bug, Fix]));
 /** Where a repair was put in. */
 const repaired: [Fix, Version][] = [];
-/** Whether a version has this mistake. */
-const isIn = (b: Bug, v: Version): boolean => !b.in || b.in.includes(v);
+/** Whether a version has this mistake or needs this part of its repair. */
+const isIn = (b: Bug | Fix, v: Version): boolean => !b.in || b.in.includes(v);
 /** In how many places of a version it is. */
 const timesIn = (b: Bug, v: Version): number => !isIn(b, v) ? 0 : typeof b.times === "object" ? b.times[v] ?? 1 : b.times ?? 1;
 
@@ -237,7 +237,7 @@ export const leftOver = (): string[] => [
     ...bugs.filter(b => !b.fix === !b.unfixed).map(b => `bugs.ts: "${b.at}" needs either a repair or a reason why it has none`),
     ...bugs.filter(b => b.questionable && !b.fix).map(b => `bugs.ts: "${b.at}" has no repair that could be questionable`),
     ...VERSIONS.flatMap(v => [
-        ...fixes.map(([b, f]) => [b, f, repaired.filter(([g, w]) => g === f && w === v).length] as const).filter(([b, f, n]) => n !== (f.at && isIn(b, v) ? 1 : timesIn(b, v)))
+        ...fixes.map(([b, f]) => [b, f, repaired.filter(([g, w]) => g === f && w === v).length] as const).filter(([b, f, n]) => n !== (!isIn(f, v) ? 0 : f.at && isIn(b, v) ? 1 : timesIn(b, v)))
             .map(([b, f, n]) => `bugs.ts, ${v}: the repair of "${f.at ?? b.at}" is in ${n} places`),
         ...bugs.map(b => [b, found.filter(p => p.bug === b && p.version === v).length] as const).filter(([b, n]) => n !== timesIn(b, v))
             .map(([b, n]) => `bugs.ts, ${v}: "${b.at}" is in ${n} places`),

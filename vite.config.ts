@@ -29,7 +29,7 @@ export default defineConfig(({mode}) => ({
     build: mode === "smoke"
         ? {
             target: "es2022", outDir: "extracted/smoke", emptyOutDir: true, copyPublicDir: false, chunkSizeWarningLimit: 4000,
-            rolldownOptions: {input: {index: "index.html", bot: "tools/bot.ts"}, preserveEntrySignatures: "strict", output: {entryFileNames: "[name].js"}},
+            rolldownOptions: {input: {index: "index.html", bot: "tools/bot.ts", repairs: "tools/repairs.ts"}, preserveEntrySignatures: "strict", output: {entryFileNames: "[name].js"}},
         }
         : {target: "es2022", chunkSizeWarningLimit: 4000},
     // the source material is large and never imported
