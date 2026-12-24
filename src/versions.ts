@@ -12,11 +12,16 @@ export interface Release {
     title: string;
     /** What the names of its saves begin with. They know other items and endings in each release, so none reads those of another one. */
     saves: string;
+    /**
+     * The Eternal Edition moves everything and reads the keys only then, so a key moves Isaac one frame later. The older ones do it the other way
+     * round, there is no delay to hide.
+     */
+    movesBeforeKeys: boolean;
     code(): Promise<Code>;
 }
 
 export const releases: Release[] = [
-    {id: "original", title: "The Binding of Isaac", saves: "tboi-original:", code: () => import("./game/original")},
-    {id: "wotl", title: "Wrath of the Lamb", saves: "tboi-wotl:", code: () => import("./game/wotl")},
-    {id: "eternal", title: "Eternal Edition", saves: "tboi:", code: () => import("./game/eternal")},
+    {id: "original", title: "The Binding of Isaac", saves: "tboi-original:", movesBeforeKeys: false, code: () => import("./game/original")},
+    {id: "wotl", title: "Wrath of the Lamb", saves: "tboi-wotl:", movesBeforeKeys: false, code: () => import("./game/wotl")},
+    {id: "eternal", title: "Eternal Edition", saves: "tboi:", movesBeforeKeys: true, code: () => import("./game/eternal")},
 ];

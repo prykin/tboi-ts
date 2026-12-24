@@ -673,6 +673,31 @@ export async function things(hz = 120, seen?: (name: string, picture: number, th
 }
 
 /**
+ * How far Isaac moves in the picture with each frame, in the empty room: he walks to the right, slows down and turns round. `jerk` is the largest
+ * change of that, 3 pixels are usual.
+ */
+export function walk(): {steps: number[]; jerk: number} {
+    const g = game(), p = g.player, steps: number[] = [];
+    for (const b of g.things) if (b && b !== p) b.isFinished = true;
+    step(3);
+    g.tileValues.fill(0);
+    [p.positionX, p.positionY, p.velocityX, p.velocityY] = [320, 280, 0, 0];
+    step(3);
+    const place = () => (p.__.lead ?? p.__.m)[4] / 20;
+    let last = place();
+    for (const [code, frames] of [[68, 9], [0, 5], [65, 9]]) {
+        if (code) key(code, true);
+        for (let i = 0; i < frames; i++) {
+            step();
+            steps.push(place() - last);
+            last = place();
+        }
+        if (code) key(code, false);
+    }
+    return {steps, jerk: Math.round(Math.max(...steps.slice(1).map((s, i) => Math.abs(s - steps[i]))) * 10) / 10};
+}
+
+/**
  * Walks through `n` doors. In each picture Isaac has to go on his way through a door or its wall at the pace of a walk (`jump`: by how many
  * pixels he was too fast, `worst` says where), he must not be `missing` nor drawn `over` a lintel.
  */

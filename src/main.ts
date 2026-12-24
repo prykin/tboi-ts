@@ -84,7 +84,7 @@ async function main(): Promise<void> {
     if (import.meta.env.MODE !== "production" && params.has("paused")) control.paused = true;
     control.poll = pollGamepads;
     control.ticked = () => {
-        lead();
+        lead(release.movesBeforeKeys);
         fadeTicked();
         menuTicked();
     };

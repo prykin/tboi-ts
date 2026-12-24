@@ -71,12 +71,24 @@ async function choice() {
             return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
         }),
         link: document.querySelector(".ribbon").href,
+        large: [...document.querySelectorAll(".release")].filter(b => getComputedStyle(b).transform !== "none").map(b => b.firstChild.alt),
     }));
+    // the mouse may stand on a logo from the start
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(300);
     const first = await look();
     await page.screenshot({path: `/out/${name}-start.png`});
-    check("the start shows three versions and two switches", first.logos.length === 3 && first.on === "false,false" && first.fits
+    check("the start shows three versions and two switches", first.logos.length === 3 && first.on === "false,false" && first.fits && !first.large.length
         && first.link === "https://github.com/prykin/tboi-ts", first);
-    // by the keyboard: the version played last has the focus, below it are the switches
+    await page.hover(".release:nth-child(2)");
+    await page.waitForTimeout(300);
+    const hovered = (await look()).large;
+    // the first key only shows the choice, it stands on the version that was played last, below it are the switches
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    const shown = (await look()).large;
+    check("only the logo under the mouse or the one chosen with the keyboard is large", hovered.join() === "Wrath of the Lamb" && shown.join() === "Eternal Edition",
+        {hovered, shown});
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Space");
     await page.keyboard.press("ArrowDown");
@@ -89,6 +101,7 @@ async function choice() {
     const game = await page.evaluate(() => ({title: document.title, state: flash.audio.state, saves: Object.keys(localStorage).join()}));
     await go("?");
     await page.waitForSelector(".release");
+    await page.keyboard.press("ArrowDown");
     const again = (await look()).on, focus = await page.evaluate(() => document.activeElement?.querySelector("img")?.alt);
     check("the start works with the keyboard and remembers the choice", both === "true,true" && again === "true,false"
         && game.title === "The Binding of Isaac" && focus === "The Binding of Isaac", {both, again, focus, ...game});
@@ -102,13 +115,15 @@ async function versions() {
         const report = await page.evaluate(async () => {
             window.bot = await import("/bot.js");
             await bot.start(5);
+            window.jerk = bot.walk().jerk;
             const rooms = await bot.tour([2, 6], {frames: 60, items: 3, shot: () => flash.render()});
             flash.display._root.saveFile.data.deads = 77;
             return rooms;
         });
         await shot(id);
-        const errors = await page.evaluate(() => bot.errors.slice(0, 3));
+        const errors = await page.evaluate(() => bot.errors.slice(0, 3)), jerk = await page.evaluate(() => window.jerk);
         await page.waitForTimeout(1500);
+        check(`${title}: Isaac walks smoothly`, jerk > 0 && jerk < 4, jerk);
         const saves = await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes(":so:")));
         check(`${title} plays`, report.every(x => !x.failed && x.rooms > 5) && !errors.length, report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms`).join(", ") + errors);
         check(`${title} has its own saves`, saves.includes(`tboi-${id}:so:/so`) && !saves.includes("tboi:so:/so"), saves);
@@ -119,28 +134,18 @@ const shot = async file => writeFileSync(`/out/${name}-${file}.png`, Buffer.from
     return document.querySelector("#stage").toDataURL("image/png");
 })).split(",")[1], "base64"));
 
-/** Exit Game closes a tab that was opened by a link or a script. Browsers keep the others, there it has to stop the game and say so. */
+/** Exit Game leads back to the page with the choice, and from there into the next game. */
 async function exit() {
-    const leave = p => p.evaluate(() => {
-        flash.display.queueAction(flash.display.rootNode, () => flash.display._root.quitGame());
+    leaving = true;
+    await page.evaluate(() => {
         flash.control.paused = false;
+        flash.display.queueAction(flash.display.rootNode, () => flash.display._root.quitGame());
         flash.step();
     }).catch(() => {});
-    const [tab] = await Promise.all([context.waitForEvent("page"), page.evaluate(() => {
-        flash.control.paused = true;
-        window.open("/?version=eternal&nowait");
-    })]);
-    await tab.waitForFunction(() => window.flash?.display._root?.quitGame, undefined, {timeout: 60000});
-    const closes = tab.waitForEvent("close", {timeout: 20000}).then(() => true, () => false);
-    await leave(tab);
-    check("Exit Game closes a tab opened by a link", await closes);
-    const gone = page.waitForEvent("close", {timeout: 3000}).then(() => true, () => false);
-    await leave(page);
-    if (await gone) return check("Exit Game closes the first tab too", true);
-    const left = await page.evaluate(() => ({text: document.querySelector("#message")?.textContent, hidden: document.querySelector("#stage").hidden, sound: flash.audio.state}));
-    await page.mouse.click(300, 300);
-    const again = await until(() => !window.flash || !flash.control.over, undefined, 60000);
-    check("Exit Game stops the game where the tab has to stay, a click starts it again", /close this tab/.test(left.text) && left.hidden && left.sound !== "running" && again, left);
+    const logos = await page.waitForSelector(".release", {timeout: 20000}).then(() => page.locator(".release").count(), () => 0);
+    const address = new URL(page.url()).search;
+    await open("Wrath of the Lamb");
+    check("Exit Game leads back to the choice of the version", logos === 3 && !address && /Wrath/.test(await page.title()), {logos, address, title: await page.title()});
 }
 
 async function windowAndSaves() {

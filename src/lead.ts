@@ -1,6 +1,7 @@
 // Shows Isaac one frame of the movie ahead of the rest. The game first moves everything with the speed of the frame before and reads
 // the keys only then, so a key moves Isaac one frame later. The speed after the keys is already known: the next frame will add it to
-// the position, unless something is in the way. Only the picture changes, the game does not notice.
+// the position, unless something is in the way. Only the picture changes, the game does not notice. The older versions move after the keys,
+// there only the way through the doors is left.
 import {_root, copyOf, doorway, playCopy} from "./flash/display";
 import type {Node} from "./flash/display";
 import type {Box, Mat} from "./flash/geom";
@@ -103,8 +104,8 @@ function pass(room: Node, isaac: Node): void {
     doorway.area = front(old ? (passage.side + 2) % 4 : passage.side);
 }
 
-export function lead(): void {
-    ahead();
+export function lead(isBehind: boolean): void {
+    if (isBehind) ahead();
     const isaac: Node | undefined = _root.room?.player?.__;
     if (isaac?.parent) pass(isaac.parent, isaac);
     else last = passage = doorway.isaac = doorway.copy = undefined;
