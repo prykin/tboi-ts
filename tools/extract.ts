@@ -5,7 +5,7 @@
 //   public/assets/images/*.png   bitmaps
 //   public/assets/sounds/*.mp3   event sounds and timeline streams
 // and extracted/actions.json (AVM1 bytecode) for tools/convert.ts.
-import {copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync} from "node:fs";
+import {copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync} from "node:fs";
 import {cpus} from "node:os";
 import {Worker} from "node:worker_threads";
 import type {Node} from "./swf/xml.ts";
@@ -358,6 +358,17 @@ for (const f of readdirSync(root + "extracted/media/images")) {
     copyFileSync(`${root}extracted/media/images/${f}`, `${out}images/${f}`);
 }
 for (const [id, c] of Object.entries(chars)) if (c.t === "image" && !c.file) console.warn("No image file for", id);
+
+// the sounds get the names that the scripts use, without spaces because not every server finds such files. Many of these names end in .wav, but
+// every sound of the movie is an MP3
+for (const [name, id] of Object.entries(exports)) {
+    const c = chars[id];
+    if (c?.t !== "sound") continue;
+    const file = name.replace(/\.(mp3|wav)$/, "").replaceAll(" ", "_") + ".mp3";
+    if (existsSync(`${out}sounds/${file}`)) throw new Error("Two sounds with the name " + file);
+    renameSync(`${out}sounds/${c.file}`, `${out}sounds/${file}`);
+    c.file = file;
+}
 
 writeFileSync(out + "library.json", JSON.stringify({stage, chars, exports, root: rootTimeline.finish()}));
 writeFileSync(root + "extracted/actions.json", JSON.stringify(actions));

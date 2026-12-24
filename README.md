@@ -53,13 +53,13 @@ progress from `serial.txt`.
 | Step | Command | Result |
 | --- | --- | --- |
 | Dump the SWF with [FFDec](https://github.com/jindrapetrik/jpexs-decompiler) in Docker | `npm run ffdec:xml`, `npm run ffdec:media` | `extracted/` |
-| Build runtime assets | `npm run assets` | `public/assets/`: timelines, triangulated shapes, PNG, MP3 |
+| Build runtime assets | `npm run assets` | `public/assets/`: timelines, triangulated shapes, PNG, MP3. Restart the dev server afterwards |
 | Convert the bytecode | `npm run convert` | `src/game/*.ts` |
 | Check the converted code against the bytecode | `npm run verify` | a report, must end with 0 mismatches |
 
 - **Shapes** are triangulated once instead of being exported to SVG. The game has thousands of small vector frames, and drawing them as
   triangles with multisampling gives the same edges as Flash without rasterizing SVG at runtime. Bitmaps are PNG, sounds are the original
-  MP3 data.
+  MP3 data in files with the names that the game has for them.
 - **Code** is generated from the bytecode and not from the `.as` files of FFDec, because the latter are wrong in several places.
   `npm run verify` runs the bytecode and the TypeScript symbolically along the same paths, which are steered towards every branch, and
   compares every side effect.
