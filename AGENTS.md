@@ -2,8 +2,7 @@
 
 The port is authentic: the TypeScript version must behave like the SWF. The goal of this stage is readable code, not other code: names, types
 and comments for the logic of the original, through the dictionary in `tools/names`. No refactoring. `src/game` stays generated and checked
-against the bytecode until the owner decides otherwise. `prev-README.md` and `prev-AGENTS.md` describe the previous attempt and are kept for
-reference only.
+against the bytecode until the owner decides otherwise.
 
 ## Layout
 
