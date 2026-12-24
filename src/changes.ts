@@ -232,6 +232,22 @@ function walkByStick(): void {
     });
 }
 
+/**
+ * Escape opens the pause, and pressed again it now goes back to the game. The original asked whether to leave the game instead; that question
+ * still comes with a click on Exit Game.
+ */
+function escapeResumes(): void {
+    scripts.buttons.set(853, scripts.buttons.get(853)!.flatMap(b => [{...b, key: undefined}, {
+        on: [],
+        key: "Escape",
+        run() {
+            _root.room.isRunning = true;
+            // the key is still down, it must not open the pause again
+            _root.room.pauseKeyReleased = false;
+        },
+    }]));
+}
+
 /** Called before the first frame of the movie. */
 export function applyChanges(): void {
     // The game remembers full screen, also when the tab was closed in it. A page should not take the whole screen with the first click.
@@ -248,6 +264,7 @@ export function applyChanges(): void {
     spinRandom();
     lastShot();
     walkByStick();
+    escapeResumes();
     unlocksDoNotStop();
 
     // The menu counts deaths, items, secrets and endings once, in its second frame. Delete Save cleared the progress, but Stats and
