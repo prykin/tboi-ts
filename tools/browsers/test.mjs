@@ -661,7 +661,7 @@ async function walks() {
         await bot.level(1);
         return bot.doors(8);
     });
-    check("Isaac walks through doors", doors.passed > 3 && !doors.missing && doors.jump < 0.2 && !doors.over, doors);
+    check("Isaac walks through doors", doors.passed > 3 && !doors.missing && doors.jump < 0.2 && !doors.over && !doors.lost, doors);
     const things = await page.evaluate(() => bot.things());
     check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);
     const drawn = await page.evaluate(async () => {

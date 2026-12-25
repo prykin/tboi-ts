@@ -165,7 +165,7 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   ```
 
   `await bot.parade()` shows every enemy and boss alive, hurt and dying, `await bot.things()` everything else (bombs, chests, fires, blocks,
-  items), `bot.doors(8)` walks through doors and checks the pace and that Isaac stays under the lintels. They look at each picture of a made
+  items), `bot.doors(8)` walks through doors and checks the pace, that Isaac stays under the lintels and that the old room is there. They look at each picture of a made
   up display and report figures whose parts do not stay together or that are not on the way between the last frames of the logic.
   `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
   `bot.walk()` measures how evenly Isaac walks.

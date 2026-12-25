@@ -234,7 +234,8 @@ function walkByStick(): void {
                 return byStick && length < STANDS && x === $.player?.velocityX && y === $.player.velocityY ? STANDS : length;
             };
             $.updatePlayer = function () {
-                updatePlayer();
+                // it draws `this` into the picture of the old room when Isaac goes through a door
+                updatePlayer.call($);
                 legs = byStick ? legs % 1 + Math.min(1, getVectorLength($.player.velocityX, $.player.velocityY) / STRIDES) : 1;
                 for (const n of held) n.playing = true;
                 held.clear();

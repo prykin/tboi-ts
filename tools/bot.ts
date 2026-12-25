@@ -706,10 +706,11 @@ export function walk(): {steps: number[]; jerk: number} {
 
 /**
  * Walks through `n` doors. In each picture Isaac has to go on his way through a door or its wall at the pace of a walk (`jump`: by how many
- * pixels he was too fast, `worst` says where), he must not be `missing` nor drawn `over` a lintel.
+ * pixels he was too fast, `worst` says where), he must not be `missing` nor drawn `over` a lintel. The old room must not be `lost` while it slides
+ * away.
  */
-export function doors(n: number, hz = 120): {passed: number; missing: number; jump: number; over: number; worst?: object} {
-    const {display, advance} = f(), {tween, doorway} = display, result = {passed: 0, missing: 0, jump: 0, over: 0, worst: undefined as object | undefined};
+export function doors(n: number, hz = 120): {passed: number; missing: number; jump: number; over: number; lost: number; worst?: object} {
+    const {display, advance} = f(), {tween, doorway} = display, result = {passed: 0, missing: 0, jump: 0, over: 0, lost: 0, worst: undefined as object | undefined};
     for (let i = 0; i < n; i++) {
         // also through the pictures between two levels
         for (let k = 0; k < 40 && (root()._currentframe !== 2 || !game()?.player || game().trapdoorX > 0); k++) {
@@ -738,7 +739,10 @@ export function doors(n: number, hz = 120): {passed: number; missing: number; ju
             if (root()._currentframe !== 2) break;
             // the game hides him when he falls through a trap door to the next level
             if (game()?.trapdoorX > 0) break;
-            entered ||= root().currentRoom !== room;
+            if (!entered && root().currentRoom !== room) {
+                entered = true;
+                if (root().oldRoomBitmap.empty) result.lost++;
+            }
             const isaac = game()?.player?.__, node = doorway.copy ?? isaac, home = doorway.copy ? doorway.room : isaac?.parent;
             tween.on = true;
             const m = home?.visible && node?.visible && node.shownMatrix();

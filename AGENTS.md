@@ -34,7 +34,8 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   `src/lead.ts`: lets Isaac walk through the doors and shows him one frame ahead of the logic, the latter only where the version moves him
   before it reads the keys (`movesBeforeKeys`). `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/slide.ts`:
   the way between the pages of the main menu, by the time of each picture. `src/changes.ts`: what the owner wants to be different from the
-  original, it wraps scripts of `src/game` and has to work in all versions.
+  original, it wraps scripts of `src/game` and has to work in all versions. A wrapper calls the script with `.call($)`: some scripts use `this`,
+  without it the old room was missing behind the doors.
 
 ## Rules of the runtime
 
