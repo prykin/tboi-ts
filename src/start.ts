@@ -10,7 +10,7 @@ const REPOSITORY = "https://github.com/prykin/tboi-ts";
 const SWITCHES: [name: keyof typeof settings, title: string, about: string][] = [
     ["fixBugs", "Fix bugs", "of the original that are only seen or heard"],
     ["questionableFixes", "Fix the questionable ones too", "monsters, items and floors change, the game plays differently"],
-    ["qualityOfLife", "Quality of life", "unlocks are shown in the corner and do not stop the game"],
+    ["qualityOfLife", "Quality of life", "small comforts that the original did not have"],
 ];
 
 /** What was chosen the last time. */

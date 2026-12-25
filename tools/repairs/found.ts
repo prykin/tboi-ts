@@ -2,7 +2,7 @@
 import type {Thing} from "../../src/game/types";
 import {ActiveItem, Character, Item, Kind, Trinket} from "../../src/game/values";
 import {enter, level, script, step} from "../bot";
-import {ALWAYS, SINCE_WOTL, act, clear, count, create, heard, inScript, instead, rolled, room, root, secretDoor, wait, withTrinkets, type Check} from "./helpers";
+import {ALWAYS, SINCE_WOTL, act, beside, clear, count, create, heard, inScript, instead, rolled, room, root, secretDoor, wait, withTrinkets, type Check} from "./helpers";
 
 export const found: Check[] = [{
     name: "door from the challenge room to the super secret room with X-Ray Vision",
@@ -78,7 +78,8 @@ export const found: Check[] = [{
             return Math.floor(room().tmp1 as number) === 9;
         }) / 20);
     },
-    original: v => v > 90, repaired: v => v < 75,
+    // 168 and 75 by the chances in the script
+    original: v => v > 130, repaired: v => v < 100,
 }, {
     name: "Shoop da Whoop! with Brimstone, times the damage of a tear",
     in: SINCE_WOTL,
@@ -829,6 +830,33 @@ export const found: Check[] = [{
         return parts.map(p => Math.round(p.maxHp) / 100).join();
     },
     original: v => v !== "1,1,1,1", repaired: v => v === "1,1,1,1",
+}, {
+    name: "music after a teleport out of the challenge room",
+    in: ALWAYS,
+    setting: "fixBugs",
+    measure: async () => {
+        await level(3);
+        const [cell, next] = beside(), music = (): string => root().music?.soundName?.replace(/-.*/, "") ?? "";
+        root().challengeRoom = cell;
+        // the tunes at the beginning of a floor come to their end by themselves only
+        for (let i = 0; i < 20 && !/^m\d+-[01]/.test(root().music?.soundName ?? ""); i++) {
+            script(() => root().music && (root().music.isFinished = true));
+            step(30);
+        }
+        const floor = music();
+        enter(cell);
+        room().challengeStage = 2;
+        const go = (frames: number) => wait(frames, 320, 280, () => {});
+        go(150);
+        const fight = music();
+        script(() => {
+            room().teleportTarget = next;
+            room().startTeleport();
+        });
+        go(150);
+        return [fight === floor ? "no fight" : "fight", root().currentRoom === next, music() === floor ? "floor" : music() === fight ? "fight" : music()].join();
+    },
+    original: v => v === "fight,true,fight", repaired: v => v === "fight,true,floor",
 }];
 
 /** Lets two things touch each other, inside of a script. */

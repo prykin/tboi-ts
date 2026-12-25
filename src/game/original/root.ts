@@ -579,8 +579,16 @@ export const root: FrameScripts = {
                             $.tmp1 = 7;
                         } else if (_root.fightMusic) {
                             $.tmp1 = 6;
-                            if (!eq(_root.currentRoom, $.challengeRoom)) {
+                            // BUG OF THE ORIGINAL: `ambushMusicPlays` is the mark by which the music of a fight ends as soon as Isaac is in
+                            // another room. The challenge room does not get it, as if nobody could leave it during the fight. Effect:
+                            // Whoever teleports out of the challenge room or comes back to life in another room hears the music of the
+                            // fight there until its track is over, almost a minute at worst.
+                            if (settings.fixBugs) {
                                 _root.ambushMusicPlays = true;
+                            } else {
+                                if (!eq(_root.currentRoom, $.challengeRoom)) {
+                                    _root.ambushMusicPlays = true;
+                                }
                             }
                         }
                         if ($.musicIntro) {

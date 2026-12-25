@@ -985,5 +985,13 @@ export const bugs: Bug[] = [
         effect: "The first dead end of a floor never becomes a special room.",
         fix: [{change: "random($.deadEnds?.length) + 1", by: "random($.deadEnds?.length)"}],
         questionable: true,
+    }, {
+        at: "if (!eq(_root.currentRoom, $.challengeRoom)) {",
+        cause: "`ambushMusicPlays` is the mark by which the music of a fight ends as soon as Isaac is in another room. The challenge room does not " +
+            "get it, as if nobody could leave it during the fight.",
+        effect: "Whoever teleports out of the challenge room or comes back to life in another room hears the music of the fight there until its " +
+            "track is over, almost a minute at worst.",
+        fix: [{instead: ["_root.ambushMusicPlays = true;"]}],
+        fixed: "the music of the floor comes back at once, as after every other fight.",
     },
 ];
