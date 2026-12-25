@@ -13,6 +13,7 @@ import {fade, fadeTicked} from "./fade";
 import {pollGamepads} from "./gamepad";
 import {lead} from "./lead";
 import {menuShown, menuTicked, watchOtherDevices} from "./menu";
+import {resumeTicked} from "./resume";
 import {seedShown, useSeed} from "./seed";
 import {settings} from "./settings";
 import {slide} from "./slide";
@@ -92,6 +93,7 @@ async function main(): Promise<void> {
         fadeTicked();
         menuTicked();
         unlockTicked();
+        resumeTicked();
     };
     control.shown = (now = performance.now()) => {
         slide(now);

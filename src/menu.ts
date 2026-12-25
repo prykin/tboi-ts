@@ -38,14 +38,16 @@ interface Page {
     turns?: boolean;
     /** Buttons that can not be chosen. */
     without?: string[];
-    /** Neighbours that are not the nearest ones: left, up, right, down. "" is for none. */
+    /** Neighbours that are not the nearest ones: left, up, right, down. "" is for none, of several names the first one that is there counts. */
     ways?: Record<string, (string | undefined)[]>;
 }
 
 const PAGES: Record<string, Page> = {
     // the pages of the main menu by `page`
-    main: {level: 0, first: ["7084"], start: "7084", ways: {
-        7084: ["7167", "", "7252"], 7167: [undefined, undefined, "7084"], 7252: ["7084"], 7099: [undefined, "7084"], 7096: [undefined, "7084"],
+    // 100003 is CONTINUE, see resume.ts
+    main: {level: 0, first: ["100003", "7084"], start: "100003 7084", ways: {
+        100003: ["7167", "", "7252"], 7084: ["7167", "", "7252"], 7167: [undefined, undefined, "100003 7084"], 7252: ["100003 7084"],
+        7099: [undefined, "100003 7084"], 7096: [undefined, "100003 7084"],
     }},
     0: {level: 1, first: ["7167"], back: "7168"},
     1: {level: 1, first: ["7266", "7168"], back: "7168"},
@@ -190,7 +192,7 @@ const nearest = (box: Box): Choice | undefined => choices.slice().sort((a, b) =>
 /** The next button in a direction. One that is rather in another direction is taken only if there is no other one. */
 function next(from: Choice, direction: number): Choice | undefined {
     const way = PAGES[name].ways?.[from.key]?.[direction];
-    if (way !== undefined) return find([way]);
+    if (way !== undefined) return find(way.split(" "));
     const along = direction % 2 as 0 | 1, across = 1 - along as 0 | 1, sign = direction < 2 ? -1 : 1, a = from.box;
     let best: Choice | undefined, least = Infinity;
     for (const c of choices) {
@@ -275,7 +277,7 @@ export function menuPress(what: "ok" | "back" | "start" | "x" | "y"): void {
     const page = PAGES[name], shown = active;
     usePad(true);
     if (!page || name === "pause3" && performance.now() - opened < LATE) return;
-    const c = what === "ok" ? shown ? chosen : undefined : find([page[what]]);
+    const c = what === "ok" ? shown ? chosen : undefined : find(page[what]?.split(" ") ?? []);
     if (!c || c.button.removed) return;
     // the next page is known after the next frame of the movie
     choices = [];

@@ -10,6 +10,12 @@ const HOLE = 17;
 /** The walls of the secret rooms that were blown open, for each floor; its list of rooms is made anew with it. */
 const blown = new WeakMap<object, Set<string>>();
 
+/** The ways that are open on this floor, for a run that is saved, and back again. */
+export const openWays = (): string[] => [...blown.get(_root.roomLayouts) ?? []];
+export function reopenWays(ways: string[]): void {
+    if (_root.roomLayouts) blown.set(_root.roomLayouts, new Set(ways));
+}
+
 /**
  * A way into the secret or the super secret room that was blown open stays open. In the original it is a wall again as soon as Isaac comes back
  * to the room, only the way he has just taken is open. Ordinary doors close as before: only a fight closes them, and it begins anew with the room.

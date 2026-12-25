@@ -131,6 +131,22 @@ async function versions() {
         check(`${title} plays`, report.every(x => !x.failed && x.rooms > 5) && !errors.length, report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms`).join(", ") + errors);
         check(`${title} has its own saves`, saves.includes(`tboi-${id}:so:/so`) && !saves.includes("tboi:so:/so"), saves);
     }
+    // a run goes on after the page was opened again, until Isaac dies
+    for (const title of ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) {
+        await open(title);
+        const left = await page.evaluate(async () => {
+            window.bot = await import("/bot.js");
+            await bot.start(6);
+            return bot.leave();
+        });
+        await open(title);
+        const {words, seen, saved} = await page.evaluate(async () => {
+            window.bot = await import("/bot.js");
+            return bot.goOn();
+        });
+        const same = seen === left;
+        check(`${title}: a run goes on`, same && words.join(" ") === "true,false false,true" && saved[0] === saved[1] + 1, {words, saved, same: same || [left, seen]});
+    }
 }
 const shot = async file => writeFileSync(`/out/${name}-${file}.png`, Buffer.from((await page.evaluate(() => {
     flash.render();

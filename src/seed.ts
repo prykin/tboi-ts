@@ -47,18 +47,37 @@ function fromSeed(text: string, run: () => void): void {
     }
 }
 
+/** The game is about to lay out a floor; then to begin a run. */
+const isFloor = (): boolean => !(_root.roomLayouts?.length > 1);
+const isRun = (): boolean => isFloor() && (_root.isNewRun || _root.activeItem === undefined);
+
+/** The seed of the run that is about to begin is known already. */
+let isChosen = false;
+
+/** The seed of this run or, if one is about to begin, of that one. Asked before the script of the room. */
+export function seedOfRun(): {seed: string; floors: number} {
+    if (isRun() && !isChosen) {
+        seed = settings.qualityOfLife ? wanted || newSeed() : "";
+        floors = 0;
+        isChosen = true;
+    }
+    return {seed, floors};
+}
+
+/** For a run that goes on. */
+export function setSeed(ofRun: string, floorsBefore: number): void {
+    [seed, floors] = [ofRun, floorsBefore];
+    isChosen = isRun();
+}
+
 export function seedRuns(): void {
     const room = scripts.clips.get(6765)!;
     scripts.clips.set(6765, {
         ...room,
         1($: Room) {
-            // the condition by which the game lays out a floor, and the one by which it begins a run
-            const isFloor = !(_root.roomLayouts?.length > 1);
-            if (isFloor && (_root.isNewRun || _root.activeItem === undefined)) {
-                seed = settings.qualityOfLife ? wanted || newSeed() : "";
-                floors = 0;
-            }
-            if (isFloor && seed) {
+            seedOfRun();
+            isChosen = false;
+            if (isFloor() && seed) {
                 const {fadeScreen} = _root, floor = `floor ${++floors}`;
                 // it comes right after the numbers that are skipped by the clock
                 _root.fadeScreen = function (amount?: number) {
@@ -71,7 +90,9 @@ export function seedRuns(): void {
                 } finally {
                     _root.fadeScreen = fadeScreen;
                 }
-            } else room[1]($);
+            // the first release tosses a coin here for what the shop sells
+            } else if (seed && !_root.visitedRooms?.[_root.currentRoom]) fromSeed(`door ${floors} ${_root.currentRoom}`, () => room[1]($));
+            else room[1]($);
             const {setUpRoom} = $;
             $.setUpRoom = function () {
                 if (seed && !$.wasVisited) fromSeed(`room ${floors} ${_root.currentRoom}`, () => setUpRoom.call($));

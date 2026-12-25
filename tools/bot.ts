@@ -804,6 +804,83 @@ export async function redraw(frames: number, every = 5): Promise<{wrong: number;
     return {wrong: result.wrong, drawn: +(result.drawn / n).toFixed(3), draws: Math.round(result.draws / n)};
 }
 
+/** What a run has to bring along when the page was closed: Isaac, the floor, what lies in this room and which doors are there. */
+function sight(): string {
+    const r = root(), {player, things, doors} = game();
+    // things push each other apart for as long as Isaac is there
+    const pickups = r.roomPickups.map((list: number[][]) => list?.map(([kind, x, y]) => [kind, Math.round(x), Math.round(y)]));
+    return JSON.stringify([
+        r.floorNumber, r.roomLayouts, r.currentRoom, r.visitedRooms, pickups, player.hp, player.maxHp, r.soulHearts, r.coins, r.bombs, r.keys, r.activeItem,
+        r.itemCounts, r.treasurePool, things.filter(t => t && t !== player).map(t => [t.kind, t.item, t.subtype]), Object.values(doors).map(d => d._visible),
+        document.querySelector("#seed")!.textContent,
+    ]);
+}
+
+/** Plays a bit with `qualityOfLife` and stops in the treasure room, for goOn() after the page was opened again. */
+export async function leave(): Promise<string> {
+    f().settings.qualityOfLife = true;
+    // the run gets its seed when it begins
+    script(() => game().startNextFloor(true));
+    do await level(3); while (!(root().treasureRoom > 0));
+    const r = root(), {bossRoom, firstBossRoom, miniBossRoom, treasureRoom} = r;
+    r.coins = 17;
+    r.bombs = 5;
+    r.soulHearts = 1.5;
+    script(() => r.itemCounts[12] = game().itemCounts[12] = 1);
+    const rooms = [...r.roomLayouts.keys()].filter(i => r.roomLayouts[i] && ![bossRoom, firstBossRoom, miniBossRoom, treasureRoom].includes(i));
+    for (const room of rooms.slice(0, 4)) {
+        enter(room);
+        for (const t of game().things) if (isEnemy(t)) t.isFinished = true;
+        script(() => game().createThing(260, 260, 0, 0, 0, 0, 5.02));
+        step(20);
+    }
+    enter(treasureRoom);
+    step(40);
+    f().control.shown();
+    return sight();
+}
+
+/** The words of the menu that can be seen, CONTINUE and START. */
+const words = (): string => [100003, 7084].map(id => (root().mainMenu.menuPages as any).__.children.find((n: any) => n.id === id).visible).join();
+
+/** Goes on from the menu with the space bar, then Isaac dies. */
+export async function goOn(): Promise<{words: string[]; seen: string; saved: number[]}> {
+    // the other versions have their own
+    const {settings} = f(), saved = () => Object.keys(localStorage).filter(k => k.endsWith(":run")).length, seen: string[] = [], kept: number[] = [];
+    settings.qualityOfLife = true;
+    takeOver();
+    const menu = async () => {
+        for (let i = 0; i < 40 && root()._currentframe !== 5; i++) await press(32, 2, 8);
+        step(60);
+        seen.push(words());
+    };
+    await menu();
+    await press(32);
+    for (let i = 0; i < 300 && !(root()._currentframe === 2 && game()?.player); i++) step();
+    step(40);
+    f().control.shown();
+    const now = sight();
+    kept.push(saved());
+    script(() => {
+        root().itemCounts.fill(0);
+        game().itemCounts.fill(0);
+        root().soulHearts = 0;
+        game().player.hp = 0.5;
+        game().hurtPlayer(1, 10, false);
+    });
+    for (let i = 0; i < 300 && root().pauseMenu._currentframe !== 3; i++) step();
+    step(2);
+    kept.push(saved());
+    script(() => {
+        game().leaveRoom();
+        root().gotoAndStop("menu");
+    });
+    step(60);
+    seen.push(words());
+    settings.qualityOfLife = false;
+    return {words: seen, seen: now, saved: kept};
+}
+
 /** What the setting `qualityOfLife` changes in the rooms, without and with it. The seed of the address counts only with it. */
 export async function comforts(): Promise<{ways: string[]; stains: string[]; floors: string[]}> {
     const {settings} = f(), before = settings.qualityOfLife, ways: string[] = [], stains: string[] = [], floors: string[] = [];
