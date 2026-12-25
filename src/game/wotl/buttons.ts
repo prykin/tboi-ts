@@ -5,6 +5,7 @@ import {SharedObject, _root, gone, mdm, safe} from "../../flash";
 import {Character, Unlock} from "../values";
 import type {MovieClip} from "../../flash/movieclip";
 import type {Page} from "../types";
+import {settings} from "../../settings";
 
 export const buttons: Record<number, ButtonScript[]> = {
     850: [
@@ -601,7 +602,16 @@ export const buttons: Record<number, ButtonScript[]> = {
             run($: Page) {
                 $.current = _root.mainMenu?.menuPages;
                 if ($.current?.page == 1) {
-                    safe($.current).secretIndex--;
+                    // BUG OF THE ORIGINAL: The two arrows beside the found secrets are buttons that wait for the arrow keys, `on
+                    // (keyPress)`, but the script of the page looks whether these keys are down too. The buttons of the Eternal Edition do
+                    // not wait for a key any more. Effect: An arrow key goes on by two secrets instead of one, with an even number of them
+                    // half of them can only be seen with the mouse.
+                    if (settings.fixBugs) {
+                        safe($.current).secretIndex--;
+                        safe($.current).fire = 6;
+                    } else {
+                        safe($.current).secretIndex--;
+                    }
                     _root.playSound("character_select_left.wav");
                 }
             },
@@ -614,7 +624,13 @@ export const buttons: Record<number, ButtonScript[]> = {
             run($: Page) {
                 $.current = _root.mainMenu?.menuPages;
                 if ($.current?.page == 1) {
-                    safe($.current).secretIndex++;
+                    // Repair of mistake 110 in ORIGINAL-BUGS.md.
+                    if (settings.fixBugs) {
+                        safe($.current).secretIndex++;
+                        safe($.current).fire = 6;
+                    } else {
+                        safe($.current).secretIndex++;
+                    }
                     _root.playSound("character_select_right.wav");
                 }
             },

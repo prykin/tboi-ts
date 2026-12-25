@@ -1004,5 +1004,16 @@ export const bugs: Bug[] = [
             {at: "if (!($.tileValues?.length > 1)) {", above: "$.loadRoomItems();", before: ["$.drawMinimap();"]},
         ],
         fixed: "only the tiles of the two rooms change.",
+    }, {
+        at: "safe($.current).secretIndex--;",
+        in: UNTIL_WOTL,
+        cause: "The two arrows beside the found secrets are buttons that wait for the arrow keys, `on (keyPress)`, but the script of the page looks " +
+            "whether these keys are down too. The buttons of the Eternal Edition do not wait for a key any more.",
+        effect: "An arrow key goes on by two secrets instead of one, with an even number of them half of them can only be seen with the mouse.",
+        fix: [
+            {instead: ["safe($.current).secretIndex--;", "safe($.current).fire = 6;"]},
+            {at: "safe($.current).secretIndex++;", instead: ["safe($.current).secretIndex++;", "safe($.current).fire = 6;"]},
+        ],
+        fixed: "after the button the page waits as long as after a step of its own.",
     },
 ];

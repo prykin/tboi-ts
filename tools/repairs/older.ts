@@ -2,9 +2,11 @@
 import type {Thing} from "../../src/game/types";
 import {ActiveItem, Boss, Character, Item, Kind, Trinket} from "../../src/game/values";
 import type {Version} from "../../src/versions";
-import {enter, level, press, script, step} from "../bot";
+import {enter, level, press, script, start, step} from "../bot";
 import {act, beside, clear, count, create, heard, inScript, instead, room, root, secretDoor, wait, withTrinkets, type Check} from "./helpers";
 
+/** The arrow keys. */
+const LEFT = 37, RIGHT = 39;
 const OLDER: Version[] = ["original", "wotl"], WOTL: Version[] = ["wotl"], FIRST: Version[] = ["original"];
 
 /** Gives Isaac items for the time of `run`. */
@@ -555,6 +557,34 @@ export const older: Check[] = [{
         }
     },
     original: v => v[0] < v[4], repaired: v => v[0] > 3 && v.every((n: number) => n === v[0]),
+}, {
+    name: "an arrow key on the page of the found secrets",
+    in: OLDER,
+    setting: "fixBugs",
+    measure: async () => {
+        script(() => {
+            room().leaveRoom();
+            root().gotoAndStop("menu");
+        });
+        step(30);
+        const page = root().mainMenu.menuPages, {foundSecrets} = root(), before = [...foundSecrets];
+        foundSecrets.splice(0, Infinity, 1, 2, 3, 4, 5, 6, 7);
+        page.page = 1;
+        step(60);
+        page.toggleSecrets();
+        step(60);
+        const seen: number[] = [];
+        for (const key of [RIGHT, RIGHT, LEFT]) {
+            await press(key, 2, 20);
+            seen.push(page.secretIndex);
+        }
+        foundSecrets.splice(0, Infinity, ...before);
+        page.page = -1;
+        step(30);
+        await start();
+        return seen.join();
+    },
+    original: v => v === "2,4,2", repaired: v => v === "1,2,1",
 }, {
     // runs the first script of the game once more, so it is the last one
     name: "line under the name of Sacred Heart and of MEAT!",
