@@ -196,21 +196,21 @@ async function versions() {
         check(`${title} has its own saves`, saves.includes(`tboi-${id}:so:/so`) && !saves.includes("tboi:so:/so"), saves);
     }
     // a run goes on after the page was opened again, until Isaac dies
-    for (const title of ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) {
+    for (const title of ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) for (const where of ["treasure", "item", "fight", "boss"]) {
         await open(title);
-        await menuKeys(title);
-        const left = await page.evaluate(async () => {
+        if (where === "treasure") await menuKeys(title);
+        const left = await page.evaluate(async where => {
             window.bot = await import("/bot.js");
             await bot.start(6);
-            return bot.leave();
-        });
+            return bot.leave(where);
+        }, where);
         await open(title);
         const {words, seen, saved} = await page.evaluate(async () => {
             window.bot = await import("/bot.js");
             return bot.goOn();
         });
         const same = seen === left;
-        check(`${title}: a run goes on`, same && words.join(" ") === "true,false false,true" && saved[0] === saved[1] + 1, {words, saved, same: same || [left, seen]});
+        check(`${title}: a run goes on, ${where}`, same && words.join(" ") === "true,false false,true" && saved[0] === saved[1] + 1, {words, saved, same: same || [left, seen]});
     }
 }
 const shot = async file => writeFileSync(`/out/${name}-${file}.png`, Buffer.from((await page.evaluate(() => {

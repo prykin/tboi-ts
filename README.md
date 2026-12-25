@@ -17,15 +17,16 @@ Requirements: Node 22.18 or newer, Docker for the extraction.
 3. `npm run extract` builds the FFDec image and writes the assets to `public/assets`.
 4. `npm run dev` and open http://localhost:5173.
 
-The first page has a logo for each version that was extracted. A click on it starts the game, the arrow keys with Enter and a gamepad work too.
-The first two switches below repair mistakes of the original, see [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md): *Fix bugs* those that are only seen or
-heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never had: the
-window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret room that was
-blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down to it; the
-seed of the run stands above the frames per second; and a run is saved in every door. The seed decides about the floors, the rooms and their
-items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu has *Continue*
-in the place of *Start*: it leads back to the last room as it was when Isaac came in, a fight begins again. The run is forgotten when Isaac
-dies, with an ending, with *Delete Save* and when a challenge begins. Without the switches the game does what the SWF does.
+The first page has a logo for each version that was extracted. A click on it starts the game, the arrow keys with Enter and a gamepad work
+too. The first two switches below repair mistakes of the original, see [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md): *Fix bugs* those that are only
+seen or heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never
+had: the window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret
+room that was blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down
+to it; the seed of the run stands above the frames per second; and a run is saved in every door, after every fight as soon as the doors are
+open, and when Isaac has taken an item. The seed decides about the floors, the rooms and their items, not about the fights, and
+`&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu has *Continue* in the place of *Start*: it
+leads back to the last room, a fight that was not over begins again. The run is forgotten when Isaac dies, with an ending, with *Delete
+Save* and when a challenge begins. Without the switches the game does what the SWF does.
 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.

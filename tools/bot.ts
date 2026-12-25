@@ -807,17 +807,21 @@ export async function redraw(frames: number, every = 5): Promise<{wrong: number;
 /** What a run has to bring along when the page was closed: Isaac, the floor, what lies in this room and which doors are there. */
 function sight(): string {
     const r = root(), {player, things, doors} = game();
-    // things push each other apart for as long as Isaac is there
-    const pickups = r.roomPickups.map((list: number[][]) => list?.map(([kind, x, y]) => [kind, Math.round(x), Math.round(y)]));
+    // things push each other apart for as long as Isaac is there, and what flies around him comes only with the next room
+    const pickups = r.roomPickups.map((list: number[][], room: number) =>
+        list?.map(([kind, x, y]) => room === r.currentRoom ? [kind] : [kind, Math.round(x), Math.round(y)]));
     return JSON.stringify([
         r.floorNumber, r.roomLayouts, r.currentRoom, r.visitedRooms, pickups, player.hp, player.maxHp, r.soulHearts, r.coins, r.bombs, r.keys, r.activeItem,
-        r.itemCounts, r.treasurePool, things.filter(t => t && t !== player).map(t => [t.kind, t.item, t.subtype]), Object.values(doors).map(d => d._visible),
+        r.itemCounts, r.treasurePool, things.filter(t => t && t.kind > 3 && !t.isEmpty).map(t => [t.kind, t.item, t.subtype]), Object.values(doors).map(d => d._visible),
         document.querySelector("#seed")!.textContent,
     ]);
 }
 
-/** Plays a bit with `qualityOfLife` and stops in the treasure room, for goOn() after the page was opened again. */
-export async function leave(): Promise<string> {
+/**
+ * Plays a bit with `qualityOfLife` and stops in the treasure room, there with the item, after a fight or after the one with the boss, for goOn()
+ * after the page was opened again.
+ */
+export async function leave(where: "treasure" | "item" | "fight" | "boss" = "treasure"): Promise<string> {
     f().settings.qualityOfLife = true;
     // the run gets its seed when it begins
     script(() => game().startNextFloor(true));
@@ -834,7 +838,34 @@ export async function leave(): Promise<string> {
         script(() => game().createThing(260, 260, 0, 0, 0, 0, 5.02));
         step(20);
     }
-    enter(treasureRoom);
+    if (where === "treasure" || where === "item") {
+        enter(treasureRoom);
+        step(40);
+        const has = () => [r.activeItem, r.itemCounts].join(), before = has(), item = game().things.find(t => t?.item > 0)!;
+        for (let i = 0; where === "item" && has() === before; i++) {
+            if (i > 200) throw new Error("Isaac can not take the item");
+            game().player.positionX = item.positionX;
+            game().player.positionY = item.positionY + 20;
+            step();
+        }
+        // the Eternal Fly around it would hurt him, and the game does not bring it back either when he comes again
+        for (const t of game().things) if (t?.kind === 96) t.isFinished = true;
+    } else {
+        // without going through another door
+        const some = where === "boss" ? [bossRoom] : rooms.slice(4);
+        do {
+            if (!some.length) throw new Error("There is no room with a fight");
+            enter(some.shift()!);
+            // the picture of the boss comes first
+            await arrive();
+            step(20);
+        } while (!game().things.some(isEnemy));
+        r.coins = 23;
+        for (let i = 0; i < 300 && game().framesSinceClear < 30; i++) {
+            for (const t of game().things) if (isEnemy(t)) t.isFinished = true;
+            step();
+        }
+    }
     step(40);
     f().control.shown();
     return sight();

@@ -2,6 +2,8 @@
 //
 // The game makes the clip of the room anew behind every door, so all that a run is made of lies in `_root` at that moment, as plain numbers,
 // texts and lists. These are written down just before the room is built and put back at the same place later. A fight that had begun begins again.
+// When it is over they are written down once more, and when Isaac has taken an item: the game keeps up to date what it needs to build a room for
+// the second time.
 import {seedOfRun, setSeed} from "./seed";
 import {openWays, reopenWays} from "./comforts";
 import {_root, ButtonNode, HIT, scripts} from "./flash/display";
@@ -108,11 +110,46 @@ export function forgetRun(): void {
 
 const canResume = (): boolean => settings.qualityOfLife && !!saved;
 
+/** Where CONTINUE leads to, `other` for the second kind of the floor. */
+export function savedFloor(): {floor: number; other: boolean} | undefined {
+    if (!canResume()) return undefined;
+    const value = (name: string) => unpack(saved!.values[originalNames.get(name) ?? name] ?? null);
+    return {floor: Number(value("floorNumber")) || 1, other: !!value("altFloorOffset")};
+}
+
 /** Frames of the movie: the game, the two films on the way to a room, the menu, and `reset`, which leads to the next room. Then come the endings. */
 const GAME = 2, MENU = 5, RESET = 41;
 /** The frame of the pause menu that tells how Isaac died. */
 const DEATH = 3;
 let frame = 0;
+
+/** Frames without a monster: after 10 of them the doors open and the reward appears, a moment later it is in the list of what lies in the room. */
+const CLEAR = 20;
+/** The game keeps that list only from the 11th frame of a room on. Before that every room counts as one with a monster, even an empty one. */
+const SETTLED = 10;
+/** There were monsters in this room, or Isaac has another item, and the run was not written down since. */
+let unsaved = false;
+/** The items and trinkets he has, and the frame of the room from which on a new one is in its place and the pedestal is empty. */
+let carried: string | undefined, settled = 0;
+
+function roomTicked(): void {
+    const room = _root.room;
+    if (frame !== GAME || !room?.player) return;
+    const items = [_root.activeItem, _root.trinket, _root.secondTrinket, _root.itemCounts].join();
+    if (carried !== undefined && carried !== items) {
+        unsaved = true;
+        settled = room.roomFrame + CLEAR;
+    }
+    carried = items;
+    if (!(room.roomFrame > Math.max(SETTLED, settled))) return;
+    if (room.lastEnemyCount > 0) unsaved = true;
+    // Between two waves of a challenge there is no monster either, but the doors stay closed. Its item is taken before the first one: with that
+    // written down nobody would have to fight for it.
+    const isOver = room.framesSinceClear > CLEAR && !(room.challengeStage > 1 && !_root.challengeDone);
+    if (!unsaved || !isOver || !(room.lastEnemyCount === 0) || !(room.player.hp > 0 || _root.soulHearts > 0)) return;
+    unsaved = false;
+    writeDown();
+}
 
 /** Called after every frame of the movie. The endings can be seen from the menu too, there they end nothing. */
 export function resumeTicked(): void {
@@ -121,6 +158,7 @@ export function resumeTicked(): void {
     // a run that was played without the setting is not the saved one
     if (!settings.qualityOfLife) return;
     if (frame === GAME ? _root.pauseMenu?._currentframe === DEATH : before === GAME && frame > MENU && frame !== RESET) forgetRun();
+    else roomTicked();
 }
 
 // ---------------------------------------------------------------- the word in the menu
@@ -242,7 +280,9 @@ export function resumeRuns(): void {
         1($: Room) {
             if (resumes && saved) putBack(saved);
             else if (settings.qualityOfLife) writeDown();
-            resumes = false;
+            resumes = unsaved = false;
+            carried = undefined;
+            settled = 0;
             room[1]($);
         },
     });
