@@ -2,8 +2,8 @@
 //
 // The game makes the clip of the room anew behind every door, so all that a run is made of lies in `_root` at that moment, as plain numbers,
 // texts and lists. These are written down just before the room is built and put back at the same place later. A fight that had begun begins again.
-// When it is over they are written down once more, and when Isaac has taken an item: the game keeps up to date what it needs to build a room for
-// the second time.
+// When it is over they are written down once more, and when Isaac has taken an item or broken a poop: the game keeps up to date what it needs to
+// build a room for the second time.
 import {seedOfRun, setSeed} from "./seed";
 import {openWays, reopenWays} from "./comforts";
 import {_root, ButtonNode, HIT, scripts} from "./flash/display";
@@ -127,20 +127,23 @@ let frame = 0;
 const CLEAR = 20;
 /** The game keeps that list only from the 11th frame of a room on. Before that every room counts as one with a monster, even an empty one. */
 const SETTLED = 10;
-/** There were monsters in this room, or Isaac has another item, and the run was not written down since. */
+/** There were monsters in this room, or something in `known` has changed, and the run was not written down since. */
 let unsaved = false;
-/** The items and trinkets he has, and the frame of the room from which on a new one is in its place and the pedestal is empty. */
-let carried: string | undefined, settled = 0;
+/**
+ * The items and trinkets that Isaac has, and how far the poops and fires of the room are broken: the flies around a poop do not count as monsters,
+ * but they must not come back with it. `settled` is the frame of the room from which on a new item is in its place and the pedestal is empty.
+ */
+let known: string | undefined, settled = 0;
 
 function roomTicked(): void {
     const room = _root.room;
     if (frame !== GAME || !room?.player) return;
-    const items = [_root.activeItem, _root.trinket, _root.secondTrinket, _root.itemCounts].join();
-    if (carried !== undefined && carried !== items) {
+    const present = [_root.activeItem, _root.trinket, _root.secondTrinket, _root.itemCounts, _root.roomBlockFrames?.[_root.currentRoom]].join(" ");
+    if (known !== undefined && known !== present) {
         unsaved = true;
         settled = room.roomFrame + CLEAR;
     }
-    carried = items;
+    known = present;
     if (!(room.roomFrame > Math.max(SETTLED, settled))) return;
     if (room.lastEnemyCount > 0) unsaved = true;
     // Between two waves of a challenge there is no monster either, but the doors stay closed. Its item is taken before the first one: with that
@@ -281,7 +284,7 @@ export function resumeRuns(): void {
             if (resumes && saved) putBack(saved);
             else if (settings.qualityOfLife) writeDown();
             resumes = unsaved = false;
-            carried = undefined;
+            known = undefined;
             settled = 0;
             room[1]($);
         },

@@ -804,24 +804,35 @@ export async function redraw(frames: number, every = 5): Promise<{wrong: number;
     return {wrong: result.wrong, drawn: +(result.drawn / n).toFixed(3), draws: Math.round(result.draws / n)};
 }
 
+/** The poops with an Eternal Fly that belong to the plan of the room: their tiles, how many are whole, and the flies around them. */
+export function flyPoops(): {tiles: number[]; whole: number; flies: number} {
+    const g = game(), poop = (tile: number) => g[`de${tile}` as `de${number}`];
+    const tiles = [...g.tileValues.keys()].filter(i => poop(i)?.isFlyPoop && g.tileValues[i] !== 1.5);
+    return {
+        tiles, whole: tiles.filter(i => g.tileValues[i] > 1).length,
+        flies: g.things.filter(t => t?.kind === 96 && tiles.some(i => poop(i) === t.linked)).length,
+    };
+}
+
 /** What a run has to bring along when the page was closed: Isaac, the floor, what lies in this room and which doors are there. */
 function sight(): string {
     const r = root(), {player, things, doors} = game();
-    // things push each other apart for as long as Isaac is there, and what flies around him comes only with the next room
+    // Things push each other apart for as long as Isaac is there, and what flies around him comes only with the next room. An Eternal Fly (96)
+    // belongs to something else: leave() removes all of them, but the game makes new ones for the poops each time it builds the room, see flyPoops().
     const pickups = r.roomPickups.map((list: number[][], room: number) =>
         list?.map(([kind, x, y]) => room === r.currentRoom ? [kind] : [kind, Math.round(x), Math.round(y)]));
     return JSON.stringify([
         r.floorNumber, r.roomLayouts, r.currentRoom, r.visitedRooms, pickups, player.hp, player.maxHp, r.soulHearts, r.coins, r.bombs, r.keys, r.activeItem,
-        r.itemCounts, r.treasurePool, things.filter(t => t && t.kind > 3 && !t.isEmpty).map(t => [t.kind, t.item, t.subtype]), Object.values(doors).map(d => d._visible),
-        document.querySelector("#seed")!.textContent,
+        r.itemCounts, r.treasurePool, things.filter(t => t && t.kind > 3 && t.kind !== 96 && !t.isEmpty).map(t => [t.kind, t.item, t.subtype]), Object.values(doors).map(d => d._visible),
+        document.querySelector("#seed")!.textContent, flyPoops(),
     ]);
 }
 
 /**
  * Plays a bit with `qualityOfLife` and stops in the treasure room, there with the item, after a fight or after the one with the boss, for goOn()
- * after the page was opened again.
+ * after the page was opened again. The poops are the ones that an Eternal Fly circles around, not every seed has them.
  */
-export async function leave(where: "treasure" | "item" | "fight" | "boss" = "treasure"): Promise<string> {
+export async function leave(where: "treasure" | "item" | "fight" | "boss" | "poop" | "broken poop" = "treasure"): Promise<string> {
     f().settings.qualityOfLife = true;
     // the run gets its seed when it begins
     script(() => game().startNextFloor(true));
@@ -850,6 +861,25 @@ export async function leave(where: "treasure" | "item" | "fight" | "boss" = "tre
         }
         // the Eternal Fly around it would hurt him, and the game does not bring it back either when he comes again
         for (const t of game().things) if (t?.kind === 96) t.isFinished = true;
+    } else if (where === "poop" || where === "broken poop") {
+        const clear = () => {
+            for (let i = 0; i < 60; i++) {
+                for (const t of game().things) if (isEnemy(t) && t!.kind !== 96) t!.isFinished = true;
+                step();
+            }
+        };
+        const room = rooms.slice(4).find(room => {
+            enter(room);
+            step(20);
+            return flyPoops().flies;
+        });
+        if (room === undefined) throw new Error("There is no poop with a fly");
+        clear();
+        // the fly attacks as soon as its poop is broken
+        if (where === "broken poop") for (const tile of flyPoops().tiles) for (let i = 0; i < 40 && game().tileValues[tile] > 1; i++)
+            script(() => game().damageTile(tile, 0));
+        step(5);
+        clear();
     } else {
         // without going through another door
         const some = where === "boss" ? [bossRoom] : rooms.slice(4);
@@ -875,7 +905,7 @@ export async function leave(where: "treasure" | "item" | "fight" | "boss" = "tre
 const words = (): string => [100003, 7084].map(id => (root().mainMenu.menuPages as any).__.children.find((n: any) => n.id === id).visible).join();
 
 /** Goes on from the menu with the space bar, then Isaac dies. */
-export async function goOn(): Promise<{words: string[]; seen: string; saved: number[]}> {
+export async function goOn(): Promise<{words: string[]; seen: string; saved: number[]; flies: ReturnType<typeof flyPoops>[]}> {
     // the other versions have their own
     const {settings} = f(), saved = () => Object.keys(localStorage).filter(k => k.endsWith(":run")).length, seen: string[] = [], kept: number[] = [];
     settings.qualityOfLife = true;
@@ -890,8 +920,17 @@ export async function goOn(): Promise<{words: string[]; seen: string; saved: num
     for (let i = 0; i < 300 && !(root()._currentframe === 2 && game()?.player); i++) step();
     step(40);
     f().control.shown();
-    const now = sight();
+    const now = sight(), flies = [flyPoops()];
     kept.push(saved());
+    if (flies[0].tiles.length) {
+        // out through a door and back again
+        const here = root().currentRoom;
+        enter(Object.values(game().doors).find(d => d._visible && d.targetRoom > 0)!.targetRoom);
+        step(40);
+        enter(here);
+        step(40);
+        flies.push(flyPoops());
+    }
     script(() => {
         root().itemCounts.fill(0);
         game().itemCounts.fill(0);
@@ -909,7 +948,7 @@ export async function goOn(): Promise<{words: string[]; seen: string; saved: num
     step(60);
     seen.push(words());
     settings.qualityOfLife = false;
-    return {words: seen, seen: now, saved: kept};
+    return {words: seen, seen: now, saved: kept, flies};
 }
 
 /** What the setting `qualityOfLife` changes in the rooms, without and with it. The seed of the address counts only with it. */
