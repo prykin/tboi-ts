@@ -4,7 +4,9 @@
 //   public/assets/<version>/logo.svg       the title for the choice at the start
 //   public/assets/meshes.bin               triangulated vector shapes and glyphs of all versions, packed
 //   public/assets/images/*.png             bitmaps
-//   public/assets/sounds/*.mp3             event sounds and timeline streams
+//   public/assets/sounds/*.mp3             the music of the floors, the menu and the films
+//   public/assets/sounds/effects-*.bin     all other sounds, one after the other
+//   public/assets/sounds/music-*.bin       the music that any floor may need
 //   public/assets/versions.json            what is there, and how much has to be loaded for it
 // and extracted/<version>/actions.json (AVM1 bytecode) for tools/convert.ts.
 //
@@ -16,7 +18,7 @@ import {Worker} from "node:worker_threads";
 import type {Edge, Layer, Mesh, Paint} from "./swf/shape.ts";
 import type {Movie} from "./swf/movie.ts";
 import {readMovie} from "./swf/movie.ts";
-import {bitrate} from "./swf/mp3.ts";
+import {bitrate, frameLength} from "./swf/mp3.ts";
 import {logo} from "./swf/logo.ts";
 import {packPart} from "../src/flash/pack.ts";
 import type {Version} from "./versions.ts";
@@ -138,11 +140,11 @@ for (const [v, {chars, numbers}] of movies) {
  * every sound of the movie is an MP3. All versions have the same recordings under the same names, only compressed more or less: the music of the
  * first release has twice the bit rate of the later ones. The best one is taken for all of them, ours if there are several.
  */
-interface Recording { data: Buffer; from: Version; def: Any }
+interface Recording { data: Buffer; from: Version; def: Any; versions: number }
 const recordings = new Map<string, Recording>();
-const offer = (file: string, r: Recording) => {
-    const known = recordings.get(file);
-    if (!known || bitrate(r.data) > bitrate(known.data)) recordings.set(file, r);
+const offer = (file: string, r: Omit<Recording, "versions">) => {
+    const known = recordings.get(file), versions = (known?.versions ?? 0) + 1;
+    recordings.set(file, !known || bitrate(r.data) > bitrate(known.data) ? {...r, versions} : {...known, versions});
 };
 /** The file of each sound of a version. */
 const files = new Map<Any, string>();
@@ -164,8 +166,48 @@ for (const [v, {chars, exports, sounds}] of movies) {
     }
     for (const [file, data] of sounds) if (file.endsWith(".mp3")) offer(file, {data, from: v, def: undefined});
 }
-for (const [file, {data}] of recordings) writeFileSync(`${out}sounds/${file}`, data);
-for (const [def, file] of files) Object.assign(def, {file, ...recordings.get(file)!.def});
+
+/** Special rooms, fights, the time after a boss and death. `m9-0` is not among them: no version ever plays it. */
+const ANY_FLOOR = /^m(6-|7-|9-1|12-|13-|14-|15-|27-|28-|30-)/;
+/** Floors and their bosses, the menu, the credits and the films: files of their own, loaded in the order of src/music.ts. */
+const ALONE = /^(m\d+-[01]|m-b[01]|isaactitleloop|credits1-[01]|film_\w+|stream_\d+)\.mp3$/;
+/** Music, and what takes longer than this, is played while the rest of it is still being loaded and decoded, seconds. */
+const LONG = 6;
+
+// the films come first, and with them the sounds of their timelines
+const soon: string[] = [];
+for (const {chars} of movies.values()) for (const c of Object.values(chars)) {
+    if (c.stream) for (const x of c.f.flat()) if (x.k === "s" && files.has(chars[x.s])) soon.push(files.get(chars[x.s])!);
+}
+const place = (file: string) => {
+    const n = soon.indexOf(file);
+    return n >= 0 ? n : soon.length + movies.size - recordings.get(file)!.versions;
+};
+const packs = {effects: [] as string[], music: [] as string[]};
+for (const file of recordings.keys()) if (ANY_FLOOR.test(file)) packs.music.push(file);
+else if (!ALONE.test(file)) packs.effects.push(file);
+
+const places = new Map<string, Any>();
+for (const [name, list] of Object.entries(packs)) {
+    // what is not in every version comes last, so that the others can stop before it
+    list.sort((a, b) => place(a) - place(b));
+    const data = Buffer.concat(list.map(f => recordings.get(f)!.data)), pack = `${name}-${digest(data).slice(0, 8)}.bin`;
+    writeFileSync(`${out}sounds/${pack}`, data);
+    let at = 0;
+    for (const f of list) {
+        places.set(f, {pack, at});
+        at += recordings.get(f)!.data.length;
+    }
+    log(`${pack}: ${list.length} sounds, ${data.length} bytes`);
+}
+for (const [file, {data, def}] of recordings) {
+    if (!places.has(file)) writeFileSync(`${out}sounds/${file}`, data);
+    // the only long one with 22 kHz has 34 KB, it does not need that
+    const isLong = !def || def.rate === 44100 && (def.samples / def.rate > LONG || ANY_FLOOR.test(file) || ALONE.test(file));
+    places.set(file, {file, size: data.length, ...places.get(file), ...isLong && {frame: frameLength(data)}});
+}
+for (const [def, file] of files) Object.assign(def, recordings.get(file)!.def, places.get(file));
+for (const {chars} of movies.values()) for (const c of Object.values(chars)) if (c.stream) Object.assign(c.stream, places.get(c.stream.file));
 for (const v of movies.keys()) log(`${[...recordings.values()].filter(r => r.from === v).length} sounds from ${v}`);
 
 // ----------------------------------------------------------------

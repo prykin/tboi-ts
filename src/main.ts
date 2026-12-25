@@ -3,7 +3,7 @@ import {scripts} from "./flash/display";
 import {loadAssets, versionsThere} from "./flash/library";
 import {advance, control, play, render, stats, step} from "./flash/player";
 import {createRenderer} from "./flash/render";
-import {createAudio, preloadSounds, wakeAudio} from "./flash/sound";
+import {createAudio, wakeAudio} from "./flash/sound";
 import * as display from "./flash/display";
 import {onClose} from "./flash/window";
 import {keepSavesUnder} from "./flash/storage";
@@ -14,6 +14,7 @@ import {pollGamepads} from "./gamepad";
 import {watchKeys} from "./keyboard";
 import {lead} from "./lead";
 import {menuShown, menuTicked, watchMouse} from "./menu";
+import {loadOpening, loadSounds} from "./music";
 import {resumeTicked} from "./resume";
 import {seedShown, useSeed} from "./seed";
 import {settings} from "./settings";
@@ -67,18 +68,17 @@ async function main(): Promise<void> {
     scripts.variable = (id, name) => (id === 0 ? variables.root : id === 6765 ? variables.game : variables.other).get(name) ?? name;
     applyChanges();
     const renderer = createRenderer(canvas);
-    const sounds = preloadSounds();
+    const opening = loadOpening();
     if (!params.has("nowait")) {
         // the choice was a click or a key, unless it was made with a gamepad
         if (audio.state !== "running" && !navigator.userActivation?.hasBeenActive) {
             message.textContent = "Click to start";
             await firstGesture();
         }
-        message.textContent = "Loading sounds";
-        await sounds;
-        // not every device has sound, some browsers never answer then
-        await Promise.race([wakeAudio(audio), new Promise(done => setTimeout(done, 1000))]);
+        // Not every device has sound, some browsers never answer then. The film begins without its sound too if the server does not hurry.
+        await Promise.race([Promise.all([wakeAudio(audio), opening]), new Promise(done => setTimeout(done, 1000))]);
     }
+    void loadSounds();
     message.remove();
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {

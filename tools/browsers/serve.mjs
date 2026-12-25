@@ -8,5 +8,9 @@ export const serve = () => createServer((q, r) => {
     const path = new URL(q.url, "http://x").pathname.replace(/\.\./g, "");
     const file = path.startsWith("/assets/") && existsSync("/app-assets" + path.slice(7)) ? "/app-assets" + path.slice(7) : "/app" + (path === "/" ? "/index.html" : path);
     if (!existsSync(file)) return void r.writeHead(path === "/favicon.ico" ? 204 : 404).end();
-    r.writeHead(200, {"content-type": TYPES[extname(file)] ?? "text/plain"}).end(readFileSync(file));
+    const data = readFileSync(file), type = {"content-type": TYPES[extname(file)] ?? "text/plain"};
+    const [, from, to] = !process.env.NO_RANGES && /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? "") || [];
+    if (from === undefined) return void r.writeHead(200, type).end(data);
+    const end = Math.min(data.length - 1, to ? Number(to) : Infinity);
+    r.writeHead(206, {...type, "content-range": `bytes ${from}-${end}/${data.length}`}).end(data.subarray(Number(from), end + 1));
 }).listen(4173);

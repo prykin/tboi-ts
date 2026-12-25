@@ -23,7 +23,9 @@ export type Filter = {k: "blur"; x: number; y: number; q: number}
 /** Final state of one depth after playing a timeline from its first frame. */
 export interface Placement { c: number; m: number[]; x?: number[]; r: number; n?: string; f?: Filter[]; b?: number; frame: number; index: number }
 
-export interface SpriteDef { t: "sprite"; n: number; f: Cmd[][]; l?: Record<string, number>; stream?: {file: string; start: number}; snapshots?: Map<number, Map<number, Placement>> }
+export interface SpriteDef {
+    t: "sprite"; n: number; f: Cmd[][]; l?: Record<string, number>; stream?: Recording & {start: number}; snapshots?: Map<number, Map<number, Placement>>;
+}
 export interface ShapeDef { t: "shape"; b: number[] }
 export interface MorphDef { t: "morph"; b: number[]; ratios: number[] }
 export interface ButtonDef { t: "button"; r: {s: number; c: number; d: number; m: number[]; x?: number[]}[] }
@@ -33,7 +35,12 @@ export interface EditDef {
     multiline: boolean; wrap: boolean; html: boolean; variable?: string; text: string;
 }
 export interface FontDef { t: "font"; name: string; ascent: number; descent: number; leading: number; codes: number[]; adv: number[]; index?: Map<number, number> }
-export interface SoundDef { t: "sound"; file: string; rate: number; samples: number; seek: number }
+/**
+ * An MP3, `size` bytes long, alone in its file or from byte `at` of a pack. Long ones are cut into parts, each of their frames has `frame` bytes.
+ * tools/extract.ts decides about both.
+ */
+export interface Recording { file: string; size: number; pack?: string; at?: number; frame?: number }
+export interface SoundDef extends Recording { t: "sound"; rate: number; samples: number; seek: number }
 export interface ImageDef { t: "image"; file: string }
 export type Def = SpriteDef | ShapeDef | MorphDef | ButtonDef | TextDef | EditDef | FontDef | SoundDef | ImageDef;
 

@@ -1,21 +1,22 @@
 // Sound objects, StartSound tags and streaming timeline audio on top of WebAudio.
 import type {ClipNode} from "./display";
-import type {SoundDef} from "./library";
+import type {Recording, SoundDef} from "./library";
 import {assets, base, findExport} from "./library";
+import {Download} from "./download";
 import {toNumber} from "./avm1";
 
 let ctx: AudioContext | undefined;
 let master: GainNode;
 
+/** The sample rate of everything that is long, and of the output. */
+const RATE = 44100;
 /**
- * Decoded audio is large, all of it would take 450 MB. Everything that was played lately is kept up to this size, and the sounds of the
- * fights, which are up to a second long, are decoded in advance and stay for good. The others start some milliseconds later the first time.
+ * Decoded audio is large, all of it would take 450 MB. Music and films are decoded in parts while they play. Of the others those that were
+ * played lately are kept up to this size, and the sounds of the fights, which are up to a second long, are decoded in advance and stay for good.
  */
-const SHORT_SECONDS = 1, KEEP_BYTES = 32e6;
-/** Music that starts late because of the decoding is where it would be without that, effects are heard from their beginning. */
-const LATE_SECONDS = 6;
-/** The browser keeps blobs outside of the page, large ones on the disk. */
-const files = new Map<string, Promise<Blob>>();
+const SHORT_SECONDS = 1, KEEP_BYTES = 16e6;
+/** An effect that is not there after this time does not come any more. Music and films are then where they would be without the delay. */
+const LATE_SECONDS = 0.5;
 const decoded = new Map<string, AudioBuffer>();
 const pending = new Map<string, Promise<AudioBuffer>>();
 
@@ -28,7 +29,7 @@ let shift: number | undefined;
 export const wakeAudio = (audio: AudioContext): Promise<void> => audio.resume().catch(e => console.info("The sound does not start yet:", e));
 
 export function createAudio(): AudioContext {
-    const c = ctx = new AudioContext({latencyHint: "interactive", sampleRate: 44100});
+    const c = ctx = new AudioContext({latencyHint: "interactive", sampleRate: RATE});
     master = c.createGain();
     master.connect(c.destination);
     running = new Promise(done => {
@@ -48,37 +49,57 @@ function now(): number {
     return shift === undefined ? performance.now() / 1000 : ctx!.currentTime + shift;
 }
 
-function load(file: string): Promise<Blob> {
-    let p = files.get(file);
-    if (!p) files.set(file, p = fetch(`${base}sounds/${file}`).then(r => {
-        if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-        return r.blob();
-    }));
-    return p;
+// ---------------------------------------------------------------- loading
+
+const packs = new Map<string, Download>();
+const alone = new Map<string, Download>();
+
+const sounds = () => Object.values(assets.library.chars).filter((c): c is SoundDef => c.t === "sound");
+const address = (file: string) => `${base}sounds/${file}`;
+
+/** As much of a pack as this version needs, what only others have is at the end. */
+function packOf(name: string): Download {
+    let d = packs.get(name);
+    if (!d) packs.set(name, d = new Download(address(name), 0, Math.max(...sounds().map(s => s.pack === name ? s.at! + s.size : 0))));
+    return d;
 }
 
-/** The bytes of a file. If it did not arrive or the browser can not read its blob any more, it is fetched once again. */
-async function read(file: string): Promise<ArrayBuffer> {
-    const p = load(file);
+function apart(s: Recording): Download {
+    const d = new Download(address(s.pack ?? s.file), s.at ?? 0, s.size);
+    alone.set(s.file, d);
+    return d;
+}
+
+/** Where the bytes of a sound come from. If its pack has not come so far yet, they are asked for on their own. */
+function sourceOf(s: Recording): {from: Download; at: number} {
+    const from = alone.get(s.file), pack = s.pack && !from ? packOf(s.pack) : undefined;
+    return pack && pack.have >= s.at! + s.size ? {from: pack, at: s.at!} : {from: from ?? apart(s), at: 0};
+}
+
+/** Some bytes of a sound. If the browser can not read its blob any more, they are fetched once again. */
+async function read(s: Recording, first = 0, end = s.size): Promise<ArrayBuffer> {
+    const {from, at} = sourceOf(s);
+    from.need(at + end);
     try {
-        return await (await p).arrayBuffer();
+        return await from.read(at + first, at + end);
     } catch {
-        if (files.get(file) === p) files.delete(file);
-        return (await load(file)).arrayBuffer();
+        const again = apart(s);
+        again.need(end);
+        return again.read(first, end);
     }
 }
 
-function decode(file: string): Promise<AudioBuffer> {
-    const ready = decoded.get(file);
+function decode(s: Recording): Promise<AudioBuffer> {
+    const ready = decoded.get(s.file);
     if (ready) {
         // most recently used last
-        decoded.delete(file);
-        decoded.set(file, ready);
+        decoded.delete(s.file);
+        decoded.set(s.file, ready);
         return Promise.resolve(ready);
     }
-    let p = pending.get(file);
-    if (!p) pending.set(file, p = read(file).then(b => ctx!.decodeAudioData(b)).then(b => {
-        decoded.set(file, b);
+    let p = pending.get(s.file);
+    if (!p) pending.set(s.file, p = read(s).then(b => ctx!.decodeAudioData(b)).then(b => {
+        decoded.set(s.file, b);
         let size = 0;
         for (const [k, x] of [...decoded].reverse()) if (x.duration > SHORT_SECONDS) {
             size += x.length * x.numberOfChannels * 4;
@@ -86,64 +107,58 @@ function decode(file: string): Promise<AudioBuffer> {
             if (size > KEEP_BYTES && x !== b) decoded.delete(k);
         }
         return b;
-    }).finally(() => pending.delete(file)));
+    }).finally(() => pending.delete(s.file)));
     return p;
 }
 
-/** Fetches everything and decodes the short sounds, a few files at a time. */
-export async function preloadSounds(): Promise<void> {
-    const list = Object.values(assets.library.chars).filter((c): c is SoundDef => c.t === "sound").sort((a, b) => a.samples - b.samples);
-    let next = 0;
-    const worker = async () => {
-        while (next < list.length) {
-            const s = list[next++];
-            try {
-                await (s.samples / s.rate < SHORT_SECONDS ? decode(s.file) : load(s.file));
-            } catch (e) {
-                console.error("Can not load sound", s.file, e);
-            }
+/** Loads the effects and decodes the short ones as soon as they are there. */
+export async function loadEffects(): Promise<void> {
+    const list = sounds().filter(s => s.pack?.startsWith("effects")).sort((a, b) => a.at! - b.at!);
+    if (!list.length) return;
+    const pack = packOf(list[0].pack!), loading = pack.load();
+    try {
+        for (const s of list) {
+            await pack.until(s.at! + s.size);
+            if (s.samples / s.rate < SHORT_SECONDS) await decode(s).catch(e => console.error("Can not load sound", s.file, e));
         }
-    };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+        await loading;
+    } catch (e) {
+        console.error("Can not load the effects", e);
+        await loading.catch(() => {});
+    }
 }
 
-/** One playing sound. It exists before the file is decoded, so that the position is right from the start. */
-class Voice {
+const downloadOf = (name: string): Download | undefined => {
+    const s = assets.library.chars[findExport(name)!];
+    return s?.t !== "sound" ? undefined : s.pack ? packOf(s.pack) : sourceOf(s).from;
+};
+
+/** Whether a sound of this version is still not there. */
+export const isMissing = (name: string): boolean => downloadOf(name)?.complete === false;
+
+/** Loads a sound ahead, with the pack that it is in. */
+export const loadAhead = async (name: string): Promise<void> => downloadOf(name)?.load();
+
+/** Loads the first seconds of a film, the others come while it plays. */
+export async function loadFilm(file: string, seconds: number): Promise<void> {
+    const s = Object.values(assets.library.chars).map(c => c.t === "sprite" ? c.stream : undefined).find(x => x?.file === file);
+    if (!s) return;
+    const end = Math.min(s.size, Math.ceil(seconds * RATE / FRAME) * s.frame!), {from} = sourceOf(s);
+    from.need(end);
+    await from.until(end);
+}
+
+// ---------------------------------------------------------------- playing
+
+/** One playing sound. It exists before its file is there, so that the position is right from the start. */
+abstract class Voice {
     readonly gain = ctx!.createGain();
     ended = false;
-    private source: AudioBufferSourceNode | undefined;
-    private readonly startedAt = now();
-    private readonly offset: number;
-    private readonly length: number;
-    private readonly loops: number;
+    protected readonly startedAt = now();
 
-    /** `skip` and `length` cut the encoder delay and padding; `late` keeps the timeline position when decoding took long. */
-    constructor(file: string, skip: number, length: number, offset: number, loops: number, late: boolean, out: AudioNode = master) {
-        this.offset = offset;
-        this.length = length;
-        this.loops = loops;
+    /** `offset` and `length` in seconds. */
+    protected constructor(protected readonly offset: number, protected readonly length: number, protected readonly loops: number, out: AudioNode) {
         this.gain.connect(out);
-        const silent = shift === undefined;
-        decode(file).then(buffer => running.then(() => {
-            if (this.ended) return;
-            const from = Math.min(skip, buffer.duration), total = Number.isFinite(length) ? length : buffer.duration - from;
-            const at = offset + (late || silent ? now() - this.startedAt : 0), rest = total * loops - at;
-            if (rest <= 0) return this.stop();
-            const s = this.source = ctx!.createBufferSource();
-            s.buffer = buffer;
-            s.connect(this.gain);
-            s.onended = () => this.stop();
-            if (loops > 1) {
-                s.loop = true;
-                s.loopStart = from;
-                s.loopEnd = Math.min(buffer.duration, from + total);
-                s.start(0, from + at % total);
-                if (loops < 1e4) s.stop(ctx!.currentTime + rest);
-            } else s.start(0, from + at, rest);
-        })).catch(e => {
-            console.error("Can not play sound", file, e);
-            this.ended = true;
-        });
     }
 
     /** Seconds from the beginning of the sound. */
@@ -158,20 +173,148 @@ class Voice {
     }
 
     stop(): void {
-        if (this.source && !this.ended) {
-            this.source.onended = null;
-            try {
-                this.source.stop();
-            } catch { /* not started */ }
-        }
+        if (this.ended) return;
         this.ended = true;
+        this.silence();
         this.gain.disconnect();
+    }
+
+    protected abstract silence(): void;
+
+    protected fail(file: string, e: unknown): void {
+        console.error("Can not play sound", file, e);
+        this.ended = true;
     }
 }
 
-function voice(s: SoundDef, offset: number, loops: number, out?: AudioNode): Voice {
-    const length = s.samples / s.rate;
-    return new Voice(s.file, s.seek / s.rate, length, offset, loops, length > LATE_SECONDS, out);
+function end(s: AudioBufferSourceNode): void {
+    s.onended = null;
+    s.stop();
+}
+
+/** An effect. `skip` and the length cut the encoder delay and padding. */
+class Effect extends Voice {
+    private source: AudioBufferSourceNode | undefined;
+
+    constructor(s: SoundDef, offset: number, loops: number, out: AudioNode) {
+        const length = s.samples / s.rate, skip = s.seek / s.rate, silent = shift === undefined;
+        super(offset, length, loops, out);
+        decode(s).then(buffer => running.then(() => {
+            if (this.ended) return;
+            const waited = now() - this.startedAt;
+            if (!silent && loops === 1 && waited > LATE_SECONDS) return this.stop();
+            const from = Math.min(skip, buffer.duration), at = offset + (silent ? waited : 0), rest = length * loops - at;
+            if (rest <= 0) return this.stop();
+            const s = this.source = ctx!.createBufferSource();
+            s.buffer = buffer;
+            s.connect(this.gain);
+            s.onended = () => this.stop();
+            if (loops > 1) {
+                s.loop = true;
+                s.loopStart = from;
+                s.loopEnd = Math.min(buffer.duration, from + length);
+                s.start(0, from + at % length);
+                if (loops < 1e4) s.stop(ctx!.currentTime + rest);
+            } else s.start(0, from + at, rest);
+        })).catch(e => this.fail(s.file, e));
+    }
+
+    protected silence(): void {
+        if (this.source) end(this.source);
+    }
+}
+
+/** Samples in a frame of an MP3, and frames in a part: 1.3 seconds. */
+const FRAME = 1152, PART = 50;
+/** The decoder needs some frames before a part, their own sound is wrong. With them the parts are the same as the whole file. */
+const BEFORE = 4;
+/** Seconds that are decoded ahead, and those that are loaded before anything else. */
+const DECODED_AHEAD = 4, LOADED_AHEAD = 15;
+
+/** Seconds from the wish to play a track until it is heard, always the same. That is enough to start one that is ready exactly at its beginning. */
+const DELAY = 0.03, MARGIN = 0.01;
+
+/** The first parts of the tracks that were played last or that follow the present one. */
+const beginnings = new Map<string, Promise<AudioBuffer>>();
+const KEEP_BEGINNINGS = 6;
+
+/** Part `n` with the frames before it. */
+async function part(s: Recording, n: number): Promise<AudioBuffer> {
+    const first = Math.max(0, n * PART - BEFORE) * s.frame!, end = Math.min(s.size, (n + 1) * PART * s.frame!);
+    return ctx!.decodeAudioData(await read(s, first, end));
+}
+
+function beginning(s: Recording): Promise<AudioBuffer> {
+    let p = beginnings.get(s.file);
+    beginnings.delete(s.file);
+    if (!p) (p = part(s, 0)).catch(() => beginnings.delete(s.file));
+    beginnings.set(s.file, p);
+    for (const old of beginnings.keys()) if (beginnings.size > KEEP_BEGINNINGS) beginnings.delete(old);
+    return p;
+}
+
+/**
+ * Music and films. They begin as soon as their first part is there, the others are loaded and decoded in the meantime. The clock goes on if one
+ * comes too late: the game waits for the end of its music by the time, and a film has to fit its pictures.
+ */
+class Track extends Voice {
+    private readonly sources = new Set<AudioBufferSourceNode>();
+
+    /** `skip` in samples. */
+    constructor(private readonly s: Recording, skip: number, length: number, offset: number, out: AudioNode = master) {
+        super(offset, length, 1, out);
+        this.play(skip).catch(e => this.fail(s.file, e));
+    }
+
+    private async play(skip: number): Promise<void> {
+        const s = this.s, c = ctx!, end = Math.min(s.size / s.frame! * FRAME, skip + Math.round(this.length * RATE));
+        await running;
+        // The time of the first sample of the file, in samples. All parts begin at whole ones, that is why they fit together without a click.
+        const zero = Math.round((this.startedAt - shift! - this.offset + DELAY) * RATE) - skip;
+        const here = () => Math.ceil((c.currentTime + MARGIN) * RATE) - zero;
+        for (let done = Math.max(skip + Math.round(this.offset * RATE), here()); !this.ended;) {
+            if (done >= end) return this.stop();
+            const n = Math.floor(done / FRAME / PART), {from, at} = sourceOf(s);
+            from.need(at + (Math.ceil((done + LOADED_AHEAD * RATE) / FRAME)) * s.frame!);
+            const buffer = await (n ? part(s, n) : beginning(s));
+            if (this.ended) return;
+            const start = Math.max(done, here()), next = Math.min(end, (n + 1) * PART * FRAME);
+            if (start < next) {
+                const source = c.createBufferSource();
+                source.buffer = buffer;
+                source.connect(this.gain);
+                this.sources.add(source);
+                source.onended = () => {
+                    this.sources.delete(source);
+                    if (next !== end) return;
+                    this.ended = true;
+                    this.gain.disconnect();
+                };
+                source.start((zero + start) / RATE, (start - Math.max(0, n * PART - BEFORE) * FRAME) / RATE, (next - start) / RATE);
+                if (next === end) return;
+            }
+            // a part that came too late is left out, and all others whose time is over too
+            done = Math.max(next, here());
+            for (let wait; !this.ended && (wait = (done - here()) / RATE - DECODED_AHEAD) > 0;) {
+                await new Promise(go => setTimeout(go, Math.max(50, wait * 1000)));
+            }
+        }
+    }
+
+    /** At the end of its time the last moment is still to be heard. */
+    stop(): void {
+        if (!this.ended && this.sources.size && this.position === this.length) this.ended = true;
+        else super.stop();
+    }
+
+    protected silence(): void {
+        for (const s of this.sources) end(s);
+        sourceOf(this.s).from.rest();
+    }
+}
+
+function voice(s: SoundDef, offset: number, loops: number, out = master as AudioNode): Voice {
+    return s.frame ? new Track(s, s.seek, s.samples / s.rate, offset, out) : new Effect(s, offset, loops, out);
 }
 
 // ---------------------------------------------------------------- ActionScript
@@ -190,7 +333,7 @@ export class Sound {
         // the looped part of the music follows its intro without a gap
         const next = String(name).replace(/-0\.mp3$/, "-1.mp3");
         const n = next !== name ? assets.library.chars[findExport(next)!] : undefined;
-        if (ctx && n?.t === "sound") decode(n.file).catch(() => {});
+        if (ctx && n?.t === "sound") (n.frame ? beginning(n) : decode(n)).catch(() => {});
     }
 
     loadSound(name: any, _streaming?: any): void {
@@ -270,9 +413,9 @@ export function startTimelineSound(c: {s: number; e?: number[][]; stop?: number}
 const streams = new Map<ClipNode, Voice>();
 
 /** Streaming audio is locked to the frames of its clip. */
-export function playStream(clip: ClipNode, s: {file: string; start: number}, frame: number): void {
+export function playStream(clip: ClipNode, s: Recording & {start: number}, frame: number): void {
     if (!ctx || !clip.playing || frame < s.start || streams.has(clip)) return;
-    streams.set(clip, new Voice(s.file, 0, Infinity, (frame - s.start) / assets.library.stage.fps, 1, true));
+    streams.set(clip, new Track(s, 0, s.size / s.frame! * FRAME / RATE, (frame - s.start) / assets.library.stage.fps));
 }
 
 export function stopStream(clip: ClipNode): void {

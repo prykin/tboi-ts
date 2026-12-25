@@ -31,10 +31,11 @@ Save* and when a challenge begins. Without the switches the game does what the S
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
 
-`npm run build` makes a static version in `dist`: 120 MB, less than 50 of them are loaded before a version starts. Any web server can
-deliver it, also from a subfolder, but over HTTPS, because browsers may keep the gamepad from other pages. Everything in `dist/assets` may
-be cached for long, the names or addresses of the files that can differ between two versions contain a hash. `index.html` should not be
-cached.
+`npm run build` makes a static version in `dist`: 120 MB, less than 50 of them are loaded before a version starts, nearly all of that
+geometry. The sounds follow while the game runs, another 27 to 41 MB; a server that knows ranges only has to send the rest after an
+interruption. Any web server can deliver it, also from a subfolder, but over HTTPS, because browsers may keep the gamepad from other pages.
+Everything in `dist/assets` may be cached for long, the names or addresses of the files that can differ between two versions contain a
+hash. `index.html` should not be cached.
 
 Controls are the original ones: WASD to move, arrows to shoot, E for a bomb, Space for an item, Q for a card or pill, P or Esc for pause. F
 switches full screen in the menu and in a pause, the cursor disappears there after two seconds without a movement. The corner of the page
@@ -110,8 +111,13 @@ shared object takes the progress from `serial.txt`.
 - **Doors.** The game takes Isaac away at a door, puts him to the opposite one and lets him stand there while the rooms slide. In the picture
   he walks through the wall in that time, under the lintel of one door and out from under the other (`pass()` in `src/lead.ts`).
 - **Memory.** The triangles stay packed (`src/flash/pack.ts`). Shapes are unpacked and go to the graphics card when they are seen for the
-  first time, the bitmaps of a room are not larger than the screen needs and take no memory while they are empty, and only short or recently
-  played sounds are kept decoded.
+  first time, the bitmaps of a room are not larger than the screen needs and take no memory while they are empty, and only short or
+  recently played effects are kept decoded, music and films in parts of 1.3 seconds.
+- **Sounds.** Nothing waits for them. The first film begins with its first seconds, then come the effects (one file of 5.5 MB), the music
+  of the menu, of the floor that a new run or *Continue* begins with, the music that any floor may need (another file, 9.3 MB) and the rest
+  from the present floor on (`src/music.ts`). What is playing goes first and stays 15 seconds ahead. Music and films are cut between the
+  frames of the MP3 and put together to the sample, so they sound the same as the whole file. The clock goes on when a part comes too late,
+  because the game waits for the end of its music by the time.
 - When the game cuts to black, the last picture goes dark in a shader and the new one comes up on an eased curve in the same time.
 - **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
   is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The *Eternal

@@ -430,7 +430,7 @@ async function controls() {
         Blob.prototype.arrayBuffer = read;
         AudioContext.prototype.decodeAudioData = decode;
         return {reads, decoded};
-    }, readFileSync(`/app-assets/sounds/${chars[exports["Choir_unlock.wav"]].file}`).length);
+    }, chars[exports["Choir_unlock.wav"]].size);
     check("a sound that can not be read is fetched again", sound.reads === 2 && sound.decoded === 1, sound);
     const start = await player();
     await page.keyboard.press("KeyD");
@@ -775,11 +775,98 @@ async function walks() {
     check("tour with the bot", report.every(x => !x.failed) && !(await page.evaluate(() => bot.errors.length)), report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms, slowest frame ${x.worst} ms`).join("; "));
 }
 
+/** The sounds arrive while the game runs, in the order of src/music.ts, and an interruption costs only the rest. */
+async function loading() {
+    const page = await context.newPage(), asked = [], bad = [];
+    page.on("console", m => /^Can not/.test(m.text()) && bad.push(m.text().slice(0, 200)));
+    page.on("request", r => /sounds\//.test(r.url()) && asked.push(r.url().split("/").pop().replace(/-\w{8}\.bin|\.mp3/, "") + (r.headers().range ? " " + r.headers().range : "")));
+    // the line breaks after the first million bytes of the effects, and this server knows no parts of the common music
+    await page.addInitScript(() => {
+        const fetch = window.fetch, start = AudioBufferSourceNode.prototype.start, decode = BaseAudioContext.prototype.decodeAudioData;
+        let broken = false;
+        window.fetch = async (url, options = {}) => {
+            if (/music-/.test(url)) return fetch(url, {...options, headers: {}});
+            const r = await fetch(url, options);
+            if (!/effects-/.test(url) || broken) return r;
+            broken = true;
+            const all = new Uint8Array(await r.arrayBuffer());
+            let n = 0;
+            const body = new ReadableStream({pull: c => n < 1e6 ? c.enqueue(all.slice(n, n += 1e5)) : c.error(new TypeError("test"))}, {highWaterMark: 0});
+            return new Response(body, {status: r.status, headers: r.headers});
+        };
+        window.decoded = [];
+        BaseAudioContext.prototype.decodeAudioData = function (b, ...a) {
+            decoded.push(new Uint8Array(b.slice(0)));
+            return decode.call(this, b, ...a);
+        };
+        window.starts = [];
+        AudioBufferSourceNode.prototype.start = function (...a) {
+            starts.push({a, buffer: this.buffer});
+            return start.apply(this, a);
+        };
+    });
+    await page.goto("http://localhost:4173/?version=eternal&nowait");
+    await page.waitForFunction(() => window.flash?.display._root?.playSound, undefined, {timeout: 60000});
+    const known = ["film_logos", "film_intro", "effects", "effects bytes=1000000-5521660", "isaactitleloop", "m1-0", "m1-1", "m21-0", "m21-1", "music", "m-b0"];
+    for (let i = 0; i < 300 && !asked.includes("m-b0"); i++) await page.waitForTimeout(100);
+    const order = asked.filter((x, i) => asked.indexOf(x) === i && !/^film_intro bytes/.test(x)).slice(0, known.length);
+    check("the sounds are loaded in their order, the rest after an interruption", order.join() === known.join() && !bad.length, {order, bad});
+
+    const {chars} = JSON.parse(readFileSync("/app-assets/eternal/library.json", "utf8"));
+    const effects = Object.values(chars).filter(s => s.pack?.startsWith("effects") && s.samples / s.rate < 1);
+    const wrong = await page.evaluate(async effects => {
+        const data = new Uint8Array(await (await fetch("assets/sounds/" + effects[0].pack)).arrayBuffer());
+        const same = (x, s) => x.length === s.size && x.every((b, i) => b === data[s.at + i]);
+        return effects.filter(s => !decoded.some(x => same(x, s))).map(s => s.file);
+    }, effects);
+    check("all short sounds are what they should be", !wrong.length, {of: effects.length, wrong});
+
+    if (!mute) {
+        // a track in parts, put together as they were started, is the same as the whole file
+        await page.mouse.click(300, 300);
+        await page.waitForFunction(() => flash.audio.state === "running", undefined, {timeout: 20000});
+        const track = await page.evaluate(async () => {
+            const wait = ms => new Promise(done => setTimeout(done, ms)), rate = 44100;
+            const load = async file => (await new OfflineAudioContext(1, 1, rate).decodeAudioData(await (await fetch(`assets/sounds/${file}`)).arrayBuffer())).getChannelData(0);
+            const whole = await load("m19-1.mp3");
+            await wait(500);
+            starts.length = 0;
+            flash.display._root.playSound("m19-1.mp3");
+            await wait(4000);
+            // the film goes on in the meantime: only what follows each other without a gap, from the beginning
+            const first = starts.find(x => x.a.length === 3 && Math.abs(x.a[1] - 3000 / rate) < 0.05), parts = [first];
+            for (const x of starts) if (Math.abs(x.a[0] - parts.at(-1).a[0] - parts.at(-1).a[2]) < 1e-6) parts.push(x);
+            const length = parts.reduce((n, x) => n + Math.round(x.a[2] * rate), 0), offline = new OfflineAudioContext(1, length + rate, rate);
+            for (const {a, buffer} of parts) {
+                const source = offline.createBufferSource();
+                source.buffer = buffer;
+                source.connect(offline.destination);
+                source.start(Math.round((a[0] - first.a[0]) * rate) / rate, a[1], a[2]);
+            }
+            const heard = (await offline.startRendering()).getChannelData(0), from = Math.round(first.a[1] * rate);
+            let differs = 0;
+            for (let i = 0; i < length; i++) differs = Math.max(differs, Math.abs(heard[i] - whole[from + i]));
+            return {parts: parts.length, from, differs: +differs.toFixed(5)};
+        });
+        check("music in parts is the same as the whole file", track.parts > 3 && track.differs < 0.001, track);
+    }
+    await page.close();
+    await forget();
+}
+
+/** Without the saves of the tests before. The game writes them once more when its page is left, so that has to happen first. */
+async function forget() {
+    await go("?");
+    await page.waitForSelector(".release");
+    await page.evaluate(() => localStorage.clear());
+}
+
 try {
     console.log(`${name.padEnd(12)} ${browser.version()}`);
     await choice();
+    await loading();
     if (!process.env.QUICK && !mute) await versions();
-    await page.evaluate(() => localStorage.clear());
+    await forget();
     await open();
     check("starts", await page.evaluate(() => !document.querySelector("#message")));
     if (mute) check("starts without a sound device", true, await page.evaluate(() => flash.audio.state));
