@@ -24,6 +24,9 @@ let running: Promise<void>;
 /** Difference between the clock of the sounds and the one of WebAudio, undefined until that one runs. */
 let shift: number | undefined;
 
+/** Starts the sound. A browser may refuse, WebKit does if the device is busy. The game goes on without it, the next key tries again. */
+export const wakeAudio = (audio: AudioContext): Promise<void> => audio.resume().catch(e => console.info("The sound does not start yet:", e));
+
 export function createAudio(): AudioContext {
     const c = ctx = new AudioContext({latencyHint: "interactive", sampleRate: 44100});
     master = c.createGain();

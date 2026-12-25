@@ -8,6 +8,7 @@ import {assets} from "./library";
 import {renderer} from "./render";
 import type {Fade} from "./render";
 import {broadcastMouse, flushSharedObjects, keysWaiting, mdm, releaseKeys, setKey, takeKeys} from "./system";
+import {wakeAudio} from "./sound";
 import {hideCursor, leftFullScreen, watchFullScreen, windowSize} from "./window";
 
 /** Maps stage twips to canvas pixels. */
@@ -296,7 +297,7 @@ export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
         } else wake();
     });
     // the browser may have refused or interrupted the sound
-    const wake = () => !control.over && audio.state !== "running" && void audio.resume();
+    const wake = () => !control.over && audio.state !== "running" && void wakeAudio(audio);
     window.addEventListener("pointerdown", wake);
     window.addEventListener("keydown", wake);
     window.addEventListener("pagehide", flushSharedObjects);

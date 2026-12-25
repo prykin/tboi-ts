@@ -3,7 +3,7 @@ import {scripts} from "./flash/display";
 import {loadAssets, versionsThere} from "./flash/library";
 import {advance, control, play, render, stats, step} from "./flash/player";
 import {createRenderer} from "./flash/render";
-import {createAudio, preloadSounds} from "./flash/sound";
+import {createAudio, preloadSounds, wakeAudio} from "./flash/sound";
 import * as display from "./flash/display";
 import {onClose} from "./flash/window";
 import {keepSavesUnder} from "./flash/storage";
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
     document.title = release.id === "original" ? release.title : `${releases[0].title}: ${release.title}`;
     // right after the click, that is what allows the sound
     const audio = createAudio();
-    void audio.resume();
+    void wakeAudio(audio);
     const [{root, game, clips, buttons}] = await Promise.all([
         release.code(), loadAssets(release.id, there[release.id], (n, total) => message.textContent = `Loading ${Math.round(n / total * 100)}%`),
     ]);
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
         message.textContent = "Loading sounds";
         await sounds;
         // not every device has sound, some browsers never answer then
-        await Promise.race([audio.resume(), new Promise(done => setTimeout(done, 1000))]);
+        await Promise.race([wakeAudio(audio), new Promise(done => setTimeout(done, 1000))]);
     }
     message.remove();
     if (import.meta.env.MODE !== "production") Object.assign(window, {
