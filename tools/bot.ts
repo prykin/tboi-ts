@@ -893,6 +893,8 @@ export async function comforts(): Promise<{ways: string[]; stains: string[]; flo
         // the wall of the secret room: before a bomb, after it and when Isaac comes back
         do await level(3); while (!beside(root().secretRoom));
         const cell = beside(root().secretRoom)!, wall = () => Object.values(game().doors).find(d => d.targetRoom === root().secretRoom)!;
+        // with X-Ray Vision, which the bot may have found before, the wall is open from the beginning
+        root().itemCounts[76] = game().itemCounts[76] = 0;
         enter(cell);
         const seen = [wall()._currentframe];
         script(() => game().spawnExplosion(wall()._x, wall()._y));
