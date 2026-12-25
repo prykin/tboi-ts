@@ -9,7 +9,7 @@ import {emptyBox, IDENTITY_CX, invert, mul, mulCx} from "./geom";
 import type {Node} from "./display";
 import {BitmapNode, Container, EditNode, ShapeNode, TextNode, doorway, tween} from "./display";
 import type {Filter, Mesh, PaintDef} from "./library";
-import {assets, unpack} from "./library";
+import {assets, isThere, unpack} from "./library";
 import {STRIDE} from "./pack";
 
 const VS_MESH = `#version 300 es
@@ -219,6 +219,8 @@ export class Renderer {
     private h = 0;
     /** Target pixels per stage pixel, filters are scaled by it. */
     private scale = 1;
+    /** A mesh was left out because its geometry has not been loaded yet. */
+    private isIncomplete = false;
     /** Where drawings can be seen, undefined if all of them are needed. */
     private clip: Box | undefined;
     /** The part of the target that the next drawings are limited to. */
@@ -605,6 +607,12 @@ export class Renderer {
 
     private add(out: Op[], node: Node, index: number, m: Mat, cx: Cx, mesh: Mesh | undefined): void {
         if (!mesh) return;
+        if (!isThere(mesh, false)) {
+            // outside of the picture nobody misses it: the first frame of the movie has half of the game on it, all of that beside the stage
+            if (node instanceof ShapeNode && this.clip && !meets(boundsOf(node.def.b, m), this.clip)) return;
+            this.isIncomplete = !isThere(mesh);
+            return;
+        }
         const box = boundsOf(boundsOfMesh(mesh), m);
         if (!this.clip || meets(box, this.clip)) this.push(out, {node, index, mesh, tex: undefined, uv: WHOLE, version: 0, bitmap: undefined, m, cx, box});
     }
@@ -823,8 +831,11 @@ export class Renderer {
         return out.reduce((s, r) => s + area(r), 0) > 0.7 * area(all) ? [all] : out;
     }
 
-    /** Shows the stage; `view` maps stage twips to canvas pixels. */
-    frame(rootNode: Node, view: Mat, background: ArrayLike<number>, fade?: Fade): void {
+    /**
+     * Shows the stage; `view` maps stage twips to canvas pixels. As long as the geometry of something in it is missing, the last picture stays and
+     * the answer is false.
+     */
+    frame(rootNode: Node, view: Mat, background: ArrayLike<number>, fade?: Fade): boolean {
         const {width: w, height: h} = this.canvas, all: Box = [0, 0, w, h], size = `${w} ${h}`;
         this.draws = this.drawn = 0;
         this.picture++;
@@ -839,10 +850,12 @@ export class Renderer {
         this.scale = Math.hypot(view[0], view[1]) * 20;
         this.clip = all;
         this.fade = fade;
+        this.isIncomplete = false;
         tween.on = true;
         this.node(rootNode, view, IDENTITY_CX, ops);
         tween.on = false;
         this.fade = this.clip = undefined;
+        if (this.isIncomplete) return false;
         const areas = this.changes(ops, all), color = [background[0] / 255, background[1] / 255, background[2] / 255, 1];
         this.ops = ops;
         for (const r of areas) this.drawn += area(r) / area(all);
@@ -861,6 +874,7 @@ export class Renderer {
             }
         }
         this.gl.flush();
+        return true;
     }
 
     /** Shows the copy of the picture, with the fade or without it. */
@@ -920,10 +934,13 @@ export class Renderer {
         this.clip = all;
         // the own transform and visibility of the source are not applied
         const at = mul(m, [0.05, 0, 0, 0.05, 0, 0]);
+        this.isIncomplete = false;
         if (n.filters) this.filtered(n, n.filters, at, cx, ops);
         else this.plain(n, at, cx, ops);
         this.clip = undefined;
         this.scale = scale;
+        // a bitmap is not drawn again, see `waitInTheDark` in src/loading.ts
+        if (this.isIncomplete) console.error("A drawing in a bitmap has not been loaded yet");
         const b = ops.reduce((a, o) => join(a, o.box), emptyBox());
         const r = cross([Math.floor(b[0]) - 1, Math.floor(b[1]) - 1, Math.ceil(b[2]) + 1, Math.ceil(b[3]) + 1], all);
         const fbo = r[0] < r[2] && r[1] < r[3] ? bmp.framebuffer(this) : undefined;

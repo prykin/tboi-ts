@@ -1,5 +1,7 @@
 // Characters extracted from the SWF by tools/extract.ts.
 import type {Mat} from "./geom";
+import {GeometryFile, unzip} from "./geometry";
+import type {GeometryDef} from "./geometry";
 import {STRIDE, unpackPart} from "./pack";
 
 export interface PlaceCmd {
@@ -47,10 +49,12 @@ export type Def = SpriteDef | ShapeDef | MorphDef | ButtonDef | TextDef | EditDe
 export type PaintDef = {k: "gradient"; radial: boolean; m: number[]; stops: [number, number[]][]; spread: number}
     | {k: "bitmap"; id: number; m: number[]; repeat: boolean; smooth: boolean};
 
-/** paint (-1 for vertex colours), vertex count, index count, place in the packed geometry */
+/** paint (-1 for vertex colours), vertex count, index count, place in the file with the geometry */
 export type MeshPart = [number, number, number, number];
 export interface Mesh {
     s: number; p: MeshPart[]; f?: PaintDef[];
+    /** The number of the file with its geometry. */
+    g: number;
     /** Changes the mesh each time it is unpacked, see src/changes.ts. */
     edit?(g: Geometry): void;
 }
@@ -65,8 +69,8 @@ export interface Library {
 export interface Assets {
     library: Library;
     meshes: Record<string, Mesh>;
-    /** All meshes, see pack.ts. */
-    geometry: Uint8Array;
+    /** All meshes, see pack.ts. Only those for the films before the menu are there from the beginning. */
+    geometry: GeometryFile[];
     images: Map<number, ImageBitmap>;
 }
 
@@ -84,21 +88,27 @@ export const base = "assets/";
 /** Set by vite.config.ts. */
 declare const ASSETS_VERSION: string;
 
-/** The versions whose files are there, and how many bytes `loadAssets` has to load for each. */
-export async function versionsThere(): Promise<Record<string, number>> {
+/** What a version consists of: how many bytes `loadAssets` has to load, and the files with its geometry. */
+export interface Release { bytes: number; geometry: GeometryDef[] }
+/** The part of the geometry that a game can not start without. */
+const START = "start";
+
+/** The versions whose files are there. */
+export async function versionsThere(): Promise<Record<string, Release>> {
     const r = await fetch(`${base}versions.json?${ASSETS_VERSION}`);
     // the dev server answers with the page itself if there is no such file
     if (!r.ok || !r.headers.get("content-type")?.includes("json")) throw new Error('There are no files of the game. Run "npm run extract" first.');
     return r.json();
 }
 
-export async function loadAssets(version: string, total: number, progress: (loaded: number, total: number) => void): Promise<Assets> {
+export async function loadAssets(version: string, release: Release, progress: (loaded: number, total: number) => void): Promise<Assets> {
+    const total = release.bytes;
     let loaded = 0;
     const fetchBuffer = async (name: string): Promise<ArrayBuffer> => {
         const r = await fetch(`${base}${name}?${ASSETS_VERSION}`);
         if (!r.ok) throw new Error(`${name}: HTTP ${r.status}. Run "npm run extract" first.`);
         const reader = r.body!.getReader();
-        // into one buffer of the right size where the server tells it, the geometry has 50 MB
+        // into one buffer of the right size where the server tells it
         let all = new Uint8Array(r.headers.has("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0), size = 0;
         for (; ;) {
             const {done, value} = await reader.read();
@@ -117,7 +127,12 @@ export async function loadAssets(version: string, total: number, progress: (load
         return all.buffer;
     };
     const json = async (name: string) => JSON.parse(new TextDecoder().decode(await fetchBuffer(name)));
-    const [library, meshes, geometry] = await Promise.all([json(`${version}/library.json`) as Promise<Library>, json(`${version}/meshes.json`), fetchBuffer("meshes.bin")]);
+    // their names change with what is in them
+    const geometry = release.geometry.map(def => new GeometryFile(def, base + def.file));
+    const [library, meshes] = await Promise.all([
+        json(`${version}/library.json`) as Promise<Library>, json(`${version}/meshes.json`),
+        ...geometry.filter(f => f.def.group === START).map(async f => void (f.data = await unzip(await fetchBuffer(f.def.file)))),
+    ]);
     const images = new Map<number, ImageBitmap>();
     await Promise.all(Object.entries(library.chars).map(async ([id, c]) => {
         if (c.t !== "image") return;
@@ -126,7 +141,7 @@ export async function loadAssets(version: string, total: number, progress: (load
     }));
     for (const c of Object.values(library.chars)) if (c.t === "font") c.index = new Map(c.codes.map((x, i) => [x, i]));
     for (const [name, id] of Object.entries(library.exports)) exported.set(name.toLowerCase(), id);
-    return assets = {library, meshes, geometry: new Uint8Array(geometry), images};
+    return assets = {library, meshes, geometry, images};
 }
 
 /** Interleaved Int16 x, y and RGBA8, `positions` is the same as numbers. The indices count from the first vertex of the mesh. */
@@ -137,6 +152,14 @@ const KEEP_BYTES = 4e6;
 const unpacked = new Map<Mesh, Geometry>();
 let unpackedBytes = 0;
 
+/** Whether a mesh can be drawn already. If not, and if it `isNeeded`, its file is loaded before all others. */
+export function isThere(mesh: Mesh, isNeeded = true): boolean {
+    const file = assets.geometry[mesh.g];
+    if (isNeeded && !file.data) file.need();
+    return !!file.data;
+}
+
+/** Only for meshes that are there. */
 export function unpack(mesh: Mesh): Geometry {
     let g = unpacked.get(mesh);
     if (g) return g;
@@ -145,7 +168,7 @@ export function unpack(mesh: Mesh): Geometry {
     const vertices = new Uint8Array(nv * STRIDE), indices = nv > 65536 ? new Uint32Array(ni) : new Uint16Array(ni);
     g = {vertices, positions: new Int16Array(vertices.buffer), indices};
     for (const [, count, length, at] of mesh.p) {
-        unpackPart(assets.geometry, at, count, length, vertices, g.positions, v, indices, i);
+        unpackPart(assets.geometry[mesh.g].data!, at, count, length, vertices, g.positions, v, indices, i);
         v += count;
         i += length;
     }
@@ -162,7 +185,7 @@ export function unpack(mesh: Mesh): Geometry {
 
 /** Tests a point against the triangles of a mesh, both in twips. */
 export function hitMesh(mesh: Mesh | undefined, x: number, y: number): boolean {
-    if (!mesh) return false;
+    if (!mesh || !isThere(mesh)) return false;
     const {positions: p, indices} = unpack(mesh);
     x /= mesh.s;
     y /= mesh.s;

@@ -11,6 +11,7 @@ import {heldBy, lastOfBoth, SharedObject} from "./flash/system";
 import {addComforts} from "./comforts";
 import {walk} from "./gamepad";
 import type {Page, Room, Root} from "./game/types";
+import {waitInTheDark} from "./loading";
 import {forgetRun, resumeRuns} from "./resume";
 import {seedRuns} from "./seed";
 import {unlocksDoNotStop} from "./unlock";
@@ -298,6 +299,7 @@ export function applyChanges(): void {
     escapeResumes();
     unlocksDoNotStop();
     addComforts();
+    waitInTheDark();
     seedRuns();
     resumeRuns();
 

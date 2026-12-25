@@ -221,14 +221,15 @@ export function step(canvas: HTMLCanvasElement): void {
     stats.script = performance.now() - t0;
 }
 
-/** Draws the picture, `k` is the progress from the previous frame of the movie to the current one. */
-export function render(canvas: HTMLCanvasElement, k = 1): void {
+/** Draws the picture, `k` is the progress from the previous frame of the movie to the current one. False if a part of it is not loaded yet. */
+export function render(canvas: HTMLCanvasElement, k = 1): boolean {
     const t0 = performance.now();
     fit(canvas);
     tween.k = stats.shown = k;
-    renderer.frame(rootNode, view, assets.library.stage.background, control.fade?.());
+    const isDrawn = renderer.frame(rootNode, view, assets.library.stage.background, control.fade?.());
     tween.k = 1;
     stats.render = performance.now() - t0;
+    return isDrawn;
 }
 
 /**
@@ -267,7 +268,7 @@ export function advance(canvas: HTMLCanvasElement, now: number): number {
 export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
     createRoot();
     listen(canvas);
-    let pictures = 0, frames = 0, since = 0, due = 0;
+    let pictures = 0, frames = 0, since = 0, due = 0, isDrawn = true;
     const loop = (now: number) => {
         requestAnimationFrame(loop);
         if (control.paused) {
@@ -275,9 +276,15 @@ export function play(canvas: HTMLCanvasElement, audio: AudioContext): void {
             return;
         }
         control.poll?.();
+        // the movie does not go on before everybody has seen the frame that came last
+        if (!isDrawn) {
+            isDrawn = render(canvas);
+            plan.due = since = 0;
+            return;
+        }
         const k = advance(canvas, now);
         control.shown?.(now);
-        render(canvas, k);
+        isDrawn = render(canvas, k);
         if (!since) {
             [since, due, frames, pictures] = [now, plan.due, stats.frames, 0];
             return;

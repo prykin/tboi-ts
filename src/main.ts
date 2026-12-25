@@ -1,6 +1,6 @@
 import {clock} from "./flash/avm1";
 import {scripts} from "./flash/display";
-import {loadAssets, versionsThere} from "./flash/library";
+import {assets, loadAssets, versionsThere} from "./flash/library";
 import {advance, control, play, render, stats, step} from "./flash/player";
 import {createRenderer} from "./flash/render";
 import {createAudio, wakeAudio} from "./flash/sound";
@@ -13,8 +13,8 @@ import {fade, fadeTicked} from "./fade";
 import {pollGamepads} from "./gamepad";
 import {watchKeys} from "./keyboard";
 import {lead} from "./lead";
+import {loadAllDrawings, loadingMessage, loadOpening, loadRest} from "./loading";
 import {menuShown, menuTicked, watchMouse} from "./menu";
-import {loadOpening, loadSounds} from "./music";
 import {resumeTicked} from "./resume";
 import {seedShown, useSeed} from "./seed";
 import {settings} from "./settings";
@@ -78,17 +78,23 @@ async function main(): Promise<void> {
         // Not every device has sound, some browsers never answer then. The film begins without its sound too if the server does not hurry.
         await Promise.race([Promise.all([wakeAudio(audio), opening]), new Promise(done => setTimeout(done, 1000))]);
     }
-    void loadSounds();
-    message.remove();
+    // the bot of tools/bot.ts plays the same game twice only if it has every frame from the first one on, and it does not wait for the drawings
+    const isForBot = import.meta.env.MODE !== "production" && params.has("paused");
+    if (isForBot) await loadAllDrawings();
+    void loadRest();
+    message.textContent = "";
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {
-            display, stats, control, audio, clock, renderer, settings, useSeed, step: () => step(canvas), render: (k?: number) => render(canvas, k),
+            display, stats, control, audio, clock, renderer, settings, useSeed, geometry: assets.geometry, step: () => step(canvas), render: (k?: number) => render(canvas, k),
             advance: (now: number) => advance(canvas, now),
         },
     });
-    // tools/bot.ts plays the same game twice only if it has every frame from the first one on
-    if (import.meta.env.MODE !== "production" && params.has("paused")) control.paused = true;
-    control.poll = pollGamepads;
+    if (isForBot) control.paused = true;
+    control.poll = () => {
+        pollGamepads();
+        const text = loadingMessage();
+        if (message.textContent !== text) message.textContent = text;
+    };
     control.ticked = () => {
         lead(release.movesBeforeKeys);
         fadeTicked();

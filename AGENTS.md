@@ -24,9 +24,10 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   with all the gameplay, `root.ts` the main timeline, `clips.ts` and `buttons.ts` the rest. They share `values.ts`, the enumerations, `types.ts`,
   the interfaces of the clips, and `names.ts`, the names of placed clips.
 - `src/flash`: the player. `display.ts` timelines and action order, `movieclip.ts` the script side of clips, `render.ts` WebGL2, `bitmap.ts`
-  BitmapData, `pack.ts` the packed geometry (also used by `tools/extract.ts`), `sound.ts` WebAudio (`Effect` for what is decoded as a whole,
-  `Track` for music and films in parts), `download.ts` files that arrive piece by piece and who goes first, `player.ts` main loop and input,
-  `window.ts` window size, full screen and cursor, `storage.ts` saves, `avm1.ts` language semantics.
+  BitmapData, `pack.ts` the packed geometry (also used by `tools/extract.ts`), `geometry.ts` its files, which arrive while the game runs,
+  `sound.ts` WebAudio (`Effect` for what is decoded as a whole, `Track` for music and films in parts), `download.ts` files that arrive piece
+  by piece and who goes first, `player.ts` main loop and input, `window.ts` window size, full screen and cursor, `storage.ts` saves,
+  `avm1.ts` language semantics.
 - `src/start.ts`: the page before the game with the logos of the versions and a switch for each setting.
 - `src/settings.ts`: settings of the port, `fixBugs`, `questionableFixes` and `qualityOfLife`, all off unless the player wants them. The last one
   is for comforts that are no repairs, only code outside of `src/game` asks for it.
@@ -36,14 +37,15 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   not reach them. `src/unlock.ts`: the window about something new, with `qualityOfLife` in the corner and without a pause. `src/comforts.ts`:
   the other comforts in the rooms. `src/seed.ts`: the seed of a run, it replaces `Math.random` only while a floor or a new room is laid out
   and only with `qualityOfLife`; the original has no seed. `src/resume.ts`: a run that goes on after the page was closed. It writes down the
-  plain values of `_root` before each room is built, after a fight and after an item (not before the game has them in its lists, and not in
-  the middle of a challenge); a new variable of the game that is no part of a run (progress, options, loading, sound) belongs into its lists.
-  CONTINUE in the menu is put together from letters of other words. `src/lead.ts`: lets Isaac walk through the doors and shows him one frame
-  ahead of the logic, the latter only where the version moves him before it reads the keys (`movesBeforeKeys`). `src/music.ts`: the order in
-  which the sounds are loaded; which one is in a pack is decided in `tools/extract.ts`. `src/fade.ts`: soft fade of the whole screen instead
-  of the one of the game. `src/slide.ts`: the way between the pages of the main menu, by the time of each picture. `src/changes.ts`: what the
-  owner wants to be different from the original, it wraps scripts of `src/game` and has to work in all versions. A wrapper calls the script
-  with `.call($)`: some scripts use `this`, without it the old room was missing behind the doors.
+  plain values of `_root` before each room is built, after a fight, after an item and after a broken poop (not before the game has them in
+  its lists, and not in the middle of a challenge); a new variable of the game that is no part of a run (progress, options, loading, sound)
+  belongs into its lists. CONTINUE in the menu is put together from letters of other words. `src/lead.ts`: lets Isaac walk through the doors
+  and shows him one frame ahead of the logic, the latter only where the version moves him before it reads the keys (`movesBeforeKeys`).
+  `src/loading.ts`: the order in which drawings and sounds are loaded, and the waiting for drawings that are not there; what is in which file
+  is decided in `tools/extract.ts`. Whatever draws into a `BitmapData` needs its drawings before that. `src/fade.ts`: soft fade of the whole
+  screen instead of the one of the game. `src/slide.ts`: the way between the pages of the main menu, by the time of each picture.
+  `src/changes.ts`: what the owner wants to be different from the original, it wraps scripts of `src/game` and has to work in all versions. A
+  wrapper calls the script with `.call($)`: some scripts use `this`, without it the old room was missing behind the doors.
 
 ## Rules of the runtime
 

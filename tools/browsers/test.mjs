@@ -18,15 +18,17 @@ const problems = [];
 /** From the wish to open another page until it is there. WebKit breaks off the sounds that are just being read then. */
 let leaving = false;
 page.on("framenavigated", () => leaving = false);
-// Chromium complains about reading the canvas for screenshots, Firefox about downloads that a reload interrupts
-page.on("console", m => ["error", "warning"].includes(m.type()) && !/ReadPixels|Navigated away/.test(m.text())
+// Chromium complains about reading the canvas for screenshots, Firefox about downloads that a reload interrupts and about its own way to unzip,
+// whatever is unzipped and how. That the drawings are right is checked in loading().
+page.on("console", m => ["error", "warning"].includes(m.type()) && !/ReadPixels|Navigated away|execution of microtasks/.test(m.text())
     && !(leaving && /^Can not (play|load) sound/.test(m.text())) && problems.push(`${m.text().slice(0, 300)} ${m.location().url}`));
 page.on("pageerror", e => problems.push(String(e.stack ?? e).slice(0, 300)));
 const go = url => {
     leaving = true;
     return url ? page.goto(`http://localhost:4173/${url}`) : page.reload();
 };
-const ready = () => page.waitForFunction(() => window.flash?.display._root?.saveFile, undefined, {timeout: 60000});
+/** The game runs, and all of its drawings are there: the bot does not wait for them. */
+const ready = () => page.waitForFunction(() => window.flash?.display._root?.saveFile && flash.geometry.every(f => f.data), undefined, {timeout: 60000});
 const until = (f, arg, timeout = 20000) => page.waitForFunction(f, arg, {timeout}).then(() => true, () => false);
 
 /** Holds F until the game has seen it, the software rendering here takes long for a frame. */
@@ -775,11 +777,31 @@ async function walks() {
     check("tour with the bot", report.every(x => !x.failed) && !(await page.evaluate(() => bot.errors.length)), report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms, slowest frame ${x.worst} ms`).join("; "));
 }
 
-/** The sounds arrive while the game runs, in the order of src/music.ts, and an interruption costs only the rest. */
+/** An Eternal Fly comes back with the poop it circles around as long as that is whole, through a door and with CONTINUE. The first release has none. */
+async function flies() {
+    for (const [title, seed] of [["Wrath of the Lamb", "FLYS 2222"], ["Eternal Edition", "FLYS 2223"]]) for (const where of ["poop", "broken poop"]) {
+        await open(title);
+        const left = await page.evaluate(async ([seed, where]) => {
+            window.bot = await import("/bot.js");
+            flash.useSeed(seed);
+            await bot.start(6);
+            return bot.leave(where);
+        }, [seed, where]);
+        await open(title);
+        const {seen, flies} = await page.evaluate(async () => {
+            window.bot = await import("/bot.js");
+            return bot.goOn();
+        });
+        const same = seen === left, right = flies.length === 2 && flies.every(f => f.tiles.length && f.whole === f.flies && f.whole > 0 === (where === "poop"));
+        check(`${title}: the flies of a ${where}`, same && right, {continued: flies[0], door: flies[1], same: same || [left, seen]});
+    }
+}
+
+/** Drawings and sounds arrive while the game runs, in the order of src/loading.ts, and an interruption costs only the rest. */
 async function loading() {
     const page = await context.newPage(), asked = [], bad = [];
     page.on("console", m => /^Can not/.test(m.text()) && bad.push(m.text().slice(0, 200)));
-    page.on("request", r => /sounds\//.test(r.url()) && asked.push(r.url().split("/").pop().replace(/-\w{8}\.bin|\.mp3/, "") + (r.headers().range ? " " + r.headers().range : "")));
+    page.on("request", r => /(sounds|meshes)\//.test(r.url()) && asked.push(r.url().split("/").pop().replace(/-\w{8}\.bin(\?\w+)?|\.mp3/, "") + (r.headers().range ? " " + r.headers().range : "")));
     // the line breaks after the first million bytes of the effects, and this server knows no parts of the common music
     await page.addInitScript(() => {
         const fetch = window.fetch, start = AudioBufferSourceNode.prototype.start, decode = BaseAudioContext.prototype.decodeAudioData;
@@ -807,10 +829,11 @@ async function loading() {
     });
     await page.goto("http://localhost:4173/?version=eternal&nowait");
     await page.waitForFunction(() => window.flash?.display._root?.playSound, undefined, {timeout: 60000});
-    const known = ["film_logos", "film_intro", "effects", "effects bytes=1000000-5521660", "isaactitleloop", "m1-0", "m1-1", "m21-0", "m21-1", "music", "m-b0"];
+    const known = ["start", "start-new", "film_logos", "film_intro", "menu", "menu-new", "rooms", "rooms-new", "effects", "effects bytes=1000000-5521660",
+        "isaactitleloop", "m1-0", "m1-1", "m21-0", "m21-1", "rest", "rest-new", "music", "m-b0"];
     for (let i = 0; i < 300 && !asked.includes("m-b0"); i++) await page.waitForTimeout(100);
     const order = asked.filter((x, i) => asked.indexOf(x) === i && !/^film_intro bytes/.test(x)).slice(0, known.length);
-    check("the sounds are loaded in their order, the rest after an interruption", order.join() === known.join() && !bad.length, {order, bad});
+    check("drawings and sounds are loaded in their order, the rest after an interruption", order.join() === known.join() && !bad.length, {order, bad});
 
     const {chars} = JSON.parse(readFileSync("/app-assets/eternal/library.json", "utf8"));
     const effects = Object.values(chars).filter(s => s.pack?.startsWith("effects") && s.samples / s.rate < 1);
@@ -820,6 +843,14 @@ async function loading() {
         return effects.filter(s => !decoded.some(x => same(x, s))).map(s => s.file);
     }, effects);
     check("all short sounds are what they should be", !wrong.length, {of: effects.length, wrong});
+
+    // the names have the first signs of the checksum of what is in the files
+    await page.waitForFunction(() => flash.geometry.every(f => f.data), undefined, {timeout: 60000});
+    const zipped = await page.evaluate(() => Promise.all(flash.geometry.map(async ({data, def}) => {
+        const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-1", data))].map(b => b.toString(16).padStart(2, "0")).join("");
+        return data.length === def.bytes && def.file.includes(`-${sum.slice(0, 8)}.`) ? "" : def.file;
+    })));
+    check("all drawings are what they should be", zipped.length === 8 && !zipped.some(Boolean), zipped);
 
     if (!mute) {
         // a track in parts, put together as they were started, is the same as the whole file
@@ -854,6 +885,56 @@ async function loading() {
     await forget();
 }
 
+/** The movie stands still until the drawings of a frame are there: nobody sees a hole, and the first room is not built without them. */
+async function drawings() {
+    const page = await context.newPage(), bad = [];
+    page.on("console", m => m.type() === "error" && bad.push(m.text().slice(0, 200)));
+    page.on("pageerror", e => bad.push(String(e).slice(0, 200)));
+    // each group arrives when the test says so
+    await page.addInitScript(() => {
+        const fetch = window.fetch, open = {};
+        window.arrives = {};
+        for (const g of ["menu", "rooms", "rest"]) open[g] = new Promise(done => arrives[g] = done);
+        window.fetch = async (url, options) => {
+            await open[/meshes\/([a-z]+)/.exec(url)?.[1]];
+            return fetch(url, options);
+        };
+    });
+    await page.goto("http://localhost:4173/?version=eternal&nowait");
+    await page.waitForFunction(() => window.flash?.display._root?._currentframe > 5, undefined, {timeout: 60000});
+    const until = (f, arg) => page.waitForFunction(f, arg, {timeout: 20000}).then(() => true, () => false);
+    const look = () => page.evaluate(() => ({at: flash.display._root._currentframe, frames: flash.stats.frames, says: document.querySelector("#message").textContent}));
+    const waits = async () => {
+        await until(() => /^Loading \d+%$/.test(document.querySelector("#message").textContent));
+        const a = await look();
+        await page.waitForTimeout(700);
+        return [a, await look()];
+    };
+    const goesOn = async group => {
+        const {frames} = await look();
+        await page.evaluate(g => arrives[g](), group);
+        return until(n => flash.stats.frames > n + 5 && !document.querySelector("#message").textContent, frames);
+    };
+    const space = async () => {
+        await page.keyboard.press("Space", {delay: 250});
+        await page.waitForTimeout(400);
+    };
+    for (let i = 0; i < 12 && (await look()).at !== 5; i++) await space();
+    const menu = await waits(), afterMenu = await goesOn("menu");
+    check("the movie waits for the drawings of the menu", menu.every(x => x.at === 5 && /^Loading/.test(x.says)) && menu[0].frames === menu[1].frames && afterMenu, menu);
+    for (let i = 0; i < 12 && !await page.evaluate(() => flash.display._root.isStartingGame); i++) await space();
+    await until(() => flash.display._root.darkness > 140);
+    const dark = await waits(), darkness = await page.evaluate(() => flash.display._root.darkness), afterDark = await goesOn("rooms");
+    const inRoom = await until(() => flash.display._root._currentframe === 2 && flash.display._root.room?.roomFrame > 5);
+    check("the first room waits in the dark", dark.every(x => x.at === 5 && /^Loading/.test(x.says)) && darkness < 160 && afterDark && inRoom, {dark, darkness});
+    await page.evaluate(() => flash.display.queueAction(flash.display.rootNode, $ => $.gotoAndStop("cuts")));
+    const between = await waits(), afterBetween = await goesOn("rest");
+    check("the way to the next floor waits too", between[0].at === 3 && between[0].frames === between[1].frames && afterBetween, between);
+    check("nothing was drawn without its geometry", !bad.length, bad);
+    await page.close();
+    await forget();
+}
+
 /** Without the saves of the tests before. The game writes them once more when its page is left, so that has to happen first. */
 async function forget() {
     await go("?");
@@ -865,10 +946,14 @@ try {
     console.log(`${name.padEnd(12)} ${browser.version()}`);
     await choice();
     await loading();
-    if (!process.env.QUICK && !mute) await versions();
+    await drawings();
+    if (!process.env.QUICK && !mute) {
+        await versions();
+        await flies();
+    }
     await forget();
     await open();
-    check("starts", await page.evaluate(() => !document.querySelector("#message")));
+    check("starts", await page.evaluate(() => !document.querySelector("#message").textContent));
     if (mute) check("starts without a sound device", true, await page.evaluate(() => flash.audio.state));
     else check("sound runs", await until(() => flash.audio.state === "running" && flash.audio.currentTime > 0), await page.evaluate(() => flash.audio.state));
     await page.waitForTimeout(2500);

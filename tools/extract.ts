@@ -1,19 +1,20 @@
 // Turns extracted/<version>/tboi.xml (FFDec) into runtime assets:
 //   public/assets/<version>/library.json   characters, timelines, fonts, exports
-//   public/assets/<version>/meshes.json    ranges inside meshes.bin
+//   public/assets/<version>/meshes.json    the drawings: scales, paints and places in the files with the geometry
 //   public/assets/<version>/logo.svg       the title for the choice at the start
-//   public/assets/meshes.bin               triangulated vector shapes and glyphs of all versions, packed
+//   public/assets/meshes/*.bin             triangulated vector shapes and glyphs, packed and zipped, by the time they are needed
 //   public/assets/images/*.png             bitmaps
 //   public/assets/sounds/*.mp3             the music of the floors, the menu and the films
 //   public/assets/sounds/effects-*.bin     all other sounds, one after the other
 //   public/assets/sounds/music-*.bin       the music that any floor may need
-//   public/assets/versions.json            what is there, and how much has to be loaded for it
+//   public/assets/versions.json            what is there, how much has to be loaded for it and the files with its geometry
 // and extracted/<version>/actions.json (AVM1 bytecode) for tools/convert.ts.
 //
 // The versions share nearly all of their drawings, bitmaps and sounds, so each of them is written once.
 import {createHash} from "node:crypto";
 import {mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {cpus} from "node:os";
+import {gzipSync} from "node:zlib";
 import {Worker} from "node:worker_threads";
 import type {Edge, Layer, Mesh, Paint} from "./swf/shape.ts";
 import type {Movie} from "./swf/movie.ts";
@@ -28,7 +29,7 @@ type Any = any;
 
 const out = root + "public/assets/";
 rmSync(out, {recursive: true, force: true});
-for (const d of ["images", "sounds"]) mkdirSync(out + d, {recursive: true});
+for (const d of ["images", "sounds", "meshes"]) mkdirSync(out + d, {recursive: true});
 
 const t0 = Date.now();
 const log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`);
@@ -91,30 +92,95 @@ const meshes = new Map<string, Mesh>();
 }
 log(`tessellated ${meshes.size} meshes`);
 
-let nv = 0, ni = 0, at = 0;
-const packed: Uint8Array[] = [];
-/** Where a mesh is in the packed geometry. */
+/**
+ * The geometry is loaded in this order, see src/loading.ts: the films before the menu with all letters, the menu, everything that a room may have,
+ * and what comes between the floors, in front of a boss and at the end. A drawing belongs to the first group that needs it in any version.
+ */
+const GROUPS = ["start", "menu", "rooms", "rest"];
+/** The room with all the gameplay. */
+const ROOM = 6765;
+
+/** What is on the main timeline in a frame. */
+function onStage({root}: Movie, frame: number): number[] {
+    const depths = new Map<number, number>();
+    for (const cmd of root.f.slice(0, frame).flat()) {
+        if (cmd.k === "-") depths.delete(cmd.d);
+        else if (cmd.k === undefined && cmd.c !== undefined) depths.set(cmd.d, cmd.c);
+    }
+    return [...depths.values()];
+}
+
+/** The characters and everything they consist of. */
+function withParts({chars}: Movie, ids: number[]): Set<string> {
+    const all = new Set<string>(), open = ids.map(String);
+    for (let id; id = open.pop();) {
+        const c = chars[id];
+        if (!c || all.has(id)) continue;
+        all.add(id);
+        if (c.t === "sprite") for (const x of c.f.flat()) if (x.c !== undefined) open.push(String(x.c));
+        if (c.t === "button") for (const x of c.r) open.push(String(x.c));
+    }
+    return all;
+}
+
+/** The group of each drawing by its content. */
+const groups = new Map<string, number>();
+for (const movie of movies.values()) {
+    const {intro, menu, game} = movie.root.l, fonts = Object.keys(movie.chars).filter(id => movie.chars[id].t === "font").map(Number);
+    const parts = [
+        // the second film is in the frame after the one with the logos
+        [...fonts, ...onStage(movie, intro), ...onStage(movie, intro + 1)],
+        onStage(movie, menu),
+        [ROOM, ...onStage(movie, game), ...Object.values(movie.exports)],
+    ].map(ids => withParts(movie, ids));
+    for (const [key, content] of contents.get(movie)!) {
+        const first = parts.findIndex(p => p.has(/\d+/.exec(key)![0]));
+        groups.set(content, Math.min(groups.get(content) ?? Infinity, first < 0 ? parts.length : first));
+    }
+}
+/** A third of the geometry came with the later versions. It is in files of its own, the oldest version does not load them. */
+const old = new Set(contents.get([...movies.values()].at(-1)!)!.values());
+const fileOf = (content: string) => GROUPS[groups.get(content)!] + (old.has(content) ? "" : "-new");
+
+let nv = 0, ni = 0;
+const packed = new Map(GROUPS.flatMap(g => [g, g + "-new"]).map(name => [name, {parts: [] as Uint8Array[], size: 0}]));
+/** The meshes, the last number of a part is its place in the file. */
 const index = new Map<string, Any>();
 for (const [key, m] of meshes) {
+    const file = packed.get(fileOf(key))!;
     let max = 1;
     for (const p of m.parts) for (const c of p.pts) max = Math.max(max, Math.abs(c));
     const scale = max / 32767;
     index.set(key, {
         s: scale,
         p: m.parts.map(p => {
-            const bytes = packPart(p.pts.map(c => Math.round(c / scale)), p.col, p.idx), part = [p.paint, p.pts.length / 2, p.idx.length, at];
-            packed.push(bytes);
+            const bytes = packPart(p.pts.map(c => Math.round(c / scale)), p.col, p.idx), part = [p.paint, p.pts.length / 2, p.idx.length, file.size];
+            file.parts.push(bytes);
             nv += part[1];
             ni += part[2];
-            at += bytes.length;
+            file.size += bytes.length;
             return part;
         }),
         ...(m.paints.length ? {f: m.paints as Paint[]} : {}),
     });
 }
-writeFileSync(out + "meshes.bin", Buffer.concat(packed));
-for (const [v, movie] of movies)
-    writeFileSync(`${out}${v}/meshes.json`, JSON.stringify(Object.fromEntries([...contents.get(movie)!].map(([key, content]) => [key, index.get(content)]))));
+/** The files with their size, `bytes` is the one of the geometry in them. */
+const zipped = new Map<string, {file: string; group: string; size: number; bytes: number}>();
+for (const [name, {parts, size}] of packed) if (size) {
+    const data = Buffer.concat(parts), zip = gzipSync(data, {level: 9}), file = `meshes/${name}-${digest(data).slice(0, 8)}.bin`;
+    writeFileSync(out + file, zip);
+    zipped.set(name, {file, group: name.replace("-new", ""), size: zip.length, bytes: size});
+    log(`${file}: ${size} bytes, zipped ${zip.length}`);
+}
+/** The files of each version, a mesh has the number of its file in there. */
+const geometry = new Map<Version, string[]>();
+for (const [v, movie] of movies) {
+    const drawings = [...contents.get(movie)!], needed = new Set(drawings.map(([, content]) => fileOf(content)));
+    const names = [...zipped.keys()].filter(n => needed.has(n));
+    geometry.set(v, names);
+    writeFileSync(`${out}${v}/meshes.json`, JSON.stringify(Object.fromEntries(drawings.map(([key, content]) =>
+        [key, {...index.get(content), g: names.indexOf(fileOf(content))}]))));
+}
 
 // ---------------------------------------------------------------- bitmaps
 
@@ -212,11 +278,12 @@ for (const v of movies.keys()) log(`${[...recordings.values()].filter(r => r.fro
 
 // ----------------------------------------------------------------
 
-const bytes: Record<string, number> = {};
+const releases: Record<string, Any> = {};
 for (const [v, {stage, chars, exports, root: timeline}] of movies) {
     writeFileSync(`${out}${v}/library.json`, JSON.stringify({stage, chars, exports, root: timeline}));
     writeFileSync(`${out}${v}/logo.svg`, logo(movies.get(v)!));
-    bytes[v] = [`${v}/library.json`, `${v}/meshes.json`, "meshes.bin"].reduce((sum, f) => sum + statSync(out + f).size, 0);
+    const files = geometry.get(v)!.map(name => zipped.get(name)!), first = files.filter(f => f.group === GROUPS[0]).map(f => f.file);
+    releases[v] = {bytes: [`${v}/library.json`, `${v}/meshes.json`, ...first].reduce((sum, f) => sum + statSync(out + f).size, 0), geometry: files};
 }
-writeFileSync(out + "versions.json", JSON.stringify(bytes));
+writeFileSync(out + "versions.json", JSON.stringify(releases));
 log(`done: ${nv} vertices, ${ni / 3} triangles`);

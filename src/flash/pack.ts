@@ -1,5 +1,5 @@
-// The geometry takes 100 MB as it is needed by the graphics card and half of that packed. Most of it is never drawn in one game, so it stays
-// packed and only the meshes that appear are unpacked, see `unpack()` in library.ts. Used by tools/extract.ts too.
+// The geometry takes 100 MB as it is needed by the graphics card, half of that packed and a quarter in the zipped files. Most of it is never
+// drawn in one game, so it stays packed and only the meshes that appear are unpacked, see `unpack()` in library.ts. Used by tools/extract.ts too.
 //
 // A part of a mesh is a row of numbers with 7 bits per byte: the steps between the vertices (x, y), then the colours (how many vertices in a
 // row have the same one, and its 4 bytes), then the steps between the indices.

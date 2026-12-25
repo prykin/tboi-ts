@@ -5,7 +5,7 @@ import {_root, ButtonNode, Container, DOWN, HIT, scripts, UP} from "./flash/disp
 import type {Node} from "./flash/display";
 import {addBox, emptyBox, invert, mul} from "./flash/geom";
 import type {Box, Cx, Mat} from "./flash/geom";
-import {assets, IDENTITY, unpack} from "./flash/library";
+import {assets, IDENTITY, isThere, unpack} from "./flash/library";
 import type {MovieClip} from "./flash/movieclip";
 import {buttonUnderMouse, click, point, pressKey} from "./flash/player";
 import {STRIDE} from "./flash/pack";
@@ -286,7 +286,7 @@ function boxOf(m: Mat, b: Box): Box {
 function opacity(n: Node): number {
     if (n instanceof Container) return Math.max(1, ...n.children.map(opacity));
     const mesh = "meshKey" in n ? assets.meshes[n.meshKey as string] : undefined;
-    if (!mesh) return 1;
+    if (!mesh || !isThere(mesh)) return 1;
     const {vertices} = unpack(mesh);
     let a = 1;
     for (let i = STRIDE - 1; i < vertices.length; i += STRIDE) a = Math.max(a, vertices[i]);
