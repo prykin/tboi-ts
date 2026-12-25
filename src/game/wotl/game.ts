@@ -20855,10 +20855,17 @@ export const game: FrameScripts = {
         safe($.current)._yscale = safe($.current)._xscale = 100 / $.bitmapScale;
         $.shadowPoint = new flash.geom.Point(0, 0);
         $.shootingFires = [];
+        // BUG OF THE ORIGINAL: The map is drawn before `loadroomups` has loaded the items of the room, so it does not know The Compass, the
+        // Treasure Map and what The Sun has shown. The Eternal Edition draws it once more behind that. Effect: With one of them the small
+        // map loses rooms and pictures for two frames whenever Isaac goes into another room, moves aside and is put together again.
         $.drawMinimap();
         $.skin = _root.playerSkin;
         $.loadRoomItems();
         $.webCells = [];
+        // Repair of mistake 109 in ORIGINAL-BUGS.md.
+        if (settings.fixBugs) {
+            $.drawMinimap();
+        }
         if (!($.tileValues?.length > 1)) {
             $.tileValues = new Array(200);
         }

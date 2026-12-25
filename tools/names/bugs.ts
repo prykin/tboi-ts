@@ -993,5 +993,16 @@ export const bugs: Bug[] = [
             "track is over, almost a minute at worst.",
         fix: [{instead: ["_root.ambushMusicPlays = true;"]}],
         fixed: "the music of the floor comes back at once, as after every other fight.",
+    }, {
+        at: "$.drawMinimap();", above: "$.shadowPoint = ",
+        in: UNTIL_WOTL,
+        cause: "The map is drawn before `loadroomups` has loaded the items of the room, so it does not know The Compass, the Treasure Map and what " +
+            "The Sun has shown. The Eternal Edition draws it once more behind that.",
+        effect: "With one of them the small map loses rooms and pictures for two frames whenever Isaac goes into another room, moves aside and " +
+            "is put together again.",
+        fix: [
+            {at: "if (!($.tileValues?.length > 1)) {", above: "$.loadRoomItems();", before: ["$.drawMinimap();"]},
+        ],
+        fixed: "only the tiles of the two rooms change.",
     },
 ];

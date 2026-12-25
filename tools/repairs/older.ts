@@ -143,20 +143,23 @@ export const older: Check[] = [{
     in: WOTL,
     setting: "questionableFixes",
     measure: async () => {
-        await level(2);
-        const [cell] = beside();
-        enter(cell);
-        create(Kind.Gaper, 320, 200);
         let luck: number | undefined;
-        await instead("pickTrinketDrop", (original, boosted) => {
-            if (!boosted) luck ??= room().tmp1;
-            original(boosted);
-        }, () => {
-            step(40);
-            root().luck = -20;
-            clear();
-            step(10);
-        });
+        // some rooms have no reward
+        for (let i = 0; i < 10 && luck === undefined; i++) {
+            await level(2);
+            const [cell] = beside();
+            enter(cell);
+            create(Kind.Gaper, 320, 200);
+            await instead("pickTrinketDrop", (original, boosted) => {
+                if (!boosted) luck ??= room().tmp1;
+                original(boosted);
+            }, () => {
+                step(40);
+                root().luck = -20;
+                clear();
+                step(10);
+            });
+        }
         root().luck = 0;
         return luck === undefined ? "no reward" : luck > 1 ? "above every threshold" : luck < 0 ? "below every threshold" : luck;
     },
@@ -521,6 +524,37 @@ export const older: Check[] = [{
         return [r.shopRoom, r.treasureRoom, r.miniBossRoom, r.challengeRoom, r.arcadeRoom].includes(room().deadEnds[0]);
     }),
     original: v => v === 0, repaired: v => v > 0,
+}, {
+    name: "tiles on the map with the Treasure Map, frame by frame in a new room",
+    in: OLDER,
+    setting: "fixBugs",
+    measure: async () => {
+        await level(2);
+        const map: any = root().minimapBitmap, {fillRect, draw} = map, [cell, next] = beside();
+        let tiles = 0;
+        map.fillRect = (...a: any[]) => (tiles = 0, fillRect.apply(map, a));
+        map.draw = (...a: any[]) => (tiles++, draw.apply(map, a));
+        try {
+            return withItems([Item.TreasureMap], () => {
+                // all that is beside the two rooms is known by then
+                for (const at of [next, cell]) {
+                    enter(at);
+                    step(5);
+                }
+                script(() => {
+                    room().hidePlayerThings();
+                    room().leaveRoom();
+                    root().currentRoom = next;
+                    root().gotoAndStop("reset");
+                });
+                return Array.from({length: 5}, () => (step(1), tiles));
+            });
+        } finally {
+            delete map.fillRect;
+            delete map.draw;
+        }
+    },
+    original: v => v[0] < v[4], repaired: v => v[0] > 3 && v.every((n: number) => n === v[0]),
 }, {
     // runs the first script of the game once more, so it is the last one
     name: "line under the name of Sacred Heart and of MEAT!",

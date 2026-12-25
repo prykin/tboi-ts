@@ -152,8 +152,12 @@ export const known: Check[] = [{
     setting: "questionableFixes",
     measure: async () => {
         await level(1);
-        clear();
-        const b = create(Kind.Boil, 320, 280);
+        let b: Thing;
+        // the variant 3 does not shoot
+        do {
+            clear();
+            b = create(Kind.Boil, 320, 280);
+        } while (b.variant === 3);
         b.hp = room().healthByKind[Kind.Boil] * 1.1;
         const shots = new Set<Thing>();
         wait(900, 320, 400, () => room().things.forEach(t => t.kind === Kind.EnemyShot && shots.add(t)));
