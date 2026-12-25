@@ -1,4 +1,5 @@
-// The window about something new in the basement. The original stops the game for the three seconds it is shown, here a gamepad can close it. With the setting `qualityOfLife` the game goes on, and the window is small and stands in the lower left corner.
+// The window about something new in the basement. The original stops the game for the three seconds it is shown, here a gamepad can close it.
+// With the setting `qualityOfLife` the game goes on, and the window is small and stands in the lower left corner.
 import {_root, queueAction, rootNode, scripts} from "./flash/display";
 import type {Container, Node} from "./flash/display";
 import type {Page, Room} from "./game/types";
