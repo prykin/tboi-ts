@@ -8,8 +8,10 @@ import {assets, IDENTITY} from "./flash/library";
 import type {PlaceCmd, SpriteDef} from "./flash/library";
 import {STRIDE} from "./flash/pack";
 import {heldBy, lastOfBoth, SharedObject} from "./flash/system";
+import {addComforts} from "./comforts";
 import {walk} from "./gamepad";
 import type {Page, Room, Root} from "./game/types";
+import {seedRuns} from "./seed";
 import {unlocksDoNotStop} from "./unlock";
 
 /** Changes the opacity of vertices, the callback gets their place in twips. */
@@ -294,6 +296,8 @@ export function applyChanges(): void {
     walkByStick();
     escapeResumes();
     unlocksDoNotStop();
+    addComforts();
+    seedRuns();
 
     // The menu counts deaths, items, secrets and endings once, in its second frame. Delete Save cleared the progress, but Stats and
     // Collection kept showing the old one until the menu was opened again.

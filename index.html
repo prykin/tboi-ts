@@ -10,12 +10,14 @@
         html.rest, html.rest * { cursor: none !important; }
         #stage { position: fixed; touch-action: none; }
         #message { position: fixed; inset: 0; display: grid; place-items: center; color: #ccc; font: 20px sans-serif; pointer-events: none; }
-        #fps { position: fixed; right: 6px; bottom: 4px; color: #fff; opacity: 0.6; font: 11px ui-monospace, monospace; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
+        #fps, #seed { position: fixed; right: 6px; bottom: 4px; color: #fff; opacity: 0.6; font: 11px ui-monospace, monospace; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
+        #seed { bottom: 18px; }
     </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
 <div id="fps"></div>
+<div id="seed"></div>
 <div id="message">Loading</div>
 <script type="module" src="/src/main.ts"></script>
 </body>

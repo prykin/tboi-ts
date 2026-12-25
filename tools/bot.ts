@@ -803,3 +803,61 @@ export async function redraw(frames: number, every = 5): Promise<{wrong: number;
     }
     return {wrong: result.wrong, drawn: +(result.drawn / n).toFixed(3), draws: Math.round(result.draws / n)};
 }
+
+/** What the setting `qualityOfLife` changes in the rooms, without and with it. The seed of the address counts only with it. */
+export async function comforts(): Promise<{ways: string[]; stains: string[]; floors: string[]}> {
+    const {settings} = f(), before = settings.qualityOfLife, ways: string[] = [], stains: string[] = [], floors: string[] = [];
+    const beside = (cell: number) => [cell - 1, cell + 1, cell - 10, cell + 10].find(c => {
+        const {roomLayouts, bossRoom, firstBossRoom, miniBossRoom, challengeRoom} = root();
+        return roomLayouts[c] > 0 && ![bossRoom, firstBossRoom, miniBossRoom, challengeRoom].includes(c);
+    });
+    for (const on of [false, true]) {
+        settings.qualityOfLife = on;
+        // the wall of the secret room: before a bomb, after it and when Isaac comes back
+        do await level(3); while (!beside(root().secretRoom));
+        const cell = beside(root().secretRoom)!, wall = () => Object.values(game().doors).find(d => d.targetRoom === root().secretRoom)!;
+        enter(cell);
+        const seen = [wall()._currentframe];
+        script(() => game().spawnExplosion(wall()._x, wall()._y));
+        step(5);
+        seen.push(wall()._currentframe);
+        enter(35);
+        enter(cell);
+        step(5);
+        seen.push(wall()._currentframe);
+        ways.push(seen.join());
+        // the stains Isaac leaves in the first frames of a room, with half a red heart alone and with blue ones, and with half a blue one
+        const counts: number[] = [];
+        for (const [red, blue] of [[0.5, 0], [0.5, 2], [0, 0.5]]) {
+            enter(35);
+            game().player.hp = root().playerHp = red;
+            root().soulHearts = blue;
+            enter(35);
+            const bitmap: any = game().stainBitmap, {draw} = bitmap;
+            let n = 0;
+            bitmap.draw = (...a: any[]) => {
+                if (a[0] === game().stainClip) n++;
+                draw.apply(bitmap, a);
+            };
+            step(12);
+            delete bitmap.draw;
+            counts.push(n);
+        }
+        stains.push(counts.map(n => n > 0 ? "yes" : "no").join());
+        root().soulHearts = 0;
+        game().player.hp = root().playerHp = 3;
+        // two new runs, the clock is another one each time
+        for (let i = 0; i < 2; i++) {
+            script(() => game().startNextFloor(true));
+            await arrive();
+            step(40 + i);
+            const {roomLayouts, bossNumber, treasureRoom} = root();
+            enter(treasureRoom);
+            step(5);
+            const items = game().things.map(t => t?.item).filter(n => n > 0);
+            floors.push([bossNumber, ...roomLayouts.map((r, c) => r ? `${c}:${r}` : "").filter(Boolean), "item", ...items].join(" "));
+        }
+    }
+    settings.qualityOfLife = before;
+    return {ways, stains, floors};
+}

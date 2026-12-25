@@ -13,6 +13,7 @@ import {fade, fadeTicked} from "./fade";
 import {pollGamepads} from "./gamepad";
 import {lead} from "./lead";
 import {menuShown, menuTicked, watchOtherDevices} from "./menu";
+import {seedShown, useSeed} from "./seed";
 import {settings} from "./settings";
 import {slide} from "./slide";
 import {choose} from "./start";
@@ -46,6 +47,8 @@ async function main(): Promise<void> {
         message.textContent = "";
         release = await choose(releases.filter(r => there[r.id]));
     }
+    // &seed=… for every run, with the setting for comforts
+    useSeed(params.get("seed") ?? "");
     keepSavesUnder(release.saves);
     document.title = release.id === "original" ? release.title : `${releases[0].title}: ${release.title}`;
     // right after the click, that is what allows the sound
@@ -77,7 +80,7 @@ async function main(): Promise<void> {
     message.remove();
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {
-            display, stats, control, audio, clock, renderer, settings, step: () => step(canvas), render: (k?: number) => render(canvas, k),
+            display, stats, control, audio, clock, renderer, settings, useSeed, step: () => step(canvas), render: (k?: number) => render(canvas, k),
             advance: (now: number) => advance(canvas, now),
         },
     });
@@ -93,6 +96,7 @@ async function main(): Promise<void> {
     control.shown = (now = performance.now()) => {
         slide(now);
         menuShown();
+        seedShown();
     };
     watchOtherDevices();
     control.fade = fade;

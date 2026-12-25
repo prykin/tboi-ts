@@ -102,6 +102,9 @@ async function choice() {
     await page.evaluate(() => localStorage.clear());
 }
 
+/** Blown walls of secret rooms, the stains at half a heart and the seed: as in the original without the setting, `eased` is from bot.comforts(). */
+const isEased = ({ways, stains, floors: [a, b, c, d]}) => ways.join(" ") === "10,17,10 10,17,17" && stains.join(" ") === "yes,yes,yes yes,no,yes" && a !== b && c === d && c !== a;
+
 /** The older versions have their own saves and other rooms, monsters and items. */
 async function versions() {
     for (const [id, title] of [["original", "The Binding of Isaac"], ["wotl", "Wrath of the Lamb"]]) {
@@ -115,6 +118,12 @@ async function versions() {
             return rooms;
         });
         await shot(id);
+        const eased = await page.evaluate(async () => {
+            bot.takeOver();
+            flash.useSeed("ABCD 2345");
+            return bot.comforts();
+        });
+        check(`${title}: the comforts work and only with the setting`, isEased(eased), eased);
         const errors = await page.evaluate(() => bot.errors.slice(0, 3)), jerk = await page.evaluate(() => window.jerk);
         await page.waitForTimeout(1500);
         check(`${title}: Isaac walks smoothly`, jerk > 0 && jerk < 4, jerk);
@@ -662,6 +671,11 @@ async function walks() {
         return bot.doors(8);
     });
     check("Isaac walks through doors", doors.passed > 3 && !doors.missing && doors.jump < 0.2 && !doors.over && !doors.lost, doors);
+    const eased = await page.evaluate(() => {
+        flash.useSeed("ABCD 2345");
+        return bot.comforts();
+    });
+    check("the comforts work and only with the setting", isEased(eased), eased);
     const things = await page.evaluate(() => bot.things());
     check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);
     const drawn = await page.evaluate(async () => {

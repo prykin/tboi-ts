@@ -20,9 +20,13 @@ Requirements: Node 22.18 or newer, Docker for the extraction.
 The first page has a logo for each version that was extracted. A click on it starts the game, the arrow keys with Enter and a gamepad work too.
 The first two switches below repair mistakes of the original, see [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md): *Fix bugs* those that are only seen or
 heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never had: the
-window about something new does not stop the game any more, it is small and stands in the lower left corner. Without the switches the game does
-what the SWF does. The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or
-`original`, with `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
+window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret room that was
+blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down to it; and the
+seed of the run stands above the frames per second. It decides about the floors, the rooms and their items, not about the fights, and
+`&seed=ABCD2345` in the address asks for one. Without the switches the game does what the SWF does.
+
+The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
+`&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
 
 `npm run build` makes a static version in `dist`: 120 MB, less than 50 of them are loaded before a version starts. Any web server can
 deliver it, also from a subfolder, but over HTTPS, because browsers may keep the gamepad from other pages. Everything in `dist/assets` may
@@ -165,8 +169,9 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   ```
 
   `await bot.parade()` shows every enemy and boss alive, hurt and dying, `await bot.things()` everything else (bombs, chests, fires, blocks,
-  items), `bot.doors(8)` walks through doors and checks the pace, that Isaac stays under the lintels and that the old room is there. They look at each picture of a made
-  up display and report figures whose parts do not stay together or that are not on the way between the last frames of the logic.
+  items), `bot.doors(8)` walks through doors and checks the pace, that Isaac stays under the lintels and that the old room is there. These
+  three look at each picture of a made up display and report figures whose parts do not stay together or that are not on the way between the
+  last frames of the logic. `await bot.comforts()` tries what *Quality of life* changes in the rooms, without and with it.
   `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
   `bot.walk()` measures how evenly Isaac walks.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.
