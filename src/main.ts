@@ -16,6 +16,7 @@ import {menuShown, menuTicked, watchOtherDevices} from "./menu";
 import {settings} from "./settings";
 import {slide} from "./slide";
 import {choose} from "./start";
+import {unlockTicked} from "./unlock";
 import {releases} from "./versions";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#stage")!;
@@ -76,7 +77,7 @@ async function main(): Promise<void> {
     message.remove();
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {
-            display, stats, control, audio, clock, renderer, step: () => step(canvas), render: (k?: number) => render(canvas, k),
+            display, stats, control, audio, clock, renderer, settings, step: () => step(canvas), render: (k?: number) => render(canvas, k),
             advance: (now: number) => advance(canvas, now),
         },
     });
@@ -87,6 +88,7 @@ async function main(): Promise<void> {
         lead(release.movesBeforeKeys);
         fadeTicked();
         menuTicked();
+        unlockTicked();
     };
     control.shown = (now = performance.now()) => {
         slide(now);

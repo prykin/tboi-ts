@@ -70,7 +70,7 @@ async function choice() {
     await page.waitForTimeout(300);
     const first = await look();
     await page.screenshot({path: `/out/${name}-start.png`});
-    check("the start shows three versions and two switches", first.logos.length === 3 && first.on === "false,false" && first.fits && !first.large.length
+    check("the start shows three versions and three switches", first.logos.length === 3 && first.on === "false,false,false" && first.fits && !first.large.length
         && first.link === "https://github.com/prykin/tboi-ts", first);
     await page.hover(".release:nth-child(2)");
     await page.waitForTimeout(300);
@@ -85,9 +85,11 @@ async function choice() {
     await page.keyboard.press("Space");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    const both = (await look()).on;
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowUp");
+    const all = (await look()).on;
+    await page.keyboard.press("Enter");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
     await ready();
     const game = await page.evaluate(() => ({title: document.title, state: flash.audio.state, saves: Object.keys(localStorage).join()}));
@@ -95,8 +97,8 @@ async function choice() {
     await page.waitForSelector(".release");
     await page.keyboard.press("ArrowDown");
     const again = (await look()).on, focus = await page.evaluate(() => document.activeElement?.querySelector("img")?.alt);
-    check("the start works with the keyboard and remembers the choice", both === "true,true" && again === "true,false"
-        && game.title === "The Binding of Isaac" && focus === "The Binding of Isaac", {both, again, focus, ...game});
+    check("the start works with the keyboard and remembers the choice", all === "true,true,true" && again === "true,true,false"
+        && game.title === "The Binding of Isaac" && focus === "The Binding of Isaac", {all, again, focus, ...game});
     await page.evaluate(() => localStorage.clear());
 }
 
@@ -419,24 +421,43 @@ async function controls() {
         }, old);
     }
     check("the stick reaches the full speed of the character", full.every(f => Math.abs(f.keys - f.stick) < 0.3) && full[1].stick < full[0].stick - 0.5 && full[2].stick > full[0].stick + 1, full);
-    // the window about something new: the room goes on below it, Start closes it and does not pause
-    const room = await page.evaluate(() => {
-        const {room: a, unlocks} = flash.display._root;
-        unlocks[60] = true;
-        return a.roomFrame;
-    });
-    const below = await until(n => flash.display._root.unlockWindow._currentframe > 12 && flash.display._root.room.roomFrame > n + 10, room);
-    await page.evaluate(() => pad.buttons[9].value = 1);
-    const closed = await until(() => flash.display._root.unlockWindow._currentframe > 80 || flash.display._root.unlockWindow._currentframe === 1, undefined, 1500);
-    await page.waitForTimeout(300);
-    const goesOn = await page.evaluate(() => {
-        const {room: a, unlocks, announcedUnlocks, foundSecrets} = flash.display._root;
-        pad.buttons[9].value = 0;
-        unlocks[60] = announcedUnlocks[60] = undefined;
-        foundSecrets.shift();
-        return !!a.isRunning;
-    });
-    check("a new unlock does not stop the game, Start closes it", below && closed && goesOn, {below, closed, goesOn});
+    // the window about something new: the room stands still, Start closes it and does not pause. With `qualityOfLife` the room goes on, the window
+    // is in the lower left corner and Start is the pause again
+    const unlock = async (n, comfort) => {
+        await page.evaluate(([n, comfort]) => {
+            flash.settings.qualityOfLife = comfort;
+            flash.display._root.unlocks[n] = true;
+        }, [n, comfort]);
+        const come = await until(() => flash.display._root.unlockWindow._currentframe > 12), look = () => page.evaluate(() => {
+            const {room, unlockWindow, pauseMenu} = flash.display._root, {look} = unlockWindow.__;
+            return {window: unlockWindow._currentframe, room: room.roomFrame, size: look?.m[0] ?? 1, running: !!room.isRunning, page: pauseMenu._currentframe};
+        });
+        const first = await look();
+        await until(f => flash.display._root.unlockWindow._currentframe > f + 10, first.window);
+        const later = await look();
+        await page.evaluate(() => pad.buttons[9].value = 1);
+        const gone = await until(() => flash.display._root.unlockWindow._currentframe > 80 || flash.display._root.unlockWindow._currentframe === 1, undefined, 700);
+        await page.waitForTimeout(300);
+        const pressed = await look();
+        await page.evaluate(() => pad.buttons[9].value = 0);
+        if (pressed.page > 1) {
+            await page.waitForTimeout(600);
+            await page.evaluate(() => pad.buttons[9].value = 1);
+            await until(() => flash.display._root.room.isRunning);
+            await page.evaluate(() => pad.buttons[9].value = 0);
+        }
+        await until(() => flash.display._root.unlockWindow._currentframe === 1);
+        await page.evaluate(n => {
+            const {unlocks, announcedUnlocks, foundSecrets} = flash.display._root;
+            unlocks[n] = announcedUnlocks[n] = undefined;
+            foundSecrets.shift();
+        }, n);
+        return {come, frames: later.room - first.room, size: later.size, gone, paused: pressed.page > 1};
+    };
+    const stops = await unlock(60, false), goes = await unlock(61, true);
+    await page.evaluate(() => flash.settings.qualityOfLife = false);
+    check("a new unlock stops the game, Start closes it", stops.come && stops.frames === 0 && stops.size === 1 && stops.gone && !stops.paused, stops);
+    check("with the comforts it is in the corner, the game goes on and Start is the pause", goes.come && goes.frames > 9 && goes.size < 0.5 && !goes.gone && goes.paused, goes);
     // the screen in front of a boss: a button that was down before does not skip it, a new press does
     await page.evaluate(() => {
         pad.buttons[3].value = 1;

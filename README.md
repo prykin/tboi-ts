@@ -18,10 +18,11 @@ Requirements: Node 22.18 or newer, Docker for the extraction.
 4. `npm run dev` and open http://localhost:5173.
 
 The first page has a logo for each version that was extracted. A click on it starts the game, the arrow keys with Enter and a gamepad work too.
-The two switches below repair mistakes of the original, see [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md): *Fix bugs* those that are only seen or heard,
-*Fix the questionable ones too* those that change how the game plays. Without them the game does what the SWF does. The page remembers the
-choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with `&fixBugs` and
-`&questionableFixes` for the switches.
+The first two switches below repair mistakes of the original, see [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md): *Fix bugs* those that are only seen or
+heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never had: the
+window about something new does not stop the game any more, it is small and stands in the lower left corner. Without the switches the game does
+what the SWF does. The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or
+`original`, with `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
 
 `npm run build` makes a static version in `dist`: 120 MB, less than 50 of them are loaded before a version starts. Any web server can
 deliver it, also from a subfolder, but over HTTPS, because browsers may keep the gamepad from other pages. Everything in `dist/assets` may
@@ -83,7 +84,7 @@ shared object takes the progress from `serial.txt`.
 - **Types** come from the same dictionary. They are only annotations, the check removes them, and everything passes `strict`. See
   [Types](#types).
 - **Mistakes of the original** stay in the code, with a note `BUG OF THE ORIGINAL` that tells the cause and the effect. All of them are
-  listed in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md) with the versions that have them. Two settings in `src/settings.ts`, the switches of the
+  listed in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md) with the versions that have them. Two settings in `src/settings.ts`, switches of the
   first page, repair them: `fixBugs` those that only change what is seen or heard, `questionableFixes` those that change how the game plays.
   The repaired and the original variant are side by side in the code, `npm run verify` compares the original one with the bytecode.
 - **Frames.** The logic runs at the 30 frames per second of the original, the picture at the rate of the display. Between two frames of the
@@ -190,7 +191,7 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
 - The pages of the main menu glide at the rate of the display in the time the original needs. It starts with a leap and moves in 30 steps per
   second.
 - The button under the mouse turns red in the menus, as the one chosen with the gamepad does.
-- The window about something new does not stop the game. A gamepad can close it: Start at once, A, B, X and Y after a moment, as they also
+- A gamepad can close the window about something new, unless it is in the corner: Start at once, A, B, X and Y after a moment, as they also
   shoot. The same buttons skip the intro, the screens in front of a boss and the endings.
 - With two opposite keys for shooting the one pressed last counts. In the original Isaac stops shooting.
 - Delete Save also clears the numbers on the pages Stats and Collection. The original shows the old ones until the menu is opened again.

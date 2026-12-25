@@ -1,4 +1,4 @@
-// The page before the game: which release to play and which mistakes of the original to repair.
+// The page before the game: which release to play, which mistakes of the original to repair and whether to have more comfort than it had.
 import "./start.css";
 import {base} from "./flash/library";
 import {keepSavesUnder, load, save} from "./flash/storage";
@@ -10,6 +10,7 @@ const REPOSITORY = "https://github.com/prykin/tboi-ts";
 const SWITCHES: [name: keyof typeof settings, title: string, about: string][] = [
     ["fixBugs", "Fix bugs", "of the original that are only seen or heard"],
     ["questionableFixes", "Fix the questionable ones too", "monsters, items and floors change, the game plays differently"],
+    ["qualityOfLife", "Quality of life", "unlocks are shown in the corner and do not stop the game"],
 ];
 
 /** What was chosen the last time. */
