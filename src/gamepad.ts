@@ -2,14 +2,13 @@
 // game, so the scripts do not know about the gamepad. There is no event for buttons, the state is read in front of every picture.
 import {_root} from "./flash/display";
 import {setKey} from "./flash/system";
+import {ARROWS, keysDirection, WASD, ZQSD} from "./keyboard";
 import {DOWNWARDS, LEFT as LEFTWARDS, menuMove, menuOpen, menuPress, menuTurns, RIGHT as RIGHTWARDS, UPWARDS, usePad} from "./menu";
 import {closeUnlock, unlockShown} from "./unlock";
 
 /** Buttons of the standard mapping: https://w3c.github.io/gamepad/#remapping */
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 
-/** Left, up, right, down. */
-const ARROWS = [37, 38, 39, 40], WASD = [65, 87, 68, 83], ZQSD = [81, 90, 68, 83];
 const BOMB = 69, ITEM = 32, PILL = 81, PILL_FRENCH = 65, PAUSE = 80;
 
 const PRESSED = 0.3;
@@ -150,6 +149,7 @@ export function pollGamepads(): void {
         const pause = now.has(PAUSE);
         now.clear();
         if (pause) now.add(PAUSE);
+        direction ??= keysDirection();
         // the window about something new covers the page
         if (unlockShown()) direction = undefined;
         menuMove(direction);

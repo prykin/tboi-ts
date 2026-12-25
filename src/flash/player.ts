@@ -136,12 +136,21 @@ function keyPress(c: Container, key: string): boolean {
 }
 
 /** Some browsers report no key code for letters of a non-Latin layout, the position of the key is used then. */
-function keyCode(e: KeyboardEvent): number {
+export function keyCode(e: KeyboardEvent): number {
     if (e.keyCode && e.keyCode !== 229) return e.keyCode;
     return /^(Key|Digit).$/.test(e.code) ? e.code.charCodeAt(e.code.length - 1) : 0;
 }
 
-const KEY_NAMES: Record<number, string> = {13: "Enter", 27: "Escape", 32: "Space"};
+/** The keys that buttons of the game wait for. */
+const KEY_NAMES: Record<number, string> = {13: "Enter", 27: "Escape", 32: "Space", 37: "Left", 38: "Up", 39: "Right", 40: "Down"};
+
+/** A key as the buttons get it, at once and not in the next frame. */
+export function pressKey(code: number): void {
+    const name = KEY_NAMES[code];
+    if (!name) return;
+    keyPress(rootNode, name);
+    runActions();
+}
 
 function listen(canvas: HTMLCanvasElement): void {
     const move = (e: PointerEvent) => {
@@ -172,11 +181,7 @@ function listen(canvas: HTMLCanvasElement): void {
         // the page must not scroll or lose focus
         if (!/^F\d+$/.test(e.key)) e.preventDefault();
         setKey(code, true);
-        const name = KEY_NAMES[code];
-        if (name) {
-            keyPress(rootNode, name);
-            runActions();
-        }
+        pressKey(code);
     });
     window.addEventListener("keyup", e => setKey(keyCode(e), false));
     window.addEventListener("blur", releaseKeys);

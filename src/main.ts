@@ -11,8 +11,9 @@ import {names} from "./game/names";
 import {applyChanges} from "./changes";
 import {fade, fadeTicked} from "./fade";
 import {pollGamepads} from "./gamepad";
+import {watchKeys} from "./keyboard";
 import {lead} from "./lead";
-import {menuShown, menuTicked, watchOtherDevices} from "./menu";
+import {menuShown, menuTicked, watchMouse} from "./menu";
 import {resumeTicked} from "./resume";
 import {seedShown, useSeed} from "./seed";
 import {settings} from "./settings";
@@ -100,7 +101,8 @@ async function main(): Promise<void> {
         menuShown();
         seedShown();
     };
-    watchOtherDevices();
+    watchMouse();
+    watchKeys();
     control.fade = fade;
     // Exit Game leads back to the page with the choice, without what the address says about the version
     onClose(() => {

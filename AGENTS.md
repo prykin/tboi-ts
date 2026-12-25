@@ -30,16 +30,18 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
 - `src/settings.ts`: settings of the port, `fixBugs`, `questionableFixes` and `qualityOfLife`, all off unless the player wants them. The last one
   is for comforts that are no repairs, only code outside of `src/game` asks for it.
 - `src/gamepad.ts`: gamepad buttons to keys of the game, speed of the stick. `src/menu.ts`: the choice of a button in the menus with the
-  gamepad, `PAGES` has all pages. `src/unlock.ts`: the window about something new, with `qualityOfLife` in the corner and without a pause.
-  `src/comforts.ts`: the other comforts in the rooms. `src/seed.ts`: the seed of a run, it replaces `Math.random` only while a floor or a new
-  room is laid out and only with `qualityOfLife`; the original has no seed. `src/resume.ts`: a run that goes on after the page was closed. It
-  writes down the plain values of `_root` before each room is built; a new variable of the game that is no part of a run (progress, options,
-  loading, sound) belongs into its lists. CONTINUE in the menu is put together from letters of other words.
-  `src/lead.ts`: lets Isaac walk through the doors and shows him one frame ahead of the logic, the latter only where the version moves him
-  before it reads the keys (`movesBeforeKeys`). `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/slide.ts`:
-  the way between the pages of the main menu, by the time of each picture. `src/changes.ts`: what the owner wants to be different from the
-  original, it wraps scripts of `src/game` and has to work in all versions. A wrapper calls the script with `.call($)`: some scripts use `this`,
-  without it the old room was missing behind the doors.
+  gamepad, `PAGES` has all pages. `src/keyboard.ts`: the same with keys, without taking any from the game. Buttons may wait for a key
+  themselves (`on (keyPress)`), the first release does so on the page of the characters: `pressKey()` in `player.ts`, `setKey()` alone does
+  not reach them. `src/unlock.ts`: the window about something new, with `qualityOfLife` in the corner and without a pause. `src/comforts.ts`:
+  the other comforts in the rooms. `src/seed.ts`: the seed of a run, it replaces `Math.random` only while a floor or a new room is laid out
+  and only with `qualityOfLife`; the original has no seed. `src/resume.ts`: a run that goes on after the page was closed. It writes down the
+  plain values of `_root` before each room is built; a new variable of the game that is no part of a run (progress, options, loading, sound)
+  belongs into its lists. CONTINUE in the menu is put together from letters of other words. `src/lead.ts`: lets Isaac walk through the doors
+  and shows him one frame ahead of the logic, the latter only where the version moves him before it reads the keys (`movesBeforeKeys`).
+  `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/slide.ts`: the way between the pages of the main menu, by
+  the time of each picture. `src/changes.ts`: what the owner wants to be different from the original, it wraps scripts of `src/game` and has
+  to work in all versions. A wrapper calls the script with `.call($)`: some scripts use `this`, without it the old room was missing behind
+  the doors.
 
 ## Rules of the runtime
 

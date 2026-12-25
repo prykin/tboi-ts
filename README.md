@@ -54,8 +54,11 @@ It follows the options of the game for swapped hands and the French keyboard.
 
 In the menus, the pause and after death the left stick or the D-pad choose a button, which grows and turns red, A presses it and B goes back.
 On the page with the characters left and right turn them, X is Random and Y the hard mode. Start begins a game there and ends the pause.
-The choice disappears as soon as the mouse or the keyboard is used. Browsers want a click or a key for the first sound, and some of them for
-full screen too.
+The choice disappears as soon as the mouse is used. Browsers want a click or a key for the first sound, and some of them for full screen too.
+
+The keyboard can choose too: W, A, S and D go from button to button in every menu, in the pause and its pages the arrow keys as well, and Enter
+or Space press the red one. In the main menu the arrow keys go from page to page as in the original, and as long as nothing is chosen Enter and
+Space do what they did there. The arrows beside the characters and the found secrets turn red for a moment when they are used.
 
 ### Saves
 

@@ -1,12 +1,13 @@
-// The menus with a gamepad: the cross or the left stick choose one of the buttons on the page, A presses it, B goes back. The game itself
-// knows only the mouse and some keys. The chosen button is larger and has the colour of blood, the one under the mouse too.
+// The menus with a gamepad: the cross or the left stick choose one of the buttons on the page, A presses it, B goes back. keyboard.ts does the
+// same with keys. The game itself knows only the mouse and some keys. The chosen button is larger and has the colour of blood, the one under
+// the mouse too.
 import {_root, ButtonNode, Container, DOWN, HIT, scripts, UP} from "./flash/display";
 import type {Node} from "./flash/display";
 import {addBox, emptyBox, invert, mul} from "./flash/geom";
-import type {Box, Mat} from "./flash/geom";
+import type {Box, Cx, Mat} from "./flash/geom";
 import {assets, IDENTITY, unpack} from "./flash/library";
 import type {MovieClip} from "./flash/movieclip";
-import {buttonUnderMouse, click, point} from "./flash/player";
+import {buttonUnderMouse, click, point, pressKey} from "./flash/player";
 import {STRIDE} from "./flash/pack";
 
 /** The blood that drips from the logo, a bit lighter: the words have to differ from the dark grey ones too. */
@@ -17,6 +18,8 @@ const LARGER = 1.18, WIDER = 19 * 20, GROWS = 90;
 const WIDTH = 640 * 20, HEIGHT = 480 * 20;
 /** Milliseconds until a direction that is held moves on, then those between two steps. */
 const WAIT = 380, REPEAT = 120;
+/** The latter for characters, as slow as the Eternal Edition turns them, and the milliseconds in which an arrow is red, half of them it fades. */
+const TURNS = 270, FLASH = 500;
 /** Milliseconds in which the screen after death takes no buttons: they were for shooting. */
 const LATE = 700;
 
@@ -36,6 +39,8 @@ interface Page {
     y?: string;
     /** Left and right are arrow keys of the game here. */
     turns?: boolean;
+    /** In the first release the arrows here are buttons that wait for such a key, no script looks whether it is down. */
+    waits?: boolean;
     /** Buttons that can not be chosen. */
     without?: string[];
     /** Neighbours that are not the nearest ones: left, up, right, down. "" is for none, of several names the first one that is there counts. */
@@ -53,7 +58,7 @@ const PAGES: Record<string, Page> = {
     1: {level: 1, first: ["7266", "7168"], back: "7168"},
     2: {level: 1, first: ["i0"], back: "7168"},
     3: {
-        level: 1, first: ["7164"], back: "7168", start: "7164", x: "7157", y: "b5", turns: true, without: ["7119", "7120"],
+        level: 1, first: ["7164"], back: "7168", start: "7164", x: "7157", y: "b5", turns: true, waits: true, without: ["7119", "7120"],
         ways: {7157: [undefined, "7164"]},
     },
     delete: {level: 2, first: ["1383"], back: "1383", without: ["7261"]},
@@ -80,7 +85,7 @@ let opened = 0;
 /** What was chosen on the pages that are open below this one. */
 const places = new Map<string, Box>();
 
-/** Whether the gamepad was used last. The mouse and the keyboard take the choice away, they have their own ways through the menu. */
+/** Whether the gamepad or a key that chooses was used last. The mouse and the other keys take the choice away. */
 let active = false;
 
 // ---------------------------------------------------------------- pages
@@ -95,6 +100,9 @@ export function menuOpen(): boolean {
 
 /** Whether left and right are keys of the game on this page. */
 export const menuTurns = (): boolean => !!PAGES[name]?.turns;
+
+/** Whether the game does nothing with the arrow keys on this page. */
+export const arrowsFree = (): boolean => name.startsWith("pause");
 
 /** The page that is open now, its clip and where that comes to rest; undefined while there is nothing to choose. */
 function current(): {name: string; clip: MovieClip; at?: [number, number]} | undefined {
@@ -216,8 +224,39 @@ function select(c: Choice | undefined): void {
 /** The picture that has the colour now, and when it got it. */
 let lit: Node | undefined, since = 0;
 
+/** The opacity of a drawing and how much of it is blood. The ink of some words lets the paper through, the blood does not. */
+const inBlood = (n: Node, part = 1): Cx => {
+    const [r, g, b] = BLOOD.map(c => c * part), ink = 1 - part;
+    return [ink, ink, ink, ink + part * 255 / opacity(n), r, g, b, 0];
+};
+
+/** The arrow beside the characters or the secrets that was used last, and when. */
+let arrow: {picture: Node; at: number} | undefined;
+
+/** Lets the arrow for a direction turn red for a moment. */
+export function showTurn(direction: number): void {
+    const page = current(), arrows: ButtonNode[] = [], keys = page && PAGES[page.name].without;
+    // while Random picks a character the arrows do nothing
+    if (!page || !keys || _root.mainMenu?.menuPages?.characterPage?.isFinished) return;
+    const search = (n: Node) => {
+        if (n instanceof ButtonNode) keys.includes(nameOf(n)) && arrows.push(n);
+        else if (n instanceof Container) n.children.forEach(search);
+    };
+    search(page.clip.__);
+    arrows.sort((a, b) => a.global()[4] - b.global()[4]);
+    const found = direction === LEFT ? arrows[0] : arrows.at(-1);
+    if (!found) return;
+    if (arrow && arrow.picture !== found) arrow.picture.look = undefined;
+    arrow = {picture: found, at: performance.now()};
+}
+
 /** Called in front of every picture. */
 export function menuShown(): void {
+    if (arrow && arrow.picture !== lit) {
+        const left = 1 - (performance.now() - arrow.at) / FLASH;
+        arrow.picture.look = left > 0 ? {m: IDENTITY, cx: inBlood(arrow.picture, Math.min(1, 2 * left))} : undefined;
+        if (left <= 0) arrow = undefined;
+    }
     const b = !menuOpen() ? undefined : active ? chosen?.button : buttonUnderMouse();
     const shown = b && !b.removed && works(b, name) ? pictureOf(b, inGame(b.parent!)) : undefined;
     if (lit !== shown?.picture) {
@@ -234,8 +273,7 @@ export function menuShown(): void {
     // a button that is held down is as small as the others, as in the original
     const s = (b.state === DOWN ? 1 : 1 + more * (1 - (1 - t) ** 2)) / grown;
     const x = middle(own, 0), y = middle(own, 1);
-    // the ink of some words lets the paper through, the blood does not
-    lit.look = {m: [s, 0, 0, s, x * (1 - s), y * (1 - s)], cx: [0, 0, 0, 255 / opacity(lit), ...BLOOD, 0]};
+    lit.look = {m: [s, 0, 0, s, x * (1 - s), y * (1 - s)], cx: inBlood(lit)};
 }
 
 function boxOf(m: Mat, b: Box): Box {
@@ -264,10 +302,15 @@ export function menuMove(direction: number | undefined): void {
     const now = performance.now(), first = direction !== held;
     held = direction;
     if (direction === undefined || !first && now < due) return;
-    due = now + (first ? WAIT : REPEAT);
+    const turns = menuTurns() && direction % 2 === 0;
+    due = now + (first ? WAIT : turns ? TURNS : REPEAT);
+    if (turns) {
+        showTurn(direction);
+        if (PAGES[name].waits) pressKey(direction === LEFT ? 37 : 39);
+    }
     // the first press only shows what is chosen
     if (first && !active) return usePad(true);
-    if (menuTurns() && direction % 2 === 0) return;
+    if (turns) return;
     const to = chosen && next(chosen, direction);
     if (to) select(to);
 }
@@ -285,6 +328,8 @@ export function menuPress(what: "ok" | "back" | "start" | "x" | "y"): void {
     click(c.button);
 }
 
+export const usesPad = (): boolean => active;
+
 export function usePad(on: boolean): void {
     if (active === on) return;
     active = on;
@@ -292,7 +337,7 @@ export function usePad(on: boolean): void {
 }
 
 /** The mouse has to move for that: browsers report a movement also when only the page under the cursor has changed. */
-export function watchOtherDevices(): void {
+export function watchMouse(): void {
     let x = -1, y = -1;
     window.addEventListener("pointermove", e => {
         if (e.clientX === x && e.clientY === y) return;
@@ -300,5 +345,4 @@ export function watchOtherDevices(): void {
         usePad(false);
     }, true);
     window.addEventListener("pointerdown", () => usePad(false), true);
-    window.addEventListener("keydown", () => usePad(false), true);
 }

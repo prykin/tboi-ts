@@ -105,6 +105,70 @@ async function choice() {
 /** Blown walls of secret rooms, the stains at half a heart and the seed: as in the original without the setting, `eased` is from bot.comforts(). */
 const isEased = ({ways, stains, floors: [a, b, c, d]}) => ways.join(" ") === "10,17,10 10,17,17" && stains.join(" ") === "yes,yes,yes yes,no,yes" && a !== b && c === d && c !== a;
 
+/** The menus with real keys, and the arrows of the characters with the gamepad too: the first release has them only as buttons that wait for a key. */
+async function menuKeys(title) {
+    for (let i = 0; i < 12 && !await page.evaluate(() => flash.display._root.mainMenu); i++) {
+        await page.keyboard.press("Space", {delay: 250});
+        await page.waitForTimeout(600);
+    }
+    await page.evaluate(() => {
+        const root = flash.display._root;
+        window.pad = {connected: true, mapping: "standard", index: 0, axes: [0, 0, 0, 0], buttons: Array.from({length: 17}, () => ({value: 0, pressed: false}))};
+        Object.defineProperty(navigator, "getGamepads", {value: () => [pad], configurable: true});
+        /** The page of the menu with the character, or the page of the pause, and what is red. */
+        window.shown = () => {
+            const found = [], page = root.mainMenu?.menuPages;
+            const look = n => {
+                if (n.look?.cx[4] > 5) found.push(n.id);
+                n.children?.forEach(look);
+            };
+            look(flash.display.rootNode);
+            const where = root._currentframe === 2 ? `pause ${root.pauseMenu._currentframe}` : `page ${page?.page} ${page?.__.children.find(c => c.id === 7160).object.chosenCharacter}`;
+            return `${where}: ${found.sort()}`;
+        };
+        root.mainMenu.menuPages.page = -1;
+    });
+    await page.waitForTimeout(1500);
+    const wrong = [], expect = async (what, ...wanted) => {
+        for (const w of wanted) if (!await until(w => shown() === w, w, 6000)) wrong.push(`${what}: ${await page.evaluate(() => shown())} instead of ${w}`);
+    };
+    const press = async (key, ...wanted) => {
+        await page.keyboard.press(key, {delay: 90});
+        await expect(key, ...wanted);
+    };
+    // the first key only shows the choice, the arrow keys still go from page to page
+    await press("KeyS", "page -1 0: 7084");
+    await press("KeyD", "page -1 0: 7252");
+    await press("KeyA", "page -1 0: 7084");
+    await press("ArrowLeft", "page 0 0: ");
+    await page.waitForTimeout(1200);
+    await press("ArrowRight", "page -1 0: ");
+    await page.waitForTimeout(1200);
+    await press("KeyW", "page -1 0: 7084");
+    await press("Space", "page 3 0: 7164");
+    const [left, right] = title === "The Binding of Isaac" ? [7120, 7119] : [7119, 7120];
+    await press("ArrowRight", `page 3 1: ${right},7164`, "page 3 1: 7164");
+    await press("KeyD", `page 3 2: ${right},7164`, "page 3 2: 7164");
+    for (const [button, arrow, character] of [[15, right, 3], [14, left, 2]]) {
+        await page.evaluate(i => pad.buttons[i].value = 1, button);
+        await page.waitForTimeout(90);
+        await page.evaluate(i => pad.buttons[i].value = 0, button);
+        await expect(`gamepad ${button}`, `page 3 ${character}: ${arrow},7164`, `page 3 ${character}: 7164`);
+    }
+    await press("ArrowLeft", "page 3 1: 7164");
+    await press("ArrowLeft", "page 3 0: 7164");
+    await press("Space");
+    await until(() => flash.display._root._currentframe === 2 && flash.display._root.room?.roomFrame > 40);
+    // Enter alone would open the options, with a choice it presses that one
+    await press("KeyP", "pause 2: ");
+    await press("ArrowDown", "pause 2: 850");
+    await press("ArrowUp", "pause 2: 1056");
+    await press("KeyS", "pause 2: 853");
+    await press("KeyS", "pause 2: 850");
+    await press("Enter", "pause 1: ");
+    check(`${title}: the menus work with keys, the characters with the gamepad too`, !wrong.length, wrong);
+}
+
 /** The older versions have their own saves and other rooms, monsters and items. */
 async function versions() {
     for (const [id, title] of [["original", "The Binding of Isaac"], ["wotl", "Wrath of the Lamb"]]) {
@@ -134,6 +198,7 @@ async function versions() {
     // a run goes on after the page was opened again, until Isaac dies
     for (const title of ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) {
         await open(title);
+        await menuKeys(title);
         const left = await page.evaluate(async () => {
             window.bot = await import("/bot.js");
             await bot.start(6);
