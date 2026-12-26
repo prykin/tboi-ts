@@ -1050,5 +1050,13 @@ export const bugs: Bug[] = [
         ],
         fixed: "a golden poop stays golden, a fly stays with its poop until that is broken, and a red fire stays red.",
         questionable: true,
+    }, {
+        at: "_root.lastGreedFloor = 0;",
+        in: UNTIL_WOTL,
+        cause: "A new run sets back the floor of the last Greed, `lastkeeps`, but not the one of the last door to the devil room, `lastdev`. The " +
+            "Eternal Edition does.",
+        effect: "Until the game is started again a door of the run before still counts: a door on the sixth floor leaves a quarter of the chance on " +
+            "the floors 2 to 7 of the next run, until a new one opens. In Wrath of the Lamb the first door of a run can be that of an angel then.",
+        unfixed: "it is a matter of taste, so the setting `qualityOfLife` of the port does it, outside of the generated code.",
     },
 ];

@@ -2,12 +2,14 @@
 // game, so the scripts do not know about the gamepad. There is no event for buttons, the state is read in front of every picture.
 import {_root} from "./flash/display";
 import {setKey} from "./flash/system";
+import {DROP} from "./drop";
 import {ARROWS, keysDirection, WASD, ZQSD} from "./keyboard";
 import {DOWNWARDS, LEFT as LEFTWARDS, menuMove, menuOpen, menuPress, menuTurns, RIGHT as RIGHTWARDS, UPWARDS, usePad} from "./menu";
+import {settings} from "./settings";
 import {closeUnlock, unlockShown} from "./unlock";
 
 /** Buttons of the standard mapping: https://w3c.github.io/gamepad/#remapping */
-const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 
 const BOMB = 69, ITEM = 32, PILL = 81, PILL_FRENCH = 65, PAUSE = 80;
 
@@ -134,6 +136,8 @@ export function pollGamepads(): void {
         hold(BOMB, button(LB));
         hold(ITEM, button(LT));
         hold(french ? PILL_FRENCH : PILL, button(RB));
+        // without the comforts this key is another one for a bomb in the older versions
+        hold(DROP, settings.qualityOfLife && button(RT));
         hold(PAUSE, button(START));
         const m = s.menu.four(pad), way = [LEFT, UP, RIGHT, DOWN].findIndex((b, i) => m[i] || button(b));
         if (way >= 0) direction = [LEFTWARDS, UPWARDS, RIGHTWARDS, DOWNWARDS][way];

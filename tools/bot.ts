@@ -1226,3 +1226,60 @@ export async function comforts(): Promise<{ways: string[]; stains: string[]; flo
     settings.qualityOfLife = before;
     return {ways, stains, floors, lifts};
 }
+
+/**
+ * Throws away what Isaac has in his pockets, with Ctrl held shorter and longer: what is left, what lies there, how far from each other and from
+ * him, whether he can take the card again and whether the Tick stays; the bombs of 9 that are left, and the floor of the last door to the devil
+ * room, which was the sixth, after a new run has begun.
+ */
+export async function pockets(): Promise<{
+    short: string; long: string; lying: string; apart: number; far: number; back: string; tick: string; bombs: number; devil: string;
+}> {
+    await level(3);
+    enter(35);
+    step(40);
+    const r = root(), hasTrinkets = !!r.trinketPool, has = () => [r.trinket, r.secondTrinket, r.heldPillOrCard].map(n => n ?? "-").join();
+    const hold = (frames: number) => {
+        key(17, true);
+        step(frames);
+        key(17, false);
+        step(2);
+    };
+    const pickups = () => game().things.filter(t => t?.kind === 5 && t.sprite._currentframe === 7) as Thing[];
+    const fill = (a?: number, b?: number, c?: number) => {
+        for (const t of pickups()) t.isFinished = true;
+        [r.trinket, r.secondTrinket] = hasTrinkets ? [a, b] : [];
+        r.heldPillOrCard = c;
+        step(3);
+    };
+    Object.assign(game().player, {positionX: 320, positionY: 280, velocityX: 0, velocityY: 0});
+    game().invulnerableUntil = game().roomFrame + 5000;
+    r.bombs = 9;
+    fill(30, 41, 12);
+    hold(60);
+    const short = has();
+    hold(80);
+    step(12);
+    const long = has(), things = pickups(), {player} = game(), at = things.map(t => [t.positionX, t.positionY]);
+    const distance = ([a, b]: number[], [c, d]: number[]) => Math.round(Math.hypot(a - c, b - d));
+    const apart = Math.min(...at.flatMap((p, i) => at.slice(i + 1).map(q => distance(p, q))));
+    const far = Math.max(...at.map(p => distance(p, [player.positionX, player.positionY])));
+    const lying = things.map(t => t.subtype).sort((x, y) => x - y).join(), {bombs} = r;
+    // he walks over the card
+    const card = things.find(t => t.subtype === 12)!;
+    for (let i = 0; i < 60 && r.heldPillOrCard !== 12; i++) {
+        // first from the other side of the room, he has to leave it alone for a moment
+        Object.assign(player, {positionX: i < 12 ? card.positionX > 320 ? 120 : 520 : card.positionX, positionY: card.positionY + 5});
+        step();
+    }
+    const back = has();
+    step(40);
+    fill(53, 41, 3);
+    hold(80);
+    const tick = has();
+    r.lastDevilFloor = 6;
+    script(() => game().startNextFloor(true));
+    await arrive();
+    step(40);
+    return {short, long, lying, apart: Number.isFinite(apart) ? apart : 0, far, back, tick, bombs, devil: String(r.lastDevilFloor)};
+}

@@ -24,8 +24,10 @@ had: the window about something new does not stop the game any more, it is small
 room that was blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down
 to it; the seed of the run stands above the frames per second; Isaac can walk while he holds up what he has found; each wave of a challenge
 room charges the active item like a cleared room, not only the last one; the options say *Sound: on* instead of *Mute: off*; the note beside
-the collection says *Locked* for what was not found yet, and the last item is gone from it when the characters are shown; Shift places no
-bomb in the older versions, and the hint in the first room has only E; and a run is saved in every door, in the pause, when the page is
+the collection says *Locked* for what was not found yet, and the last item is gone from it when the characters are shown; Ctrl or the right
+trigger, held for two and a half seconds, throws the trinkets and the card or pill on the floor around Isaac, except the Tick; Shift and Ctrl
+place no bomb in the older versions, and the hint in the first room has only E; a new run there forgets on which floor the last door to the
+devil room was, as in the Eternal Edition; and a run is saved in every door, in the pause, when the page is
 closed or put aside and whenever something changes, in the middle of a fight too: hearts, coins, keys, bombs, items, charge, what lies on
 the floor and which poops are broken. The seed decides about the floors, the rooms and their items, not about the fights, and
 `&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu has *Continue* in the place of *Start*: it
@@ -55,6 +57,7 @@ A gamepad with the standard mapping works in the game, with the layout of *Repen
 | LB / L1 | bomb |
 | LT / L2 | item |
 | RB / R1 | card or pill |
+| RT / R2 | held: throw trinkets, card or pill away (*Quality of life*) |
 | Start / Options | pause |
 
 It follows the options of the game for swapped hands and the French keyboard.

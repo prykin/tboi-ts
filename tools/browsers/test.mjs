@@ -113,6 +113,48 @@ const isEased = ({ways, stains, floors: [a, b, c, d], lifts: [held, free]}) =>
     held.way === 0 && free.way > 20 && free.frames === held.frames && free.frames > 15 && !held.shots && !free.shots &&
     ways.join(" ") === "10,17,10 10,17,17" && stains.join(" ") === "yes,yes,yes yes,no,yes" && a !== b && c === d && c !== a;
 
+/** What bot.pockets() finds: with the setting everything lies around Isaac, without it Ctrl places bombs in the older versions and nothing else. */
+const arePocketsRight = (id, on, p) => {
+    const full = id === "original" ? "-,-,12" : "30,41,12", older = id !== "eternal";
+    if (!on) return p.short === full && p.long === full && !p.lying && (older ? p.bombs < 9 && p.devil === "6" : p.bombs === 9 && p.devil === "undefined");
+    return p.short === full && p.long === "-,-,-" && p.lying === (id === "original" ? "12" : "12,30,41") && (id === "original" || p.apart > 70) &&
+        p.far > 70 && p.far < 170 && p.back === "-,-,12" && p.tick === (id === "original" ? "-,-,-" : "53,-,-") && p.bombs === 9 && p.devil === "undefined";
+};
+
+/** The same in real time: with the real key, while Isaac walks to the right, and with the trigger of a gamepad. Seconds until the card is gone. */
+async function holdInRealTime() {
+    await page.evaluate(() => {
+        window.pad = {connected: true, mapping: "standard", index: 0, axes: [0, 0, 0, 0], buttons: Array.from({length: 17}, () => ({value: 0, pressed: false}))};
+        Object.defineProperty(navigator, "getGamepads", {value: () => [pad], configurable: true});
+        flash.control.paused = false;
+    });
+    const found = [];
+    for (const device of ["key", "trigger"]) {
+        await until(() => flash.display._root.room?.roomFrame > 40 && flash.display._root.room.player.sprite._currentframe < 3);
+        const from = await page.evaluate(() => {
+            const {_root} = flash.display;
+            _root.heldPillOrCard = 12;
+            _root.bombs = 9;
+            window.since = performance.now();
+            return _root.room.player.positionX = 200;
+        });
+        if (device === "key") {
+            await page.keyboard.down("Control");
+            await page.keyboard.down("KeyD");
+        } else await page.evaluate(() => pad.buttons[7].value = 1);
+        await page.waitForTimeout(400);
+        const way = await page.evaluate(x => Math.round(flash.display._root.room.player.positionX - x), from);
+        if (device === "key") await page.keyboard.up("KeyD");
+        const gone = await until(() => flash.display._root.heldPillOrCard === undefined, undefined, 6000);
+        const seconds = await page.evaluate(() => (performance.now() - since) / 1000);
+        if (device === "key") await page.keyboard.up("Control");
+        else await page.evaluate(() => pad.buttons[7].value = 0);
+        await page.waitForTimeout(600);
+        found.push({device, way, gone: !!gone, seconds, bombs: await page.evaluate(() => flash.display._root.bombs)});
+    }
+    return found;
+}
+
 /** The menus with real keys, and the arrows of the characters with the gamepad too: the first release has them only as buttons that wait for a key. */
 async function menuKeys(title) {
     for (let i = 0; i < 12 && !await page.evaluate(() => flash.display._root.mainMenu); i++) {
@@ -216,6 +258,12 @@ async function versions() {
         const wanted = on ? "true 1,2; LOCKED 199; The Sad Onion 1;   199; 5,5,4; 33"
             : `false 2,1;   199; The Sad Onion 1; The Sad Onion 1; ${id === "eternal" ? "5,5,4" : "5,4,3"}; `;
         check(`${id}: the menus, Shift and leaving ${on ? "with" : "without"} the comforts`, seen === wanted, seen);
+        const pockets = await page.evaluate(() => bot.pockets());
+        check(`${id}: Ctrl and the last door to the devil room ${on ? "with" : "without"} the comforts`, arePocketsRight(id, on, pockets), pockets);
+        if (!on) continue;
+        const held = await holdInRealTime();
+        check(`${id}: Ctrl and the right trigger empty the pockets after two and a half seconds`,
+            held.every(x => x.gone && x.seconds > 2.2 && x.seconds < 4 && x.bombs === 9) && held[0].way > 15 && Math.abs(held[1].way) < 5, held);
     }
     // a run goes on after the page was opened again, until Isaac dies
     for (const title of ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) for (const where of ["treasure", "item", "fight", "boss"]) {

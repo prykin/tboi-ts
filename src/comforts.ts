@@ -187,19 +187,39 @@ function onlyLastHalfHeart(): void {
     });
 }
 
+/**
+ * A new run forgets on which floor the last door to the devil room was. The older versions keep it, so a door of the run before still makes the
+ * next ones less likely. The Eternal Edition forgets it itself, there it changes nothing.
+ */
+function newRunForgetsDevil(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($: Room) {
+            room[1].call($, $);
+            const {resetRun} = $;
+            $.resetRun = function () {
+                resetRun.call($);
+                if (settings.qualityOfLife) _root.lastDevilFloor = undefined;
+            };
+        },
+    });
+}
+
 /** The keys on the floor of the first room, the row of them, and how far E moves to the left: to where the Eternal Edition has it. */
 const HINT = 6313, isKeys = (y: number): boolean => y > 2400 && y < 2830, TO_THE_MIDDLE = 605;
-const SHIFT = 16;
+/** Shift and Ctrl. */
+const NO_BOMB = [16, 17];
 
 /**
- * Shift places no bomb, as in the Eternal Edition, and the hint on the floor says only "E". Ctrl still does it in the older versions, the hint
- * has never said so.
+ * Shift and Ctrl place no bomb, as in the Eternal Edition, and the hint on the floor says only "E". It has never said anything about Ctrl, which
+ * empties the pockets now, see drop.ts.
  */
-export function noBombOnShift(): void {
+export function bombOnlyOnE(): void {
     if (!settings.qualityOfLife) return;
     const {isDown} = Key, mesh = assets.meshes[HINT], {s} = mesh;
-    // nothing else in the game asks for this key
-    Key.isDown = code => Number(code) !== SHIFT && isDown(code);
+    // nothing else in the game asks for these keys
+    Key.isDown = code => !NO_BOMB.includes(Number(code)) && isDown(code);
     mesh.edit = ({vertices, positions}: Geometry) => {
         for (let i = 0, a = STRIDE - 1; a < vertices.length; i += 4, a += STRIDE) {
             const x = positions[i] * s;
@@ -215,4 +235,5 @@ export function addComforts(): void {
     walksWhileLifting();
     wavesCharge();
     onlyLastHalfHeart();
+    newRunForgetsDevil();
 }
