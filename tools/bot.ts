@@ -1221,6 +1221,69 @@ export async function numbers(): Promise<{wrong: string[]; seen: string[]; doors
     return {wrong, seen, doors};
 }
 
+/**
+ * What stands beside the game while Isaac finds the Magic Mushroom, loses it and finds two things one after the other: the damage and its change at
+ * several times after that. Then a new run, which is no change, and the next floor: how bright the game is when the seed and the numbers come back,
+ * and when they go.
+ */
+export async function changes(): Promise<{found: string[]; lost: string[]; both: string[]; floors: {changed: string[]; comes: number[]; dark: number}}> {
+    const {settings, control} = f(), before = settings.qualityOfLife, has = (...items: number[]) => {
+        for (const n of [4, 12]) root().itemCounts[n] = game().itemCounts[n] = Number(items.includes(n));
+        step(10);
+    };
+    let now = 1e6;
+    // room for the numbers in every window
+    const width = Object.getOwnPropertyDescriptor(window, "innerWidth")!;
+    window.innerWidth = innerHeight * 2;
+    f().render();
+    settings.qualityOfLife = true;
+    const texts = () => [...document.querySelectorAll<HTMLElement>("#stats i")].map(e => e.textContent!).filter(Boolean);
+    const watch = (times: number[]) => times.map(t => {
+        control.shown(now + t);
+        const [number, change] = document.querySelectorAll("#stats span")[2].children as any;
+        return [number.textContent, ...change.textContent ? [change.textContent, change.className, (+change.style.opacity).toFixed(1)] : []].join(" ");
+    });
+    await level(1);
+    root().itemCounts.fill(0);
+    enter(35);
+    step(60);
+    now += 1e4;
+    control.shown(now);
+    control.shown(now += 1e4);
+    const look = (...items: number[]) => {
+        has(...items);
+        const seen = watch([0, 200, 650, 1100, 2100, 2500]);
+        now += 1e4;
+        return seen;
+    };
+    const found = look(12), lost = look();
+    has(12);
+    const both = watch([0, 1100]);
+    now += 1100;
+    both.push(...look(4, 12));
+    const changed: string[] = [], comes: number[] = [];
+    let dark = 0;
+    for (const isNewRun of [true, false]) {
+        script(() => game().startNextFloor(isNewRun));
+        let was = true;
+        for (let i = 0; i < 400 && !(root()._currentframe === 2 && game()?.roomFrame > 60); i++) {
+            // the picture between two floors goes on with a key
+            if (i % 30 === 29 && root()._currentframe !== 2) await press(32, 2, 0);
+            step();
+            control.shown(now += 33);
+            const is = document.body.classList.contains("playing"), light = (root() as any).__.cx[0];
+            if (is && !was) comes.push(+light.toFixed(2));
+            if (is && !game()?.player || is && light < 0.1) dark++;
+            if (isNewRun) changed.push(...texts());
+            was = is;
+        }
+    }
+    settings.qualityOfLife = before;
+    Object.defineProperty(window, "innerWidth", width);
+    f().render();
+    return {found, lost, both, floors: {changed, comes, dark}};
+}
+
 /** Isaac comes into the room `from` without its monsters and walks against the door to `room`: whether he gets there. */
 function walkInto(room: number, from: number): boolean {
     enter(from);

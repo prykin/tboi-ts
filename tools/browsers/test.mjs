@@ -124,7 +124,7 @@ const panelShown = () => page.evaluate(() => {
         window.innerWidth = wide;
         flash.render();
         bot.step(10);
-        texts.push(panel.innerText.trim().split(/\s+/).join(" "));
+        texts.push(panel.hidden ? "" : panel.innerText.trim().split(/\s+/).join(" "));
     }
     const {top, bottom} = panel.getBoundingClientRect(), game = document.querySelector("#stage").getBoundingClientRect();
     const icons = panel.querySelectorAll("svg path").length, {left} = panel.querySelector("svg").getBoundingClientRect();
@@ -139,6 +139,26 @@ const isBeside = ({texts: [without, narrow, text], icons, left, right, game, mid
     // in the middle of the field, which goes on for some pixels in the picture of the game
     Math.abs(left + right - game) < 15 &&
     icons === (id === "original" ? 6 : 7) && /^\d\.\d\d \d+\.\d\d \d+\.\d\d \d+\.\d\d -?\d+( [\d.]+%){1,2}$/.test(text);
+
+/** The damage with the Magic Mushroom: the change stands beside the old number, that one runs to the new one, then the change fades. */
+const areChangesRight = ({found, lost, both, floors: {changed, comes, dark}}) => {
+    const runs = (list, sign, colour) => {
+        const [first, , middle, there, fades, last] = list.map(x => x.split(" ")), by = (last[0] - first[0]).toFixed(2);
+        return +by * sign > 0 && first.join(" ") === `${first[0]} ${sign > 0 ? "+" : ""}${by} ${colour} 1.0` && list[1] === list[0] && last.length === 1 &&
+            (middle[0] - first[0]) * sign > 0 && (last[0] - middle[0]) * sign > 0 && there[0] === last[0] && there[3] === "1.0" && fades[3] === "0.5";
+    };
+    const [, first, , , , sum] = both.map(x => x.split(" ")), one = found[0].split(" ")[1];
+    return runs(found, 1, "more") && runs(lost, -1, "less") && first[1] === one && +sum[1] > +one && !changed.length && comes.length === 2 && !dark;
+};
+
+/** The numbers of Isaac beside the game, in a room where the bot already plays. */
+async function numbersBeside(title, id) {
+    const numbers = await page.evaluate(() => bot.numbers()), panel = await panelShown();
+    check(`${title}: the numbers beside the game are true`, !numbers.wrong.length && numbers.seen.length > 10, numbers);
+    check(`${title}: they stand left of the game`, isBeside(panel, id), panel);
+    const changes = await page.evaluate(() => bot.changes());
+    check(`${title}: what is added or taken stands beside them, and they come with the picture`, areChangesRight(changes), changes);
+}
 
 /** What bot.pockets() finds: with the setting everything lies around Isaac, without it Ctrl places bombs in the older versions and nothing else. */
 const arePocketsRight = (id, on, p) => {
@@ -265,9 +285,7 @@ async function versions() {
             return bot.comforts();
         });
         check(`${title}: the comforts work and only with the setting`, isEased(eased), eased);
-        const numbers = await page.evaluate(() => bot.numbers()), panel = await panelShown();
-        check(`${title}: the numbers beside the game are true`, !numbers.wrong.length && numbers.seen.length > 10, numbers);
-        check(`${title}: they stand left of the game`, isBeside(panel, id), panel);
+        await numbersBeside(title, id);
         const errors = await page.evaluate(() => bot.errors.slice(0, 3)), jerk = await page.evaluate(() => window.jerk);
         await page.waitForTimeout(1500);
         check(`${title}: Isaac walks smoothly`, jerk > 0 && jerk < 4, jerk);
@@ -861,6 +879,7 @@ async function walks() {
         return bot.comforts();
     });
     check("the comforts work and only with the setting", isEased(eased), eased);
+    await numbersBeside("Eternal Edition", "eternal");
     const things = await page.evaluate(() => bot.things());
     check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);
     const drawn = await page.evaluate(async () => {

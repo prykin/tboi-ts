@@ -29,13 +29,13 @@ it when the characters are shown; Ctrl or the right trigger, held for two and a 
 floor around Isaac, except the Tick; Shift and Ctrl place no bomb in the older versions, and the hint in the first room has only E; a new run
 there forgets on which floor the last door to the devil room was, as in the Eternal Edition; left of the game, if there is room beside it,
 stand Isaac's speed, tears per second, damage, range and luck and how likely the door to the devil and to the angel is after the boss,
-provided that he is not hurt in that fight; and a run is saved in every door, in the pause, when the page is closed or put aside and whenever
-something changes, in the middle of a fight too: hearts, coins, keys, bombs, items, charge, what lies on the floor and which poops are broken.
-The seed decides about the floors, the rooms and their items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long
-as there is a saved run, the main menu has *Continue* in the place of *Start*: it leads back to the last room. A fight that was not over
-begins again, but Isaac has what he had, and what lay on the floor lies in the same place. A challenge goes on with the wave that was not
-beaten yet. The run is forgotten when Isaac dies, with an ending, with *Delete Save* and when a challenge begins. Without the switches the
-game does what the SWF does.
+provided that he is not hurt in that fight, and what was added or taken stands beside a number in green or red while it runs to the new one;
+and a run is saved in every door, in the pause, when the page is closed or put aside and whenever something changes, in the middle of a fight
+too: hearts, coins, keys, bombs, items, charge, what lies on the floor and which poops are broken. The seed decides about the floors, the
+rooms and their items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu
+has *Continue* in the place of *Start*: it leads back to the last room. A fight that was not over begins again, but Isaac has what he had, and
+what lay on the floor lies in the same place. A challenge goes on with the wave that was not beaten yet. The run is forgotten when Isaac dies,
+with an ending, with *Delete Save* and when a challenge begins. Without the switches the game does what the SWF does.
 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
@@ -201,7 +201,8 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   items), `bot.doors(8)` walks through doors and checks the pace, that Isaac stays under the lintels and that the old room is there. These
   three look at each picture of a made up display and report figures whose parts do not stay together or that are not on the way between the
   last frames of the logic. `await bot.comforts()` tries what *Quality of life* changes in the rooms, without and with it. `await bot.numbers()`
-  compares the numbers beside the game with the tears that Isaac shoots and with the doors to the devil. `await bot.leave()`
+  compares the numbers beside the game with the tears that Isaac shoots and with the doors to the devil, `await bot.changes()`
+  watches them change. `await bot.leave()`
   plays a bit, and `await bot.goOn()` goes on with that run after a reload and lets Isaac die. `await bot.leaveFight("fight")`, `"boss"` or
   `"challenge"` stops in the middle of a fight, `await bot.fightAgain()` goes on with it and wins. `await bot.waves(true)` counts the charges
   for each wave of a challenge.

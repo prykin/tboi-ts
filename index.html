@@ -10,12 +10,23 @@
         html.rest, html.rest * { cursor: none !important; }
         #stage { position: fixed; touch-action: none; }
         #message { position: fixed; inset: 0; display: grid; place-items: center; color: #ccc; font: 20px sans-serif; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
-        #fps, #seed, #stats { position: fixed; color: #fff; opacity: 0.6; font: 11px ui-monospace, monospace; pointer-events: none; }
+        #fps, .playing #seed, #stats svg, #stats b { opacity: 0.6; }
+        /* they come and go with the picture of the game */
+        #seed, #stats { opacity: 0; transition: opacity 0.3s; }
+        .playing #stats { opacity: 1; }
+        #fps, #seed, #stats { position: fixed; color: #fff; font: 11px ui-monospace, monospace; pointer-events: none; }
         #fps, #seed { right: 6px; bottom: 4px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
         /* as wide as "60 fps, logic 30" below it */
         #seed { bottom: 18px; font-size: 19.5px; }
         #stats { left: 0; top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: 1.6em 5ch; justify-content: center; gap: 0.7em 0.6em; align-items: center; line-height: 1; }
+        #stats[hidden] { display: none; }
         #stats svg { width: 1.6em; height: 1.6em; fill: currentColor; }
+        #stats span { white-space: nowrap; }
+        #stats b { font-weight: normal; }
+        /* takes no room, so the numbers stay in the middle */
+        #stats i { position: absolute; margin-left: 0.4em; font: bold 0.7em ui-monospace, monospace; line-height: 1.43; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+        #stats .more { color: #4fd24f; }
+        #stats .less { color: #ff4b4b; }
     </style>
 </head>
 <body>

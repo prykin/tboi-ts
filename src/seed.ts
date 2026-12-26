@@ -52,7 +52,7 @@ function fromSeed(text: string, run: () => void): void {
 
 /** The game is about to lay out a floor; then to begin a run. */
 export const isFloor = (): boolean => !(_root.roomLayouts?.length > 1);
-const isRun = (): boolean => isFloor() && (_root.isNewRun || _root.activeItem === undefined);
+export const isRun = (): boolean => isFloor() && (_root.isNewRun || _root.activeItem === undefined);
 
 /** The seed of the run that is about to begin is known already. */
 let isChosen = false;
@@ -122,7 +122,9 @@ let label: HTMLElement | undefined, shown = "";
 
 /** Called before each picture: during a run the seed stands in the lower right corner of the page, above the frames per second. */
 export function seedShown(): void {
-    const text = settings.qualityOfLife && _root.room ? seed : "";
+    // without a room the old one fades with the picture
+    if (settings.qualityOfLife && !_root.room) return;
+    const text = settings.qualityOfLife ? seed : "";
     if (text === shown) return;
     shown = text;
     label ??= document.querySelector<HTMLElement>("#seed")!;

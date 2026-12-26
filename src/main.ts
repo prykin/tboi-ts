@@ -9,7 +9,7 @@ import {onClose} from "./flash/window";
 import {keepSavesUnder} from "./flash/storage";
 import {names} from "./game/names";
 import {applyChanges} from "./changes";
-import {fade, fadeTicked} from "./fade";
+import {fade, fadeTicked, isGameSeen} from "./fade";
 import {pollGamepads} from "./gamepad";
 import {watchKeys} from "./keyboard";
 import {lead} from "./lead";
@@ -20,7 +20,7 @@ import {seedShown, useSeed} from "./seed";
 import {settings} from "./settings";
 import {slide} from "./slide";
 import {choose} from "./start";
-import {statsOf, statsTicked} from "./stats";
+import {statsOf, statsShown, statsTicked} from "./stats";
 import {unlockTicked} from "./unlock";
 import {releases} from "./versions";
 
@@ -99,6 +99,8 @@ async function main(): Promise<void> {
     control.ticked = () => {
         lead(release.movesBeforeKeys);
         fadeTicked();
+        // the seed and the numbers of Isaac, see index.html
+        document.body.classList.toggle("playing", isGameSeen());
         menuTicked();
         unlockTicked();
         resumeTicked();
@@ -108,6 +110,7 @@ async function main(): Promise<void> {
         slide(now);
         menuShown();
         seedShown();
+        statsShown(now);
     };
     watchMouse();
     watchKeys();

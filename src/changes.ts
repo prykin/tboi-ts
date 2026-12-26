@@ -16,6 +16,7 @@ import {waitInTheDark} from "./loading";
 import {addMenuComforts, isMute} from "./pages";
 import {forgetRun, resumeRuns} from "./resume";
 import {seedRuns} from "./seed";
+import {runsHaveOwnStats} from "./stats";
 import {settings} from "./settings";
 import {unlocksDoNotStop} from "./unlock";
 import type {Release} from "./versions";
@@ -309,6 +310,7 @@ export function applyChanges({bombOnShift}: Release): void {
     addMenuComforts();
     waitInTheDark();
     seedRuns();
+    runsHaveOwnStats();
     resumeRuns();
 
     // The menu counts deaths, items, secrets and endings once, in its second frame. Delete Save cleared the progress, but Stats and

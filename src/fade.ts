@@ -15,6 +15,9 @@ let white = 0;
 /** Frames since the cut and the brightness of the picture then. */
 let cut = Infinity, left = 0;
 let keep = false;
+/** From this brightness on the game can be seen, and since then until the next cut. */
+const LIGHT = 0.1;
+let isSeen = false;
 
 const ease = (x: number): number => x * x * (3 - 2 * x);
 const level = (cx: Cx): number => Math.min(1, Math.max(0, cx[0]));
@@ -31,7 +34,12 @@ export function fadeTicked(): void {
         cut = 0;
         keep = true;
     }
+    if (!_root.room || cut < OUT) isSeen = false;
+    else if (now > LIGHT) isSeen = true;
 }
+
+/** A room is there and no longer in the dark. What stands beside the game comes and goes with it. */
+export const isGameSeen = (): boolean => isSeen;
 
 /** What the renderer has to do with the whole picture, undefined if there is no fade. */
 export function fade(): Fade | undefined {

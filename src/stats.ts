@@ -1,9 +1,12 @@
 // What Isaac can do, in numbers beside the game: speed, tears per second, damage, range and luck, and how likely the door to the devil or the
-// angel is. With `qualityOfLife` only, the original shows no more than a few bars in the pause.
-import {_root} from "./flash/display";
+// angel is. What was added or taken stands beside its number for a moment. With `qualityOfLife` only, the original shows no more than a few bars in
+// the pause.
+import {isGameSeen} from "./fade";
+import {_root, scripts} from "./flash/display";
 import {assets, isThere, unpack} from "./flash/library";
 import type {Room, Thing} from "./game/types";
 import {ActiveItem, Item, Kind} from "./game/values";
+import {isRun} from "./seed";
 import {settings} from "./settings";
 
 /** A drawing of the menu or the pause, or the `part` of it between left, top, right and bottom, in twips. */
@@ -125,39 +128,107 @@ export function statsOf($: Room): Stats {
     return {speed: _root.playerSpeed, rate, damage, range: a.range, luck, ...doorChances($)};
 }
 
-const percent = (x: number): string => `${x > 0 && x < 0.01 ? (x * 100).toFixed(1) : Math.round(x * 100)}%`;
-const isChance = (stat: string): boolean => stat === "devil" || stat === "angel";
+const isChance = (stat: Stat): boolean => stat === "devil" || stat === "angel";
+/** As exact as it is shown, chances in percent. */
+function rounded(stat: Stat, x: number): number {
+    const [shown, steps] = isChance(stat) ? [x * 100, x < 0.01 ? 10 : 1] : [x, 100];
+    return Math.round(shown * steps) / steps;
+}
+function written(stat: Stat, x: number): string {
+    if (isChance(stat)) return `${x && Math.abs(x) < 1 ? x.toFixed(1) : Math.round(x)}%`;
+    return stat === "luck" ? String(Math.round(x)) : x.toFixed(2);
+}
 
-/** Frames between two looks at the numbers. */
-const EVERY = 5;
-/** The largest size of the letters in pixels, the smallest one that can be read, and how many times that size the panel is wide. */
-const LARGE = 18, SMALL = 9, WIDTH = 6;
+/** Milliseconds after a change: the number stays, then it runs to the new one, and what was added or taken stays longer and fades. */
+const WAITS = 300, RUNS = 700, STAYS = 1800, FADES = 600;
+
+/** A number on the page: the one that is seen, where it runs from and to, and the one before the changes that still stand beside it. */
+interface Row {
+    stat: Stat; number: HTMLElement; change: HTMLElement; seen: number; from: number; to: number; before: number;
+    /** It runs or fades, since that time; the time is known with the next picture. */
+    isMoving: boolean; since?: number;
+}
+
+/** Frames between two looks at the numbers, and frames until those of a new room are right. */
+const EVERY = 5, SETTLED = 5;
+/**
+ * The largest size of the letters in pixels, the smallest one that can be read, and how many times that size the panel is wide with what is added and
+ * without.
+ */
+const LARGE = 18, SMALL = 9, WIDE = 10, NARROW = 6;
 /** The picture of the game begins with a black edge of its own, this part of its width. */
 const EDGE = 0.01;
+/** The frame of `_root` with the main menu. */
+const MENU = 5;
 
-let panel: HTMLElement | undefined, frames = 0, shown = "", icons: Record<Stat, string> | undefined;
+let panel: HTMLElement | undefined, frames = 0, icons: Record<Stat, string> | undefined, rows: Row[] = [], isNew = true;
+
+/** The numbers of another run are no change. */
+export function runsHaveOwnStats(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($: Room) {
+            if (isRun()) isNew = true;
+            room[1].call($, $);
+        },
+    });
+}
+
+function begin(stats: [Stat, number][]): void {
+    icons ??= Object.fromEntries(Object.entries(ICONS).map(([stat, icon]) => [stat, draw(icon)])) as Record<Stat, string>;
+    panel!.innerHTML = stats.map(([stat, x]) => `${icons![stat]}<span><b>${written(stat, x)}</b><i></i></span>`).join("");
+    const spans = [...panel!.querySelectorAll("span")];
+    rows = stats.map(([stat, x], i) => {
+        const [number, change] = spans[i].children as unknown as HTMLElement[];
+        return {stat, number, change, seen: x, from: x, to: x, before: x, isMoving: false};
+    });
+}
 
 /**
  * Called after each frame of the movie. The panel stands in the middle of the black field left of the game and only if there is room for it, it never
  * covers the picture.
  */
 export function statsTicked(canvas: HTMLCanvasElement): void {
+    if (_root._currentframe === MENU) isNew = true;
     if (frames++ % EVERY) return;
-    const $ = _root.room, size = Math.min(LARGE, canvas.offsetLeft / WIDTH);
-    let text = "";
-    const isShown = settings.qualityOfLife && $?.player && $.itemCounts && size >= SMALL;
-    if (isShown && Object.values(ICONS).every(({shape}) => isThere(assets.meshes[shape], false))) {
-        icons ??= Object.fromEntries(Object.entries(ICONS).map(([stat, icon]) => [stat, draw(icon)])) as Record<Stat, string>;
-        const stats = statsOf($);
-        for (const stat of Object.keys(ICONS) as Stat[]) {
-            const x = stats[stat];
-            if (x !== undefined) text += `${icons[stat]}<span>${isChance(stat) ? percent(x) : stat === "luck" ? x : x.toFixed(2)}</span>`;
-        }
-    }
+    const $ = _root.room, left = canvas.offsetLeft;
     panel ??= document.querySelector<HTMLElement>("#stats")!;
-    panel.style.fontSize = `${size}px`;
-    panel.style.width = `${canvas.offsetLeft + canvas.offsetWidth * EDGE}px`;
-    if (text === shown) return;
-    shown = text;
-    panel.innerHTML = text;
+    panel.hidden = !settings.qualityOfLife || left < SMALL * NARROW;
+    // without a room the old numbers fade with the picture
+    if (panel.hidden || !$?.player || !$.itemCounts || $.roomFrame < SETTLED) return;
+    if (!Object.values(ICONS).every(({shape}) => isThere(assets.meshes[shape], false))) return;
+    panel.style.fontSize = `${Math.min(LARGE, Math.max(SMALL, left / WIDE))}px`;
+    panel.style.width = `${left + canvas.offsetWidth * EDGE}px`;
+    const all = statsOf($), stats = (Object.keys(ICONS) as Stat[]).filter(stat => all[stat] !== undefined).map((stat): [Stat, number] =>
+        [stat, rounded(stat, all[stat]!)]);
+    if (isNew || stats.length !== rows.length) {
+        begin(stats);
+        isNew = !isGameSeen();
+    }
+    // what the next floor changes is seen as soon as the floor is
+    if (!isGameSeen()) return;
+    rows.forEach((row, i) => {
+        const [, x] = stats[i];
+        if (Object.is(x, row.to)) return;
+        // one after the other they add up as long as the first one is still there
+        if (!row.isMoving) row.before = row.to;
+        Object.assign(row, {from: row.seen, to: x, isMoving: true, since: undefined});
+    });
+}
+
+const part = (time: number, from: number, length: number): number => Math.min(1, Math.max(0, (time - from) / length));
+
+/** Called before each picture. */
+export function statsShown(now: number): void {
+    for (const row of rows) if (row.isMoving) {
+        const {stat, number, change, from, to, before} = row, time = now - (row.since ??= now);
+        const run = part(time, WAITS, RUNS), fade = part(time, STAYS, FADES), by = Math.round((to - before) * 100) / 100;
+        row.seen = run < 1 ? from + (to - from) * run * (2 - run) : to;
+        row.isMoving = fade < 1;
+        number.textContent = written(stat, row.seen);
+        change.textContent = by && fade < 1 ? `${by > 0 ? "+" : ""}${written(stat, by)}` : "";
+        change.className = by > 0 ? "more" : "less";
+        change.style.opacity = String(1 - fade);
+    }
 }
