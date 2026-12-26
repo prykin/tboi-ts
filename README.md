@@ -19,23 +19,25 @@ Requirements: Node 22.18 or newer, Docker for the extraction.
 
 The first page has a logo for each version that was extracted. A click on it starts the game, the arrow keys with Enter and a gamepad work
 too. The first two switches below repair mistakes of the original, see [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md): *Fix bugs* those that are only
-seen or heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never
-had: the window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret
-room that was blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down
-to it; the seed of the run stands above the frames per second; Isaac can walk while he holds up what he has found; each wave of a challenge
-room charges the active item like a cleared room, not only the last one; the shop of the first floor is open without a key; the options say
-*Sound: on* instead of *Mute: off*; the note beside the collection says *Locked* for what was not found yet, and the last item is gone from
-it when the characters are shown; Ctrl or the right trigger, held for two and a half seconds, throws the trinkets and the card or pill on the
-floor around Isaac, except the Tick; Shift and Ctrl place no bomb in the older versions, and the hint in the first room has only E; a new run
-there forgets on which floor the last door to the devil room was, as in the Eternal Edition; left of the game, if there is room beside it,
-stand Isaac's speed, tears per second, damage, range and luck and how likely the door to the devil and to the angel is after the boss,
-provided that he is not hurt in that fight, and what was added or taken stands beside a number in green or red while it runs to the new one;
-and a run is saved in every door, in the pause, when the page is closed or put aside and whenever something changes, in the middle of a fight
-too: hearts, coins, keys, bombs, items, charge, what lies on the floor and which poops are broken. The seed decides about the floors, the
-rooms and their items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu
-has *Continue* in the place of *Start*: it leads back to the last room. A fight that was not over begins again, but Isaac has what he had, and
-what lay on the floor lies in the same place. A challenge goes on with the wave that was not beaten yet. The run is forgotten when Isaac dies,
-with an ending, with *Delete Save* and when a challenge begins. Without the switches the game does what the SWF does.
+seen or heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never had:
+the window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret room that
+was blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down to it; the
+seed of the run stands above the frames per second; Isaac can walk while he holds up what he has found; each wave of a challenge room charges
+the active item like a cleared room, not only the last one; the shop of the first floor is open without a key; the options say *Sound: on*
+instead of *Mute: off*; the note beside the collection says *Locked* for what was not found yet, and the last item is gone from it when the
+characters are shown; Ctrl or the right trigger, held for two and a half seconds, throws the trinkets and the card or pill on the floor around
+Isaac, except the Tick; Shift and Ctrl place no bomb in the older versions, and the hint in the first room has only E; a new run there forgets
+on which floor the last door to the devil room was, as in the Eternal Edition; Dead Bird, blue flies and other familiars, tears and bombs that
+seek a monster, Monstro's Tooth and The High Priestess leave an Eternal Fly alone until its owner is dead, before that nothing can hurt it,
+and then it is as red as an attack fly in the Eternal Edition too; left of the game, if there is room beside it, stand Isaac's speed, tears
+per second, damage, range and luck and how likely the door to the devil and to the angel is after the boss, provided that he is not hurt in
+that fight, and what was added or taken stands beside a number in green or red while it runs to the new one; and a run is saved in every door,
+in the pause, when the page is closed or put aside and whenever something changes, in the middle of a fight too: hearts, coins, keys, bombs,
+items, charge, what lies on the floor and which poops are broken. The seed decides about the floors, the rooms and their items, not about the
+fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu has *Continue* in the place of
+*Start*: it leads back to the last room. A fight that was not over begins again, but Isaac has what he had, and what lay on the floor lies in
+the same place. A challenge goes on with the wave that was not beaten yet. The run is forgotten when Isaac dies, with an ending, with *Delete
+Save* and when a challenge begins. Without the switches the game does what the SWF does.
 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
@@ -202,7 +204,7 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   three look at each picture of a made up display and report figures whose parts do not stay together or that are not on the way between the
   last frames of the logic. `await bot.comforts()` tries what *Quality of life* changes in the rooms, without and with it. `await bot.numbers()`
   compares the numbers beside the game with the tears that Isaac shoots and with the doors to the devil, `await bot.changes()`
-  watches them change. `await bot.leave()`
+  watches them change. `await bot.flies()` tells who goes after an Eternal Fly, without *Quality of life* and with it. `await bot.leave()`
   plays a bit, and `await bot.goOn()` goes on with that run after a reload and lets Isaac die. `await bot.leaveFight("fight")`, `"boss"` or
   `"challenge"` stops in the middle of a fight, `await bot.fightAgain()` goes on with it and wins. `await bot.waves(true)` counts the charges
   for each wave of a challenge.

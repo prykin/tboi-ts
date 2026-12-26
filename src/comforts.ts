@@ -5,7 +5,7 @@ import {assets} from "./flash/library";
 import {STRIDE} from "./flash/pack";
 import {Key} from "./flash/system";
 import type {Room, Thing} from "./game/types";
-import {Character} from "./game/values";
+import {Character, Kind} from "./game/values";
 import {settings} from "./settings";
 
 /** The frame of a door that shows the hole in the wall of a secret room. */
@@ -222,6 +222,71 @@ function firstShopIsOpen(): void {
     });
 }
 
+/** An Eternal Fly that circles around its owner. Without the owner it is an attack fly of 20 health, before that nothing can hurt it. */
+const isCircling = (thing?: Thing): thing is Thing => thing?.kind === Kind.EternalFly;
+/** What may look for a target by itself while it is updated: familiars, tears and bombs, but neither a beam of light nor the fire of a candle. */
+const isHunter = (thing?: Thing): boolean => !!thing &&
+    // the kind first: a fly would ask itself whether it is dying, see below
+    (thing.kind === Kind.Familiar || thing.kind === Kind.Tear || thing.kind === Kind.Bomb && !thing.isLightBeam && !thing.isFlame) && !thing.isEnding;
+/** Monstro's Tooth and The High Priestess take whoever has the most health and more than 4. */
+const LEAST = 4.01;
+/** The size of a fly that has lost its owner, in percent. */
+const FREED = 118;
+
+/**
+ * Dead Bird, blue flies and other familiars, tears and bombs that seek a monster, Monstro's Tooth and The High Priestess leave an Eternal Fly alone
+ * as long as it circles around its owner. The original does not ask whether a target can be hurt, and this fly has 300 health on paper, more than
+ * most monsters.
+ *
+ * Without its owner it blinks red like any other attack fly. So it does in Wrath of the Lamb, in the Eternal Edition it stays white and looks as if
+ * nothing could hurt it. Its size and its health stay as they are.
+ */
+function eternalFlies(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($: Room) {
+            room[1].call($, $);
+            const {runGameLogic} = $, known = new WeakSet<Thing>();
+            let isUpdating = false;
+            const leaveAlone = (fly: Thing) => {
+                known.add(fly);
+                fly.hp = LEAST;
+                // the game says so only after it has appeared
+                fly.isInvulnerable = true;
+                let {isEnding} = fly;
+                // whoever looks for a target leaves out those that are dying
+                Object.defineProperty(fly, "isEnding", {
+                    configurable: true, enumerable: true,
+                    set(x: boolean) {
+                        isEnding = x;
+                    },
+                    get: (): boolean => isEnding || isUpdating && isCircling(fly) && isHunter($.current),
+                });
+            };
+            $.runGameLogic = function () {
+                const circling = settings.qualityOfLife ? $.things.filter(isCircling).map(fly => ({fly, white: fly.sprite})) : [];
+                if (settings.qualityOfLife) {
+                    for (const {fly} of circling) if (!known.has(fly)) leaveAlone(fly);
+                    // familiars also follow whom Isaac has hit and who has hit him
+                    if (isCircling($.blueFlyTarget)) $.blueFlyTarget = undefined;
+                    if (isCircling($.lastFamiliarTarget)) $.lastFamiliarTarget = undefined;
+                }
+                isUpdating = true;
+                try {
+                    runGameLogic.call($);
+                } finally {
+                    isUpdating = false;
+                }
+                for (const {fly, white} of circling) if (fly.kind === Kind.AttackFly && fly.sprite === white) {
+                    $.attachPicture(fly, Kind.AttackFly);
+                    fly.sprite._xscale = fly.sprite._yscale = FREED;
+                }
+            };
+        },
+    });
+}
+
 /** The keys on the floor of the first room, the row of them, and how far E moves to the left: to where the Eternal Edition has it. */
 const HINT = 6313, isKeys = (y: number): boolean => y > 2400 && y < 2830, TO_THE_MIDDLE = 605;
 /** Shift and Ctrl. */
@@ -253,4 +318,5 @@ export function addComforts(): void {
     onlyLastHalfHeart();
     newRunForgetsDevil();
     firstShopIsOpen();
+    eternalFlies();
 }

@@ -1284,6 +1284,122 @@ export async function changes(): Promise<{found: string[]; lost: string[]; both:
     return {found, lost, both, floors: {changed, comes, dark}};
 }
 
+/**
+ * Who goes after an Eternal Fly while it circles around its owner, without the setting and with it, and after whom else: familiars, tears and bombs
+ * by what they are, and those that Monstro's Tooth and The High Priestess fall on. Then the owner dies: the health of the fly, whether it looks like an
+ * attack fly, its size and who goes after it now. The first release has no such fly.
+ */
+export async function flies(): Promise<{circling: string[]; others: string[]; freed: string[]}> {
+    const {settings} = f(), before = settings.qualityOfLife, circling: string[] = [], others: string[] = [], freed: string[] = [];
+    if (!game().addEternalFly) return {circling, others, freed};
+    const items = {bird: 117, demon: 113, spider: 170, meat: 73, tears: 3, bombs: 125};
+    const what = (t: Thing) => t.kind === 3 ? t.birdType ? "bird" : t.isBlueFly ? "blue" : t.isDaddyLonglegs ? "spider" : t.meatLevel ? "meat" : "demon"
+        : t.kind === 2 ? "tear" : t.kind === 4 ? "bomb" : undefined;
+    for (const on of [false, true]) {
+        settings.qualityOfLife = on;
+        await level(3);
+        root().itemCounts.fill(0);
+        enter(35);
+        step(40);
+        const $ = game(), r = root(), {player} = $;
+        for (const n of Object.values(items)) r.itemCounts[n] = $.itemCounts[n] = 1;
+        r.itemCounts[items.meat] = $.itemCounts[items.meat] = 3;
+        // what the game sets when Isaac is hurt: the bird comes
+        $.itemCounts[items.bird] = 0.55;
+        r.bombs = 9;
+        $.blueFliesToSpawn = 3;
+        const places: [Thing, number, number][] = [[player, 200, 330]], make = (kind: number, x: number, y: number) => {
+            let thing!: Thing;
+            script(() => {
+                thing = $.createThing(x, y, 0, 0, 0, 0, kind);
+                thing.hp = thing.maxHp = 1e4;
+            });
+            places.push([thing, x, y]);
+            return thing;
+        };
+        // the monster comes first: whoever looks for one takes the last in the list
+        const monster = make(10, 420, 300), owner = make(10, 300, 330);
+        let fly!: Thing;
+        script(() => {
+            $.addEternalFly(owner);
+            fly = $.things.findLast(t => t?.kind === 96)!;
+        });
+        // everybody stays where he is, a monster would push Isaac through a door
+        const hold = (health: number, frames = 1) => {
+            for (let i = 0; i < frames; i++) {
+                $.invulnerableUntil = $.roomFrame + 100;
+                for (const [thing, positionX, positionY] of places) if (!thing.isEnding) Object.assign(thing, {positionX, positionY, velocityX: 0, velocityY: 0});
+                // the monster has always more than the owner
+                if (monster.hp > 0) monster.hp = health;
+                if (owner.hp > 0) owner.hp = health - 40;
+                step();
+            }
+        };
+        const hunt = (frames: number) => {
+            const onFly = new Set<string>(), onOthers = new Set<string>();
+            key(39, true);
+            for (let i = 0; i < frames; i++) {
+                if (i % 60 === 0) key(69, true);
+                if (i % 60 === 3) key(69, false);
+                hold(1e4);
+                if (fly.kind !== 96) fly.hp = 20;
+                for (const t of $.things) {
+                    const name = t && !t.isEnding && what(t);
+                    if (name && t.linked === fly) onFly.add(name);
+                    else if (name && (t.linked === monster || t.linked === owner)) onOthers.add(name);
+                }
+            }
+            key(39, false);
+            // the last bomb has gone off
+            hold(1e4, 90);
+            return [onFly, onOthers].map(names => [...names].sort().join() || "nobody");
+        };
+        const [a, b] = hunt(900), state = [fly.kind, fly.hp > 4.01 ? "much" : fly.hp, !!fly.isInvulnerable].join();
+        // whom the stomp is meant for: the place where it begins
+        const stomp = (kind: number, code: number): string => {
+            const old = new Set($.things), names = [["fly", fly], ["monster", monster], ["owner", owner]] as const;
+            let thing: Thing | undefined;
+            key(code, true);
+            // less than the fly, which loses some of its 300 while it appears
+            for (let i = 0; i < 20 && !thing; i++) {
+                hold(200);
+                thing = $.things.find(t => t?.kind === kind && t.weapon && !old.has(t));
+            }
+            key(code, false);
+            const far = (t: Thing) => Math.hypot(thing!.positionX - t.positionX, thing!.positionY - t.positionY);
+            const name = thing ? [...names].sort((x, y) => far(x[1]) - far(y[1]))[0][0] : "nobody";
+            hold(1e4, 120);
+            return name;
+        };
+        Object.assign(r, {activeItem: 46, itemCharge: 1});
+        const tooth = stomp(20, 32);
+        r.heldPillOrCard = 25;
+        const card = stomp(45, 81);
+        circling.push([a, state, tooth, card, fly.kind].join(" "));
+        others.push(b);
+        // the old targets are gone, another monster keeps the fight going from far away
+        make(10, 570, 190);
+        for (const thing of [monster, owner]) {
+            thing.hp = 1;
+            script(() => $.hurtThing(thing, 1000));
+        }
+        for (let i = 0; i < 60 && fly.kind === 96; i++) step();
+        // the next frame a tear may hit it
+        const {hp} = fly;
+        let attack!: Thing;
+        script(() => attack = $.createThing(560, 400, 0, 0, 0, 0, 18));
+        const picture = (t: Thing) => (t.sprite as any).__.id, look = picture(fly) === picture(attack) ? "red" : "white";
+        attack.isFinished = true;
+        const health = [fly.kind, hp, !!fly.isInvulnerable, look, Math.round(fly.sprite._xscale)].join();
+        places.push([fly, 300, 330]);
+        freed.push(`${health} ${hunt(900)[0]} ${r.room === $}`);
+        r.itemCounts.fill(0);
+        r.heldPillOrCard = undefined;
+    }
+    settings.qualityOfLife = before;
+    return {circling, others, freed};
+}
+
 /** Isaac comes into the room `from` without its monsters and walks against the door to `room`: whether he gets there. */
 function walkInto(room: number, from: number): boolean {
     enter(from);

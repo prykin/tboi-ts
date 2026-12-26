@@ -115,6 +115,13 @@ const isEased = ({ways, stains, floors: [a, b, c, d], shops, lifts: [held, free]
     held.way === 0 && free.way > 20 && free.frames === held.frames && free.frames > 15 && !held.shots && !free.shots &&
     ways.join(" ") === "10,17,10 10,17,17" && stains.join(" ") === "yes,yes,yes yes,no,yes" && a !== b && c === d && c !== a;
 
+/** What bot.flies() finds: with the setting nobody goes after an Eternal Fly that circles, all the others do what they did. */
+const areFliesLeftAlone = ({circling: [without, eased], others, freed}, id) => id === "original" ? without === undefined :
+    /tear.* 96,much,true fly fly 96$/.test(without) && eased === "nobody 96,4.01,true monster monster 96" &&
+    others.every(names => ["bird", "blue", "bomb", "demon", "meat", "spider", "tear"].every(name => names.includes(name))) &&
+    // without its owner it is a target again and looks like an attack fly, in the Eternal Edition only with the setting
+    freed.every((x, i) => new RegExp(`^18,20,false,${id === "wotl" || i ? "red" : "white"},118 .*demon.* true$`).test(x));
+
 /** The panel with the numbers of Isaac: without the setting, with it on a page that is as narrow as the game, and on one twice as wide as high. */
 const panelShown = () => page.evaluate(() => {
     const texts = [], {settings} = flash, before = settings.qualityOfLife, panel = document.querySelector("#stats"), high = innerHeight;
@@ -285,6 +292,8 @@ async function versions() {
             return bot.comforts();
         });
         check(`${title}: the comforts work and only with the setting`, isEased(eased), eased);
+        const flies = await page.evaluate(() => bot.flies());
+        check(`${title}: nobody hunts an Eternal Fly that circles around its owner`, areFliesLeftAlone(flies, id), flies);
         await numbersBeside(title, id);
         const errors = await page.evaluate(() => bot.errors.slice(0, 3)), jerk = await page.evaluate(() => window.jerk);
         await page.waitForTimeout(1500);
@@ -879,6 +888,8 @@ async function walks() {
         return bot.comforts();
     });
     check("the comforts work and only with the setting", isEased(eased), eased);
+    const flies = await page.evaluate(() => bot.flies());
+    check("nobody hunts an Eternal Fly that circles around its owner", areFliesLeftAlone(flies, "eternal"), flies);
     await numbersBeside("Eternal Edition", "eternal");
     const things = await page.evaluate(() => bot.things());
     check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);
