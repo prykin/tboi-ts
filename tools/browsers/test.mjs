@@ -771,7 +771,12 @@ async function walks() {
         return bot.redraw(150, 10);
     });
     check("drawing only what has changed gives the same picture", drawn.wrong < 200 && drawn.drawn < 0.7, drawn);
-    const faded = await page.evaluate(() => bot.fade());
+    // the first room has no monsters: elsewhere Isaac may die or leave the room before the picture is compared
+    const faded = await page.evaluate(async () => {
+        bot.seed(5);
+        await bot.level(1);
+        return bot.fade();
+    });
     check("the screen fades softly", faded.before > 10 && faded.darkest < 1 && Math.abs(faded.after - faded.before) < 5 && faded.step < 8, faded);
     const report = await page.evaluate(() => {
         bot.seed(11);

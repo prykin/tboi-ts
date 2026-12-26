@@ -199,10 +199,12 @@ export const found: Check[] = [{
         clear();
         const owner = create(Kind.Maw, 320, 220);
         return inScript(r => {
+            // as a champion the monster may have one of its own already
+            const before = new Set(r.things);
             r.eternalFlyCount = 1;
             r.addEternalFly(owner);
             r.addEternalFly(owner);
-            return r.things.filter(t => t.linked === owner).map(fly => {
+            return r.things.filter(t => !before.has(t) && t.linked === owner).map(fly => {
                 const angles = [0, 1].map(later => {
                     r.roomFrame += later;
                     act(fly, () => r.updateEnemyGroups ? r.updateEnemyGroups() : r.updateSpidersAndSplitter());

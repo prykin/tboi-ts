@@ -816,15 +816,16 @@ export function flyPoops(): {tiles: number[]; whole: number; flies: number} {
 
 /** What a run has to bring along when the page was closed: Isaac, the floor, what lies in this room and which doors are there. */
 function sight(): string {
-    const r = root(), {player, things, doors} = game();
+    const r = root(), {player, things, doors} = game(), {whole, flies} = flyPoops();
     // Things push each other apart for as long as Isaac is there, and what flies around him comes only with the next room. An Eternal Fly (96)
-    // belongs to something else: leave() removes all of them, but the game makes new ones for the poops each time it builds the room, see flyPoops().
+    // belongs to something else. The game makes new ones for the whole poops each time it builds the room. Only how many are missing is compared:
+    // for a room that Isaac knows it no longer rolls the dice, so a golden poop is one with a fly then, and one that got its fly by chance has none.
     const pickups = r.roomPickups.map((list: number[][], room: number) =>
         list?.map(([kind, x, y]) => room === r.currentRoom ? [kind] : [kind, Math.round(x), Math.round(y)]));
     return JSON.stringify([
         r.floorNumber, r.roomLayouts, r.currentRoom, r.visitedRooms, pickups, player.hp, player.maxHp, r.soulHearts, r.coins, r.bombs, r.keys, r.activeItem,
         r.itemCounts, r.treasurePool, things.filter(t => t && t.kind > 3 && t.kind !== 96 && !t.isEmpty).map(t => [t.kind, t.item, t.subtype]), Object.values(doors).map(d => d._visible),
-        document.querySelector("#seed")!.textContent, flyPoops(),
+        document.querySelector("#seed")!.textContent, whole - flies,
     ]);
 }
 
@@ -889,10 +890,10 @@ export async function leave(where: "treasure" | "item" | "fight" | "boss" | "poo
             // the picture of the boss comes first
             await arrive();
             step(20);
-        } while (!game().things.some(isEnemy));
+        } while (!monsters().length);
         r.coins = 23;
         for (let i = 0; i < 300 && game().framesSinceClear < 30; i++) {
-            for (const t of game().things) if (isEnemy(t)) t.isFinished = true;
+            for (const t of monsters()) t.isFinished = true;
             step();
         }
     }
@@ -978,8 +979,9 @@ export async function leaveFight(where: "fight" | "boss" | "challenge", wave = 1
         script(() => game().createThing(player.positionX, player.positionY, 0, 0, 0, 0, 9, 50));
         step(20);
     }
-    // when all monsters are dead the doors open, and the shots of Greed may push him out or kill him
-    if (r.currentRoom !== here || !(player.hp > 0 || r.soulHearts > 0)) return leaveFight(where, wave, isBetween);
+    // when all monsters are dead the doors open, and the shots of Greed may push him out or kill him, or he has caught every coin again
+    const hasCoins = isBetween || inFight().lying.some(([kind]) => Math.floor(kind) === 2);
+    if (r.currentRoom !== here || !(player.hp > 0 || r.soulHearts > 0) || !hasCoins) return leaveFight(where, wave, isBetween);
     if (fights() === isBetween) throw new Error(isBetween ? "The next wave is there" : "The fight is over");
     // so does the player before the page is closed
     await press(80, 3, 10);

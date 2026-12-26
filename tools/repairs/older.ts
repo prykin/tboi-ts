@@ -84,7 +84,7 @@ export const older: Check[] = [{
     },
     original: v => Number.isNaN(v), repaired: v => v > 0,
 }, {
-    name: "scythes of Death that appear beside Isaac, of 40 calls",
+    name: "scythes of Death that appear beside Isaac, of 160 calls",
     in: OLDER,
     setting: "questionableFixes",
     measure: async () => {
@@ -94,7 +94,7 @@ export const older: Check[] = [{
         // he has to appear first
         wait(60, 320, 400, () => {});
         let hits = 0;
-        for (let n = 0; n < 40; n++) {
+        for (let n = 0; n < 160; n++) {
             const before = new Set(room().things);
             Object.assign(room().player, {positionX: 320, positionY: 400});
             script(() => {

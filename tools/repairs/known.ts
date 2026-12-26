@@ -153,11 +153,11 @@ export const known: Check[] = [{
     measure: async () => {
         await level(1);
         let b: Thing;
-        // the variant 3 does not shoot
+        // chance decides about the variant: 2 has one shot instead of three or four, 3 does not shoot
         do {
             clear();
             b = create(Kind.Boil, 320, 280);
-        } while (b.variant === 3);
+        } while (b.variant === 2 || b.variant === 3);
         b.hp = room().healthByKind[Kind.Boil] * 1.1;
         const shots = new Set<Thing>();
         wait(900, 320, 400, () => room().things.forEach(t => t.kind === Kind.EnemyShot && shots.add(t)));
