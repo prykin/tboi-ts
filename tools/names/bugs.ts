@@ -1015,5 +1015,40 @@ export const bugs: Bug[] = [
             {at: "safe($.current).secretIndex++;", instead: ["safe($.current).secretIndex++;", "safe($.current).fire = 6;"]},
         ],
         fixed: "after the button the page waits as long as after a step of its own.",
+    }, {
+        at: "if (random(20) != 0 || $.wasVisited) {",
+        in: SINCE_WOTL,
+        cause: "Chance decides whether a poop is a golden one or one with an Eternal Fly and whether a fire is a red one, but nothing remembers " +
+            "the result. For a room that Isaac knows `wasVisited` only prevents that it is decided again, and then each becomes what most " +
+            "of them are.",
+        effect: "When Isaac comes back into a room, a golden poop has turned into one with an Eternal Fly or into an ordinary one, a poop that got " +
+            "its fly by chance has lost it, and a red fire that came by chance is an ordinary one that does not shoot.",
+        fix: [
+            {
+                at: "_root.roomBlockFrames = [];",
+                before: [
+                    "// what chance has made of the blocks of each room: 1 is a poop with a fly, 2 a golden one, 3 a red fire",
+                    "_root.roomBlockForms = [];",
+                ],
+            },
+            {
+                at: "if (random(40) != 0 || $.wasVisited) {", above: "case 1.4:", change: "random(40) != 0 || $.wasVisited",
+                by: "(random(40) != 0 || $.wasVisited) && !_root.roomBlockForms?.[_root.currentRoom]?.[$.index]",
+            },
+            {at: "safe($.tileValues)[$.index] = 1.4;", before: ["((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 3;"]},
+            {
+                at: "if (random(40) != 0 || $.wasVisited) {", above: "case 1.5:", change: "random(40) != 0 || $.wasVisited",
+                by: "(random(40) != 0 || $.wasVisited) && !_root.roomBlockForms?.[_root.currentRoom]?.[$.index]",
+            },
+            {
+                change: "random(20) != 0 || $.wasVisited",
+                by: "(random(20) != 0 || $.wasVisited || _root.roomBlockForms?.[_root.currentRoom]?.[$.index] == 1) && " +
+                    "_root.roomBlockForms?.[_root.currentRoom]?.[$.index] != 2",
+            },
+            {at: "safe($.current).isFlyPoop = true;", before: ["((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 1;"]},
+            {at: "safe($.current).isGolden = true;", before: ["((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 2;"]},
+        ],
+        fixed: "a golden poop stays golden, a fly stays with its poop until that is broken, and a red fire stays red.",
+        questionable: true,
     },
 ];

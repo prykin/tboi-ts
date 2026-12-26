@@ -119,6 +119,20 @@ export const found: Check[] = [{
     },
     original: v => v === "0 of 2", repaired: v => v === "2 of 2",
 }, {
+    name: "golden poops and poops with a fly, before and after Isaac has left the room",
+    in: SINCE_WOTL,
+    setting: "questionableFixes",
+    // a plan with sixteen poops
+    measure: () => blocksAgain(7, t => t.isGolden ? "golden" : t.isFlyPoop ? "fly" : "", ["golden", "fly"]),
+    original: v => v === "others", repaired: v => v === "the same",
+}, {
+    name: "red fires, before and after Isaac has left the room",
+    in: SINCE_WOTL,
+    setting: "questionableFixes",
+    // a plan with four fires
+    measure: () => blocksAgain(33, t => t.name === "fireblock2" ? "red" : "", ["red"]),
+    original: v => v === "others", repaired: v => v === "the same",
+}, {
     name: "Daddy Long Legs can be hit at the beginning of action 6",
     in: SINCE_WOTL,
     setting: "questionableFixes",
@@ -888,4 +902,30 @@ async function again<T>(kind: Kind, variant: number, look: (t: Thing) => T): Pro
         root().isHardMode = isHardMode;
         return result;
     });
+}
+
+/** Whether the poops or fires of a room are the same when Isaac comes back. The numbers of the first time make enough of each kind. */
+async function blocksAgain(plan: number, look: (block: Thing) => string, kinds: string[]): Promise<string> {
+    const blocks = () => inScript(r => [...r.tileValues.keys()].map(i => {
+        const block = r[`de${i}` as `de${number}`] as Thing | undefined;
+        return block ? look(block) : "";
+    }).join());
+    // the plans of the Cellar have other numbers than those of the Basement, and a floor may have only special rooms
+    for (let i = 0; i < 20; i++) {
+        await level(1);
+        const {roomLayouts, currentRoom: start, bossRoom, firstBossRoom, miniBossRoom, treasureRoom, shopRoom, secretRoom} = root();
+        const special = [start, bossRoom, firstBossRoom, miniBossRoom, treasureRoom, shopRoom, secretRoom];
+        const cell = [...roomLayouts.keys()].find(c => roomLayouts[c] > 0 && !special.includes(c));
+        if (cell === undefined) continue;
+        roomLayouts[cell] = plan;
+        rolled(Array.from({length: 5000}, (_, i) => i % 5 < 3 ? 0 : 0.5), () => enter(cell));
+        const before = blocks();
+        if (!kinds.every(k => before.includes(k))) continue;
+        clear();
+        step(30);
+        enter(start);
+        enter(cell);
+        return before === blocks() ? "the same" : "others";
+    }
+    return "none";
 }

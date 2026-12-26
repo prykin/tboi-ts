@@ -114,7 +114,7 @@ export const classes: Record<string, Class> = {
             "boolean[]": "announcedUnlocks collectedItems killedBosses ownedCostumes roomsSetUp seenRooms unlocks",
             Scratch: "tmp1 tmp11 tmp2 tmp3 tmp4 tmp5",
             "SoundClip <- undefined": "flyBuzz jingle music nextMusic",
-            "number[][]": "roomBlockFrames roomBlownTiles savedEnemyForms savedEnemyVariants",
+            "number[][]": "roomBlockForms roomBlockFrames roomBlownTiles savedEnemyForms savedEnemyVariants",
             "(boolean | number)[]": "defeatedMiniBosses savedCharges visitedRooms",
             "boolean <- undefined": "isCurseRoomDiscovered isLibraryDiscovered isSacrificeKnown",
             "(number | string)[]": "achievementNames foundSecrets",

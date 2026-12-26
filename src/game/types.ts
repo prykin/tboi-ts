@@ -310,6 +310,7 @@ export interface Root extends MovieClip {
     set music(value: SoundClip | undefined);
     get nextMusic(): SoundClip;
     set nextMusic(value: SoundClip | undefined);
+    roomBlockForms: number[][];
     roomBlockFrames: number[][];
     roomBlownTiles: number[][];
     savedEnemyForms: number[][];

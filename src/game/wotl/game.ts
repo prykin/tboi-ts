@@ -3448,31 +3448,50 @@ export const game: FrameScripts = {
                         $.placeBlock("egg", $.index);
                         break;
                     case 1.4:
-                        if (random(40) != 0 || $.wasVisited) {
+                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        if (settings.questionableFixes ? (random(40) != 0 || $.wasVisited) && !_root.roomBlockForms?.[_root.currentRoom]?.[$.index] : random(40) != 0 || $.wasVisited) {
                             $.placeBlock("fireblock", $.index);
                             break;
                         }
                     case 1.41:
+                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        if (settings.questionableFixes) {
+                            ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 3;
+                        }
                         safe($.tileValues)[$.index] = 1.4;
                         $.placeBlock("fireblock2", $.index);
                         break;
                     case 1.5:
-                        if (random(40) != 0 || $.wasVisited) {
+                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        if (settings.questionableFixes ? (random(40) != 0 || $.wasVisited) && !_root.roomBlockForms?.[_root.currentRoom]?.[$.index] : random(40) != 0 || $.wasVisited) {
                             $.placeBlock("breakblock", $.index);
                             break;
                         }
                     case 1.495:
-                        if (random(20) != 0 || $.wasVisited) {
+                        // BUG OF THE ORIGINAL: Chance decides whether a poop is a golden one or one with an Eternal Fly and whether a fire
+                        // is a red one, but nothing remembers the result. For a room that Isaac knows `wasVisited` only prevents that it is
+                        // decided again, and then each becomes what most of them are. Effect: When Isaac comes back into a room, a golden
+                        // poop has turned into one with an Eternal Fly or into an ordinary one, a poop that got its fly by chance has lost
+                        // it, and a red fire that came by chance is an ordinary one that does not shoot.
+                        if (settings.questionableFixes ? (random(20) != 0 || $.wasVisited || _root.roomBlockForms?.[_root.currentRoom]?.[$.index] == 1) && _root.roomBlockForms?.[_root.currentRoom]?.[$.index] != 2 : random(20) != 0 || $.wasVisited) {
                             if ($.current = $.placeBlock("breakblock3", $.index)) {
                                 if ($.tileValues?.[$.index] > 1) {
                                     $.addEternalFly?.($.current);
                                 }
+                            }
+                            // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                            if (settings.questionableFixes) {
+                                ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 1;
                             }
                             safe($.current).isFlyPoop = true;
                             break;
                         }
                     case 1.4955:
                         $.current = $.placeBlock("breakblock4", $.index);
+                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        if (settings.questionableFixes) {
+                            ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 2;
+                        }
                         safe($.current).isGolden = true;
                         break;
                     case 1.49:
@@ -20254,6 +20273,11 @@ export const game: FrameScripts = {
             $.tmp6 = Math.min(20, random(2) + 5 + _root.floorNumber * 2.6);
             _root.tintedRocks = [];
             _root.roomBlownTiles = [];
+            // Repair of mistake 111 in ORIGINAL-BUGS.md.
+            if (settings.questionableFixes) {
+                // what chance has made of the blocks of each room: 1 is a poop with a fly, 2 a golden one, 3 a red fire
+                _root.roomBlockForms = [];
+            }
             _root.roomBlockFrames = [];
             _root.roomPickups = [];
             _root.visitedRooms = [];
