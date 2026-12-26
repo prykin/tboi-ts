@@ -57,6 +57,99 @@ function secretWaysStay(): void {
     });
 }
 
+/** Isaac holds something over his head: an item, a card, a pill or a trinket that he has just taken. */
+const LIFTS = 4;
+
+/**
+ * Isaac can walk while he holds up what he has found. The original stops him until the end of the animation (the Eternal Edition cuts it short as
+ * soon as he wants to walk) and lets him neither walk nor shoot. He still can not shoot: the script asks for the same variable a second time
+ * for that, so only the first answer after each decision is another one.
+ */
+function walksWhileLifting(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($: Room) {
+            room[1]($);
+            if (!settings.qualityOfLife) return;
+            let isBlocked = $.isMovementBlocked, isNew = false;
+            Object.defineProperty($, "isMovementBlocked", {
+                configurable: true, enumerable: true,
+                set(x: boolean) {
+                    isBlocked = x;
+                    isNew = true;
+                },
+                get(): boolean {
+                    const isForWalking = isNew;
+                    isNew = false;
+                    // a new room keeps him in the door for the first frames
+                    return isBlocked && !(isForWalking && $.player?.sprite?._currentframe === LIFTS && $.roomFrame >= 20);
+                },
+            });
+        },
+    });
+}
+
+/** A wave counts as beaten after so many frames without a monster, that is how long the game waits before it opens the doors of a room. */
+const BEATEN = 10;
+/**
+ * The number of the challenge in a room: 1 before Isaac has taken its item, 2 before the first wave, one more as soon as a wave is there, so ALL
+ * with the last one. `_root.challengeDone` is true from then on, although nobody has beaten that one yet.
+ */
+const BEGUN = 2, ALL = 5;
+let stage = 0, isWaveThere = false;
+
+/** Frames without a monster until the next wave comes. */
+const WAIT = 50;
+
+/** The number that brings the wave which is not beaten yet, nothing if there is no challenge going on. */
+export const waveToBeat = (): number | undefined => stage < BEGUN || stage === ALL && !isWaveThere ? undefined : stage - (isWaveThere ? 1 : 0);
+
+/**
+ * Each wave of the challenge room charges the active item like a room that is cleared. In the original only the last one does: the frames without
+ * a monster have long been more than 10 when the first wave comes, and the game sets them back only with the last one. Some challenges have only
+ * two waves, the third one is empty: there the game charges the item for the second one.
+ */
+function wavesCharge(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($: Room) {
+            room[1]($);
+            stage = 0;
+            isWaveThere = false;
+            const {onEnterFrame, spawnAtFreeSpot} = $;
+            // a kind and how many of it for each wave; the game has the list only while it brings one, the first monster already overwrites it
+            let clear = 0, isLast = false, list: number[] | undefined;
+            $.spawnAtFreeSpot = function (...a) {
+                if ($.challengeStage >= BEGUN && $.challengeTimer > WAIT) list ??= $.tmp0;
+                return spawnAtFreeSpot.apply($, a);
+            };
+            $.onEnterFrame = function () {
+                list = undefined;
+                onEnterFrame!.call($);
+                const before = stage;
+                stage = $.challengeStage ?? 0;
+                // a run that goes on begins with a higher number, there is no wave yet
+                if (before >= BEGUN && stage > before) {
+                    isWaveThere = true;
+                    clear = 0;
+                    isLast = !(list?.[(stage - BEGUN) * 2 + 1]! > 0);
+                } else if (!isWaveThere || !$.isRunning) return;
+                else if ($.enemyCount > 0) clear = 0;
+                else if (++clear === BEATEN) {
+                    isWaveThere = false;
+                    const rooms = $.roomsToCharge[_root.activeItem];
+                    if (!settings.qualityOfLife || isLast || !(rooms > 0) || !(_root.itemCharge < 1)) return;
+                    _root.itemCharge += 1 / rooms;
+                    $.chargeFlashTimer = 5;
+                    _root.playSound(_root.itemCharge < 1 ? "beep.wav" : "itemrecharge.wav");
+                }
+            };
+        },
+    });
+}
+
 /**
  * With less than one red heart Isaac wets himself when he comes into a room, and Eve bleeds. The original does not ask for the other hearts,
  * here it only happens with the last half of a heart of any kind.
@@ -92,5 +185,7 @@ function onlyLastHalfHeart(): void {
 
 export function addComforts(): void {
     secretWaysStay();
+    walksWhileLifting();
+    wavesCharge();
     onlyLastHalfHeart();
 }

@@ -105,7 +105,10 @@ async function choice() {
 }
 
 /** Blown walls of secret rooms, the stains at half a heart and the seed: as in the original without the setting, `eased` is from bot.comforts(). */
-const isEased = ({ways, stains, floors: [a, b, c, d]}) => ways.join(" ") === "10,17,10 10,17,17" && stains.join(" ") === "yes,yes,yes yes,no,yes" && a !== b && c === d && c !== a;
+const isEased = ({ways, stains, floors: [a, b, c, d], lifts: [held, free]}) =>
+    // Isaac walks while he holds something up, for as long as the original lets him do that, but he does not shoot
+    held.way === 0 && free.way > 20 && free.frames === held.frames && free.frames > 15 && !held.shots && !free.shots &&
+    ways.join(" ") === "10,17,10 10,17,17" && stains.join(" ") === "yes,yes,yes yes,no,yes" && a !== b && c === d && c !== a;
 
 /** The menus with real keys, and the arrows of the characters with the gamepad too: the first release has them only as buttons that wait for a key. */
 async function menuKeys(title) {
@@ -777,6 +780,49 @@ async function walks() {
     check("tour with the bot", report.every(x => !x.failed) && !(await page.evaluate(() => bot.errors.length)), report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms, slowest frame ${x.worst} ms`).join("; "));
 }
 
+/** The page is closed in the middle of a fight: it begins again, with all that Isaac has now, and what lay on the floor lies there. */
+async function fights(titles = ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) {
+    const cases = [["fight"], ["boss"], ["challenge", 1], ["challenge", 2], ["challenge", 3], ["challenge", 3, true]];
+    for (const title of titles) for (const [where, wave, isBetween] of cases) {
+        await open(title);
+        const left = await page.evaluate(async args => {
+            window.bot = await import("/bot.js");
+            await bot.start(6);
+            return bot.leaveFight(...args);
+        }, [where, wave, isBetween]);
+        await open(title);
+        const {again, beaten, waves, left: rest} = await page.evaluate(async () => {
+            window.bot = await import("/bot.js");
+            return bot.fightAgain();
+        });
+        const lies = (isBetween || left.lying.some(([kind]) => Math.floor(kind) === 2)) && left.lying.length === again.lying.length && left.lying.every(([kind, x, y], i) => {
+            const [k, x2, y2] = again.lying[i];
+            // the monsters and other things push it a little as soon as the room is there
+            return kind === k && Math.hypot(x - x2, y - y2) < 15;
+        });
+        // the challenge has its monsters a moment later, from the wave on that was not beaten
+        const begins = beaten > 0 && (wave ? !again.enemies && waves === "1,2,3".slice(wave * 2 - 2) : left.enemies === again.enemies);
+        const name = [where, wave, isBetween ? "not there yet" : ""].filter(Boolean).join(" ");
+        check(`${title}: a run goes on in the middle, ${name}`, left.has === again.has && lies && begins && !rest, {left, again, beaten, waves, rest});
+    }
+}
+
+/** Each wave of a challenge charges the active item once, in the original only the last one does. */
+async function waves(titles = ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) {
+    for (const title of titles) {
+        await open(title);
+        // the first release has no challenge with bosses, that one has two waves
+        const bosses = title !== "The Binding of Isaac", charges = await page.evaluate(async bosses => {
+            window.bot = await import("/bot.js");
+            await bot.start(6);
+            const charges = [];
+            for (const type of bosses ? [false, true] : [false]) for (const on of [false, true]) charges.push(await bot.waves(on, type));
+            return charges;
+        }, bosses);
+        check(`${title}: each wave charges the active item`, charges.join(" ") === `0,0,0,1 0,1,1,1${bosses ? " 0,0,1 0,1,1" : ""}`, charges);
+    }
+}
+
 /** An Eternal Fly comes back with the poop it circles around as long as that is whole, through a door and with CONTINUE. The first release has none. */
 async function flies() {
     for (const [title, seed] of [["Wrath of the Lamb", "FLYS 2222"], ["Eternal Edition", "FLYS 2223"]]) for (const where of ["poop", "broken poop"]) {
@@ -819,6 +865,8 @@ async function loading() {
         window.decoded = [];
         BaseAudioContext.prototype.decodeAudioData = function (b, ...a) {
             decoded.push(new Uint8Array(b.slice(0)));
+            // the browser never comes to an end with one of them, nobody may wait for that
+            if (decoded.length === 9) return new Promise(() => {});
             return decode.call(this, b, ...a);
         };
         window.starts = [];
@@ -868,8 +916,6 @@ async function loading() {
             flash.display._root.playSound("m19-1.mp3");
             await wait(4000);
             // the film goes on in the meantime: only what follows each other without a gap, from the beginning
-            // the browser never comes to an end with one of them, nobody may wait for that
-            if (decoded.length === 9) return new Promise(() => {});
             const first = starts.find(x => x.a.length === 3 && Math.abs(x.a[1] - 3000 / rate) < 0.05), parts = [first];
             for (const x of starts) if (Math.abs(x.a[0] - parts.at(-1).a[0] - parts.at(-1).a[2]) < 1e-6) parts.push(x);
             const length = parts.reduce((n, x) => n + Math.round(x.a[2] * rate), 0), offline = new OfflineAudioContext(1, length + rate, rate);
@@ -955,6 +1001,8 @@ try {
     if (!process.env.QUICK && !mute) {
         await versions();
         await flies();
+        await fights();
+        await waves();
     }
     await forget();
     await open();

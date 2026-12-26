@@ -1,11 +1,11 @@
 // Going on with a run after the page was closed or the menu was opened, with the setting `qualityOfLife`. The original forgets a run with its page.
 //
 // The game makes the clip of the room anew behind every door, so all that a run is made of lies in `_root` at that moment, as plain numbers,
-// texts and lists. These are written down just before the room is built and put back at the same place later. A fight that had begun begins again.
-// When it is over they are written down once more, and when Isaac has taken an item or broken a poop: the game keeps up to date what it needs to
-// build a room for the second time.
-import {seedOfRun, setSeed} from "./seed";
-import {openWays, reopenWays} from "./comforts";
+// texts and lists. These are written down just before the room is built and put back at the same place later. After that they are written down
+// whenever something has changed, even in a fight: the game keeps up to date what it needs to build a room for the second time. A fight begins
+// again then, with everything on the floor where it was. The original has the same case, when Isaac is teleported out of a fight.
+import {isFloor, MONSTERS, seedOfRun, setSeed} from "./seed";
+import {openWays, reopenWays, waveToBeat} from "./comforts";
 import {_root, ButtonNode, HIT, scripts} from "./flash/display";
 import type {Node} from "./flash/display";
 import type {Mat} from "./flash/geom";
@@ -69,7 +69,11 @@ function unpack(x: Packed): unknown {
 }
 
 /** `form` changes when older ones can not be read any more. */
-interface Saved { form: 1; seed: string; floors: number; ways: string[]; values: Record<string, Packed> }
+interface Saved {
+    form: 1; seed: string; floors: number; ways: string[]; values: Record<string, Packed>;
+    /** Isaac was in the middle of a challenge: which wave comes next, and whether it has already given the hearts that it begins with. */
+    challenge?: {stage: number; heartsDropped: boolean};
+}
 const FORM = 1, KEY = "run";
 
 /** The values are stored under the names of the original, those of the dictionary may still change. */
@@ -80,15 +84,43 @@ const variables = () => _root as unknown as Record<string, unknown>;
 let saved: Saved | undefined;
 /** The next room is the one of the saved run. */
 let resumes = false;
+/**
+ * What decided about the monsters of this room when Isaac came into it: whether he had been there before, what the game knew of its champions, and
+ * how many Eternal monsters it could afford. With the same values the same fight begins again.
+ */
+const OF_ROOM = ["visitedRooms", "savedEnemyVariants", "savedEnemyForms"], OF_RUN = "eternalBudget";
+let before: Record<string, unknown> = {};
 
-function writeDown(): void {
-    const list: Record<string, Packed> = {}, values = variables();
+/** Before the script of the room, or after it if that has laid out a new floor: nobody has been in any room there. */
+function remember(isNewFloor: boolean): void {
+    const values = variables();
+    before = {[OF_RUN]: values[OF_RUN]};
+    for (const name of OF_ROOM) {
+        const x = isNewFloor ? undefined : (values[name] as unknown[] | undefined)?.[_root.currentRoom];
+        before[name] = Array.isArray(x) ? x.slice() : x;
+    }
+}
+
+/**
+ * With `isFight` the room will be as unknown as it was when Isaac came in. What it has given stays: `roomsSetUp` tells the game not to give it
+ * again.
+ */
+function writeDown(isFight = false): void {
+    const list: Record<string, Packed> = {}, values = variables(), stage = isFight ? waveToBeat() : undefined;
     // without the undefined ones: some of them are clips that are not there yet, the pause menu for example
     for (const name of Object.keys(values)) if (belongs(name) && values[name] !== undefined) {
-        const p = pack(values[name]);
+        let x: unknown = values[name];
+        if (isFight && name in before) {
+            if (Array.isArray(x)) (x = x.slice() as unknown[])[_root.currentRoom] = before[name];
+            else x = before[name];
+        }
+        // the game says so as soon as the last wave is there
+        if (stage && name === "challengeDone") x = false;
+        const p = pack(x);
         if (p !== undefined) list[originalNames.get(name) ?? name] = p;
     }
     saved = {form: FORM, ...seedOfRun(), ways: openWays(), values: list};
+    if (stage) saved.challenge = {stage, heartsDropped: !!_root.room.challengeHeartsDropped};
     save(KEY, JSON.stringify(saved));
 }
 
@@ -127,31 +159,57 @@ let frame = 0;
 const CLEAR = 20;
 /** The game keeps that list only from the 11th frame of a room on. Before that every room counts as one with a monster, even an empty one. */
 const SETTLED = 10;
-/** There were monsters in this room, or something in `known` has changed, and the run was not written down since. */
-let unsaved = false;
+/** After a change the game gets so many frames of the movie to finish what it does, a coin that is taken for example, but not longer than that. */
+const QUIET = 8, LONGEST = 30;
+/** Where Isaac is, and since when. Nothing is written down between two rooms. */
+let place = "", ticks = 0;
+const placeNow = (): string => [_root.floorNumber, _root.currentRoom].join();
+/** The frame of the movie in which something has changed first and last since the run was written down. */
+let first = 0, last = 0, unsaved = false;
+/** There were monsters, or the run was written down as if there were. */
+let hasFight = false;
 /**
- * The items and trinkets that Isaac has, and how far the poops and fires of the room are broken: the flies around a poop do not count as monsters,
- * but they must not come back with it. `settled` is the frame of the room from which on a new item is in its place and the pedestal is empty.
+ * What Isaac has, what lies where on the floor and how far poops and fires are broken: the flies around a poop do not count as monsters, but they
+ * must not come back with it. `settled` is the frame of the room from which on a new item is in its place and the pedestal is empty.
  */
-let known: string | undefined, settled = 0;
+let known: string | undefined, knownItems = "", settled = 0;
+/** The challenge that has to go on as soon as its room is there: its item is taken, nothing else would bring the waves that are left. */
+let challenge: Saved["challenge"];
 
 function roomTicked(): void {
     const room = _root.room;
-    if (frame !== GAME || !room?.player) return;
-    const present = [_root.activeItem, _root.trinket, _root.secondTrinket, _root.itemCounts, _root.roomBlockFrames?.[_root.currentRoom]].join(" ");
+    if (frame !== GAME || !room?.player || place !== placeNow()) return;
+    ticks++;
+    if (challenge && room.challengeStage === 1) {
+        // the game does the same when Isaac takes the item, but always with the first wave
+        room.challengeStage = challenge.stage;
+        room.challengeHeartsDropped = challenge.heartsDropped;
+        challenge = undefined;
+    }
+    const {currentRoom: here} = _root;
+    const items = [_root.activeItem, _root.trinket, _root.secondTrinket, _root.itemCounts].join(" ");
+    const lying = _root.roomPickups?.[here]?.map(([kind, x, y]) => [kind, Math.round(x), Math.round(y)]);
+    const present = [
+        items, _root.playerHp, _root.playerMaxHp, _root.soulHearts, _root.hasEternalHeart, _root.coins, _root.bombs, _root.keys, _root.hasGoldenKey,
+        _root.itemCharge, _root.heldPillOrCard, _root.roomBlockFrames?.[here], lying, waveToBeat(),
+    ].join(" ");
     if (known !== undefined && known !== present) {
+        if (!unsaved) first = ticks;
+        last = ticks;
         unsaved = true;
-        settled = room.roomFrame + CLEAR;
+        if (knownItems !== items) settled = room.roomFrame + CLEAR;
     }
     known = present;
+    knownItems = items;
     if (!(room.roomFrame > Math.max(SETTLED, settled))) return;
-    if (room.lastEnemyCount > 0) unsaved = true;
-    // Between two waves of a challenge there is no monster either, but the doors stay closed. Its item is taken before the first one: with that
-    // written down nobody would have to fight for it.
-    const isOver = room.framesSinceClear > CLEAR && !(room.challengeStage > 1 && !_root.challengeDone);
-    if (!unsaved || !isOver || !(room.lastEnemyCount === 0) || !(room.player.hp > 0 || _root.soulHearts > 0)) return;
+    if (room.lastEnemyCount > 0) hasFight = true;
+    // between two waves of a challenge there is no monster either, but the doors stay closed
+    const isOver = room.lastEnemyCount === 0 && room.framesSinceClear > CLEAR && !waveToBeat();
+    const isDue = unsaved && (ticks - last >= QUIET || ticks - first >= LONGEST);
+    if (!isDue && !(isOver && hasFight) || !(room.player.hp > 0 || _root.soulHearts > 0)) return;
     unsaved = false;
-    writeDown();
+    hasFight = !isOver;
+    writeDown(!isOver);
 }
 
 /** Called after every frame of the movie. The endings can be seen from the menu too, there they end nothing. */
@@ -268,6 +326,28 @@ function continueButton(): void {
     });
 }
 
+/** The game decides about champions only when it builds a room for the first time, so for each monster it has to be the first time again. */
+function sameMonsters($: Room): void {
+    const {setUpRoom} = $;
+    $.setUpRoom = function () {
+        const {createThing} = $, {roomsSetUp, currentRoom: here} = _root;
+        $.createThing = function (...a) {
+            const wasSetUp = roomsSetUp[here];
+            if (a[6] > MONSTERS && !$.wasVisited) roomsSetUp[here] = false;
+            try {
+                return createThing.apply($, a);
+            } finally {
+                roomsSetUp[here] = wasSetUp;
+            }
+        };
+        try {
+            setUpRoom.call($);
+        } finally {
+            $.createThing = createThing;
+        }
+    };
+}
+
 /** The last one of the changes: the values have to be there before any other script of the room, and nothing may have changed them. */
 export function resumeRuns(): void {
     try {
@@ -281,12 +361,19 @@ export function resumeRuns(): void {
     scripts.clips.set(6765, {
         ...room,
         1($: Room) {
+            const isAgain = resumes;
+            challenge = resumes ? saved?.challenge : undefined;
             if (resumes && saved) putBack(saved);
             else if (settings.qualityOfLife) writeDown();
-            resumes = unsaved = false;
+            resumes = unsaved = hasFight = false;
             known = undefined;
             settled = 0;
+            const isNewFloor = isFloor();
+            if (!isNewFloor) remember(false);
             room[1]($);
+            if (isNewFloor) remember(true);
+            place = placeNow();
+            if (isAgain) sameMonsters($);
         },
     });
 }

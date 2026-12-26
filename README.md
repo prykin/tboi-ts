@@ -22,11 +22,14 @@ too. The first two switches below repair mistakes of the original, see [ORIGINAL
 seen or heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never
 had: the window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret
 room that was blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down
-to it; the seed of the run stands above the frames per second; and a run is saved in every door, after every fight as soon as the doors are
-open, and when Isaac has taken an item or broken a poop. The seed decides about the floors, the rooms and their items, not about the
-fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu has *Continue* in the place of
-*Start*: it leads back to the last room, a fight that was not over begins again. The run is forgotten when Isaac dies, with an ending, with
-*Delete Save* and when a challenge begins. Without the switches the game does what the SWF does.
+to it; the seed of the run stands above the frames per second; Isaac can walk while he holds up what he has found; each wave of a challenge
+room charges the active item like a cleared room, not only the last one; and a run is saved in every door and whenever something changes,
+in the middle of a fight too: hearts, coins, keys, bombs, items, charge, what lies on the floor and which poops are broken. The seed
+decides about the floors, the rooms and their items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long as
+there is a saved run, the main menu has *Continue* in the place of *Start*: it leads back to the last room. A fight that was not over
+begins again, but Isaac has what he had, and what lay on the floor lies in the same place. A challenge goes on with the wave that was not
+beaten yet. The run is forgotten when Isaac dies, with an ending, with *Delete Save* and when a challenge begins. Without the switches the
+game does what the SWF does.
 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
@@ -188,7 +191,9 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   items), `bot.doors(8)` walks through doors and checks the pace, that Isaac stays under the lintels and that the old room is there. These
   three look at each picture of a made up display and report figures whose parts do not stay together or that are not on the way between the
   last frames of the logic. `await bot.comforts()` tries what *Quality of life* changes in the rooms, without and with it. `await bot.leave()`
-  plays a bit, and `await bot.goOn()` goes on with that run after a reload and lets Isaac die.
+  plays a bit, and `await bot.goOn()` goes on with that run after a reload and lets Isaac die. `await bot.leaveFight("fight")`, `"boss"` or
+  `"challenge"` stops in the middle of a fight, `await bot.fightAgain()` goes on with it and wins. `await bot.waves(true)` counts the charges
+  for each wave of a challenge.
   `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
   `bot.walk()` measures how evenly Isaac walks.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.

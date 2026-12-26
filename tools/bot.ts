@@ -901,6 +901,126 @@ export async function leave(where: "treasure" | "item" | "fight" | "boss" | "poo
     return sight();
 }
 
+/** What belongs to Isaac in the middle of a fight, what lies on the floor and which monsters there are. */
+interface Fight { has: string; lying: number[][]; enemies: string }
+/** The Eternal Flies (96) belong to their poops, see flyPoops(). */
+const monsters = () => game().things.filter(t => isEnemy(t) && t!.kind !== 96) as Thing[];
+/** With what the game has decided by chance: the variant, and champions. */
+const look = (t: Thing) => [t.kind, t.variant || 0, t.isChampion ? "champion" : "", t.championType || ""].filter(x => x !== "").join(":");
+function inFight(enemies = monsters().map(look).sort().join()): Fight {
+    const r = root(), {player} = game();
+    const has = [player.hp, player.maxHp, r.soulHearts, r.hasEternalHeart, r.coins, r.bombs, r.keys, r.activeItem, r.itemCharge, r.heldPillOrCard];
+    return {
+        has: [...has, "items", ...r.itemCounts.map((n, i) => n ? `${i}:${n}` : "").filter(Boolean)].join(" "), enemies,
+        lying: r.roomPickups[r.currentRoom].map(([kind, x, y]) => [+kind.toFixed(4), Math.round(x), Math.round(y)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+    };
+}
+
+/** Goes to a floor with a challenge room. Only even floors can have the challenge with bosses, that one has two waves and the other one three. */
+async function challengeFloor(bosses: boolean): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+        await level(bosses ? 4 : 3);
+        if (root().challengeRoom > 0 && !!root().challengeRoomType === bosses) return;
+    }
+    const r = root();
+    throw new Error(`No challenge: ${[r._currentframe, r.floorNumber, r.challengeRoom, r.challengeRoomType, game()?.player?.hp, r.pauseMenu?._currentframe]}`);
+}
+
+/**
+ * Stops in the middle of a fight, for fightAgain(): Isaac has taken a coin and laid a bomb, a shot of Greed has hit him and knocked coins out of
+ * him, and one of the monsters is dead if there are more. In the challenge he has taken the item, `wave` is the one that he does not beat any
+ * more; with `isBetween` it is not there yet. Then the game is paused.
+ */
+export async function leaveFight(where: "fight" | "boss" | "challenge", wave = 1, isBetween = false): Promise<Fight> {
+    f().settings.qualityOfLife = true;
+    script(() => game().startNextFloor(true));
+    await challengeFloor(false);
+    const r = root(), {bossRoom, firstBossRoom, miniBossRoom, treasureRoom, challengeRoom} = r, special = [bossRoom, firstBossRoom, miniBossRoom, treasureRoom, challengeRoom];
+    Object.assign(r, {coins: 17, bombs: 5, keys: 2, soulHearts: 3});
+    const rooms = where === "boss" ? [bossRoom] : where === "challenge" ? [challengeRoom] : [...r.roomLayouts.keys()].filter(i => r.roomLayouts[i] && !special.includes(i));
+    const fights = () => monsters().length > 0;
+    do {
+        if (!rooms.length) throw new Error("There is no room with a fight");
+        enter(rooms.shift()!);
+        await arrive();
+        step(20);
+    } while (!fights() && where !== "challenge");
+    const {player} = game(), here = r.currentRoom;
+    if (where === "challenge") {
+        // an item, a chest or one with a lock
+        const prize = game().things.find(t => t?.kind === 5 && [5, 6, 10].includes(t.sprite._currentframe))!;
+        for (let i = 0; !(game().challengeStage === wave + (isBetween ? 1 : 2) && fights() !== isBetween); i++) {
+            if (i > 1500) throw new Error("The wave does not come");
+            if (game().challengeStage === 1) Object.assign(player, {positionX: prize.positionX, positionY: prize.positionY + 20});
+            if (game().challengeStage < wave + 2 && i % 5 === 0) for (const t of monsters()) t.isFinished = true;
+            game().invulnerableUntil = game().roomFrame + 100;
+            step();
+        }
+        step(isBetween ? 12 : 5);
+    }
+    const all = inFight().enemies;
+    script(() => game().createThing(player.positionX, player.positionY, 0, 0, 0, 0, 5.02));
+    step(isBetween ? 5 : 30);
+    script(() => {
+        r.bombs--;
+        game().spawnAtFreeSpot(200, 330, 0, 5.01);
+        game().spawnAtFreeSpot(420, 330, 0, 5.03);
+    });
+    // the rest of the monsters may do what they want, but Isaac stays as he is
+    game().invulnerableUntil = game().roomFrame + 1000;
+    const [one, other] = monsters();
+    if (other) one.isFinished = true;
+    // the next wave is there after 40 frames
+    step(isBetween ? 1 : 60);
+    // he may catch the coins again at once
+    for (let i = 0; i < 8 && !isBetween && !inFight().lying.some(([kind]) => Math.floor(kind) === 2); i++) {
+        game().invulnerableUntil = -100;
+        script(() => game().createThing(player.positionX, player.positionY, 0, 0, 0, 0, 9, 50));
+        step(20);
+    }
+    // when all monsters are dead the doors open, and the shots of Greed may push him out or kill him
+    if (r.currentRoom !== here || !(player.hp > 0 || r.soulHearts > 0)) return leaveFight(where, wave, isBetween);
+    if (fights() === isBetween) throw new Error(isBetween ? "The next wave is there" : "The fight is over");
+    // so does the player before the page is closed
+    await press(80, 3, 10);
+    if (game().isRunning) throw new Error("There is no pause");
+    f().control.shown();
+    return inFight(all);
+}
+
+/**
+ * Goes on with that fight from the menu, wins it and comes back into the room: how many monsters he has beaten, which waves of a challenge have
+ * come, and how many monsters are left then.
+ */
+export async function fightAgain(): Promise<{again: Fight; beaten: number; waves: string; left: number}> {
+    f().settings.qualityOfLife = true;
+    takeOver();
+    for (let i = 0; i < 40 && root()._currentframe !== 5; i++) await press(32, 2, 8);
+    step(60);
+    await press(32);
+    for (let i = 0; i < 600 && !(root()._currentframe === 2 && game()?.roomFrame >= 14); i++) {
+        step();
+        if (i % 10 === 0) await breathe();
+    }
+    if (!game()?.player) throw new Error(`The run does not go on: frame ${root()._currentframe}, words ${words()}, dark ${root().darkness}`);
+    const again = inFight();
+    const waves = new Set<number>();
+    let beaten = 0;
+    for (let i = 0; i < 1200 && (game().framesSinceClear < 30 || game().challengeStage > 1 && !root().challengeDone); i++) {
+        if (game().challengeStage > 2 && monsters().length) waves.add(game().challengeStage - 2);
+        for (const t of monsters()) {
+            t.isFinished = true;
+            beaten++;
+        }
+        step();
+    }
+    const here = root().currentRoom;
+    enter(35);
+    enter(here);
+    step(20);
+    return {again, beaten, waves: [...waves].join(), left: monsters().length};
+}
+
 /** The words of the menu that can be seen, CONTINUE and START. */
 const words = (): string => [100003, 7084].map(id => (root().mainMenu.menuPages as any).__.children.find((n: any) => n.id === id).visible).join();
 
@@ -951,9 +1071,39 @@ export async function goOn(): Promise<{words: string[]; seen: string; saved: num
     return {words: seen, seen: now, saved: kept, flies};
 }
 
+/** How often the active item gets a charge in the challenge room: before the first wave and after each of the two or three. */
+export async function waves(on: boolean, bosses = false): Promise<string> {
+    f().settings.qualityOfLife = on;
+    await challengeFloor(bosses);
+    const r = root(), charges = [0];
+    r.keys = 2;
+    enter(r.challengeRoom);
+    await arrive();
+    step(40);
+    const {player} = game(), prize = game().things.find(t => t?.kind === 5 && [5, 6, 10].includes(t.sprite._currentframe))!;
+    let wave = 0;
+    for (let i = 0; i < 1500 && !(r.challengeDone && game().framesSinceClear > 40); i++) {
+        if (game().challengeStage === 1) Object.assign(player, {positionX: prize.positionX, positionY: prize.positionY + 20});
+        game().invulnerableUntil = game().roomFrame + 100;
+        // the challenge may give another item, and an item that needs 12 rooms is never full here
+        r.activeItem = 1;
+        game().roomsToCharge[1] = 12;
+        r.itemCharge = 0.1;
+        step();
+        // an active item out of the chest is full at once
+        if (r.itemCharge > 0.15 && r.itemCharge < 1) charges[wave] += Math.round((r.itemCharge - 0.1) * 12);
+        const enemies = game().things.filter(isEnemy);
+        if (enemies.length && game().challengeStage - 2 > wave) charges[wave = game().challengeStage - 2] = 0;
+        if (i % 5 === 0) for (const t of enemies) t!.isFinished = true;
+    }
+    f().settings.qualityOfLife = false;
+    return charges.join();
+}
+
 /** What the setting `qualityOfLife` changes in the rooms, without and with it. The seed of the address counts only with it. */
-export async function comforts(): Promise<{ways: string[]; stains: string[]; floors: string[]}> {
+export async function comforts(): Promise<{ways: string[]; stains: string[]; floors: string[]; lifts: Record<string, number>[]}> {
     const {settings} = f(), before = settings.qualityOfLife, ways: string[] = [], stains: string[] = [], floors: string[] = [];
+    const lifts: Record<string, number>[] = [];
     const beside = (cell: number) => [cell - 1, cell + 1, cell - 10, cell + 10].find(c => {
         const {roomLayouts, bossRoom, firstBossRoom, miniBossRoom, challengeRoom} = root();
         return roomLayouts[c] > 0 && ![bossRoom, firstBossRoom, miniBossRoom, challengeRoom].includes(c);
@@ -995,6 +1145,26 @@ export async function comforts(): Promise<{ways: string[]; stains: string[]; flo
         stains.push(counts.map(n => n > 0 ? "yes" : "no").join());
         root().soulHearts = 0;
         game().player.hp = root().playerHp = 3;
+        // how far he walks to the right while he holds up a card, how long that takes, and whether he shoots meanwhile
+        enter(35);
+        step(40);
+        const {player} = game(), shots = () => game().things.filter(t => t?.kind === 2).length;
+        Object.assign(player, {positionX: 200, positionY: 330});
+        script(() => game().createThing(200, 330, 0, 0, 0, 0, 5.3));
+        for (let i = 0; i < 60 && player.sprite._currentframe !== 4; i++) step();
+        const from = player.positionX, lift = {frames: 0, way: 0, shots: 0};
+        key(68, true);
+        key(38, true);
+        while (player.sprite._currentframe === 4 && lift.frames < 60) {
+            step();
+            if (player.sprite._currentframe !== 4) break;
+            lift.frames++;
+            lift.shots = Math.max(lift.shots, shots());
+            if (lift.frames === 10) lift.way = Math.round(player.positionX - from);
+        }
+        key(68, false);
+        key(38, false);
+        lifts.push(lift);
         // two new runs, the clock is another one each time
         for (let i = 0; i < 2; i++) {
             script(() => game().startNextFloor(true));
@@ -1008,5 +1178,5 @@ export async function comforts(): Promise<{ways: string[]; stains: string[]; flo
         }
     }
     settings.qualityOfLife = before;
-    return {ways, stains, floors};
+    return {ways, stains, floors, lifts};
 }

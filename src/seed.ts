@@ -2,7 +2,7 @@
 // some by the clock before it lays out a floor. Here the floors, and the rooms when Isaac sees them for the first time, get their numbers from
 // the seed. Everything else, fights for example, stays as random as it was.
 import {_root, scripts} from "./flash/display";
-import type {Room} from "./game/types";
+import type {Room, Thing} from "./game/types";
 import {settings} from "./settings";
 
 /** Without I, O, 0 and 1, which look alike. */
@@ -36,6 +36,9 @@ function numbersOf(text: string): () => number {
     };
 }
 
+/** Things with a higher kind than this are monsters. */
+export const MONSTERS = 9;
+
 /** Everything random in `run` comes from the seed and the text. */
 function fromSeed(text: string, run: () => void): void {
     const {random} = Math;
@@ -48,7 +51,7 @@ function fromSeed(text: string, run: () => void): void {
 }
 
 /** The game is about to lay out a floor; then to begin a run. */
-const isFloor = (): boolean => !(_root.roomLayouts?.length > 1);
+export const isFloor = (): boolean => !(_root.roomLayouts?.length > 1);
 const isRun = (): boolean => isFloor() && (_root.isNewRun || _root.activeItem === undefined);
 
 /** The seed of the run that is about to begin is known already. */
@@ -95,8 +98,21 @@ export function seedRuns(): void {
             else room[1]($);
             const {setUpRoom} = $;
             $.setUpRoom = function () {
-                if (seed && !$.wasVisited) fromSeed(`room ${floors} ${_root.currentRoom}`, () => setUpRoom.call($));
-                else setUpRoom.call($);
+                if (!seed || $.wasVisited) return setUpRoom.call($);
+                // Each monster has its own numbers. For the second time the game asks for less of them before, and other champions would come.
+                const {createThing} = $, room = `${floors} ${_root.currentRoom}`;
+                let monsters = 0;
+                $.createThing = function (...a) {
+                    let thing!: Thing;
+                    if (a[6] > MONSTERS) fromSeed(`monster ${room} ${monsters++}`, () => thing = createThing.apply($, a));
+                    else thing = createThing.apply($, a);
+                    return thing;
+                };
+                try {
+                    fromSeed(`room ${room}`, () => setUpRoom.call($));
+                } finally {
+                    $.createThing = createThing;
+                }
             };
         },
     });
