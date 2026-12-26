@@ -5,7 +5,7 @@ import {getTimer} from "./flash/avm1";
 import {_root, scripts} from "./flash/display";
 import {missingGeometry} from "./flash/geometry";
 import {assets, findExport} from "./flash/library";
-import type {Root} from "./game/types";
+import type {Room, Root} from "./game/types";
 import {isMissing, loadAhead, loadEffects, loadFilm} from "./flash/sound";
 import {savedFloor} from "./resume";
 
@@ -15,9 +15,14 @@ const LOGOS = "film_logos.mp3", INTRO = "film_intro.mp3", SECONDS = 15;
 const MENU_PAGES = "menu", ROOMS = "rooms", REST = "rest";
 /** The frame of the movie with the game itself. */
 const GAME = 2;
-const MENU = "isaactitleloop.mp3", CREDITS = ["credits1", "m11"];
-/** The shop. With it comes everything that any floor may need. */
-const ANY_FLOOR = "m13-1.mp3";
+/** The menu, what is heard while it goes dark for a new game, and the credits. */
+const MENU = "isaactitleloop.mp3", BEGINS = "m1-2.mp3", CREDITS = ["credits1", "m11"];
+/** What the first floor may need already: the shop, the time after a boss, death, a secret room and a fight in a room that closes. */
+const SOON = ["m13", "m9", "m7", "m15", "m6"];
+/** The devil, the arcade, the library, the super secret room and a challenge with bosses: not on the first floor, or seldom. */
+const LATER = ["m14", "m12", "m30", "m28", "m27"];
+/** No version ever plays it. */
+const UNUSED = "m9-0.mp3";
 const FLOORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11];
 
 interface Floor { floor: number; other: boolean }
@@ -45,14 +50,18 @@ function present(): Floor[] {
     return saved ? [saved] : both(1);
 }
 
+/** The beginning of a music, and what follows it again and again. */
+const names = (x: string): string[] => /^m-b/.test(x) ? [`${x}0.mp3`, `${x}1.mp3`] : [`${x}-0.mp3`, `${x}-1.mp3`];
+
 /** The names of the sounds, what is needed first comes first. */
 export function musicOrder(): string[] {
-    const here = present(), at = FLOORS.indexOf(here[0].floor), after = [...FLOORS.slice(at + 1), ...FLOORS.slice(0, at + 1)].flatMap(both);
-    const names = (x: string) => /^m-b/.test(x) ? [`${x}0.mp3`, `${x}1.mp3`] : [`${x}-0.mp3`, `${x}-1.mp3`];
-    return [
-        MENU, ...here.map(themeOf).flatMap(names), ANY_FLOOR, ...here.map(bossOf).flatMap(names),
-        ...after.flatMap(f => [themeOf(f), bossOf(f)]).flatMap(names), ...CREDITS.flatMap(names),
-    ].filter(x => findExport(x) !== undefined);
+    const here = present(), at = FLOORS.indexOf(here[0].floor), musicOf = (f: Floor) => [themeOf(f), bossOf(f)];
+    const [next, ...others] = [...FLOORS.slice(at + 1), ...FLOORS.slice(0, at + 1)].map(both);
+    const [shop, ...soon] = SOON;
+    const all = [
+        ...here.map(themeOf), shop, ...here.map(bossOf), ...soon, ...next.flatMap(musicOf), ...LATER, ...others.flat().flatMap(musicOf), ...CREDITS,
+    ];
+    return [MENU, ...all.flatMap(names)].filter(x => x !== UNUSED && findExport(x) !== undefined);
 }
 
 /** Resolved when the first film can begin. */
@@ -66,15 +75,11 @@ const loadDrawings = (group: string): Promise<unknown> =>
 /** All drawings at once, for the bot: it does not wait for anything. */
 export const loadAllDrawings = (): Promise<unknown> => Promise.all([MENU_PAGES, ROOMS, REST].map(loadDrawings));
 
-/** The rest, one after the other. The order is made again each time: the player may have come to another floor in the meantime. */
-export async function loadRest(): Promise<void> {
-    await loadOpening();
-    await loadFilm(INTRO, SECONDS).catch(() => {});
-    // the game has to stop for a drawing that is not there, but not for a sound
-    for (const group of [MENU_PAGES, ROOMS, REST]) await loadDrawings(group);
-    await loadEffects();
-    const failed = new Set<string>();
-    for (let next; next = musicOrder().find(x => isMissing(x) && !failed.has(x));) {
+const failed = new Set<string>();
+
+/** Loads the first of them that is not there yet, the list is made again each time. */
+async function loadMusic(list: () => string[]): Promise<void> {
+    for (let next; next = list().find(x => isMissing(x) && !failed.has(x));) {
         try {
             await loadAhead(next);
         } catch (e) {
@@ -84,20 +89,50 @@ export async function loadRest(): Promise<void> {
     }
 }
 
+/** The rest, one after the other. The player may have come to another floor in the meantime. */
+export async function loadRest(): Promise<void> {
+    await loadOpening();
+    await loadFilm(INTRO, SECONDS).catch(() => {});
+    // the game has to stop for a drawing that is not there, but not for a sound; only what is heard on the way into the game is small and comes first
+    await loadDrawings(MENU_PAGES);
+    await loadMusic(() => [BEGINS]);
+    await loadDrawings(ROOMS);
+    await loadMusic(() => present().map(f => names(themeOf(f))[0]).filter(x => findExport(x) !== undefined));
+    await loadDrawings(REST);
+    await loadEffects();
+    await loadMusic(musicOrder);
+}
+
 /** `_root.fadeScreen(150)` starts a game: the screen is black when the darkness is 100, and at 160 the timeline goes on to the first room. */
 const START_GAME = 150, BLACK = 100, LAST = 140;
 /** The longest step of that fade as long as the rooms are not there, milliseconds. The game itself goes on by the whole time that has passed. */
 const LONGEST_STEP = 100;
 
+/** A game has been started, but its first room is not there yet. */
+let isOnTheWay = false;
+
 /** A room draws its floor and its walls into bitmaps when it is built. What is missing then would be missing for good, so it is not built earlier. */
 export function waitInTheDark(): void {
-    const root = scripts.clips.get(0)!;
+    const root = scripts.clips.get(0)!, room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($: Room) {
+            room[1].call($, $);
+            isOnTheWay = false;
+        },
+    });
     scripts.clips.set(0, {
         ...root,
         1($: Root) {
             root[1].call($, $);
-            const {fadeScreen} = $;
+            const {fadeScreen, updateSound} = $;
+            // In the original the way into the game is shorter than its music, here it may take longer. Then the menu, which is still there, began
+            // to play its own music from the start, and in the first frame of the game, without a room, it was that of the library or the arcade.
+            $.updateSound = function () {
+                if (!isOnTheWay || $.music || $.nextMusic) updateSound.call($);
+            };
             $.fadeScreen = function (amount?: number) {
+                if (amount === START_GAME) isOnTheWay = true;
                 const missing = amount === START_GAME || $.isStartingGame ? drawingsOf(ROOMS).filter(f => !f.data) : [];
                 if (missing.length) {
                     for (const f of missing) f.need();

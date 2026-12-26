@@ -119,14 +119,17 @@ shared object takes the progress from `serial.txt`.
   they are seen for the first time, the bitmaps of a room are not larger than the screen needs and take no memory while they are empty, and
   only short or recently played effects are kept decoded, music and films in parts of 1.3 seconds.
 - **Loading.** A version starts with the drawings of its films and of all letters. While these films run the rest arrives in the order of
-  `src/loading.ts`: the drawings of the menu, those of the rooms with everything that may be in them, those of the ways between the floors,
-  the pictures in front of a boss and the endings, then the effects (one file of 5.5 MB), the music of the menu, of the floor that a new
-  run or *Continue* begins with, the music that any floor may need (another file, 9.3 MB) and the rest from the present floor on. Drawings
-  are four groups of zipped files; those that came with the later versions are apart, the first release does not load them. Nothing is
-  shown without its drawings: whoever is faster than the line sees the last picture until they are there, and waits in the dark for the
-  first room, because it draws its floor only once. Nothing waits for sounds. What is playing goes first and stays 15 seconds ahead. Music
-  and films are cut between the frames of the MP3 and put together to the sample, so they sound the same as the whole file. The clock goes
-  on when a part comes too late, because the game waits for the end of its music by the time.
+  `src/loading.ts`: the drawings of the menu, the short music of the way into the game, the drawings of the rooms with everything that may
+  be in them, the first seconds of the floor that a new run or *Continue* begins with, the drawings of the ways between the floors, the
+  pictures in front of a boss and the endings, then the effects (5.1 MB) and the music. Each piece of music is a file of its own: first the
+  menu, the floor, its boss and what the first floor may need already (the shop, a secret room, death), then the next floor, after that the
+  devil, the arcade and the library, and the other floors last. Drawings are four groups of zipped files; those that came with the later
+  versions are apart, as their effects are, the first release does not load them. Nothing is shown without its drawings: whoever is faster
+  than the line sees the last picture until they are there, and waits in the dark for the first room, because it draws its floor only once.
+  Nothing waits for sounds. What is playing goes first and stays 15 seconds ahead. Music and films are cut between the frames of the MP3 and
+  put together to the sample, so they sound the same as the whole file. Music that is not there yet begins at its beginning when it comes,
+  up to five seconds late. After that, and when a later part is missing, the clock goes on, because the game waits for the end of its music
+  by the time. As long as the first room is not there, no music is chosen: the game would take the one of the menu again.
 - When the game cuts to black, the last picture goes dark in a shader and the new one comes up on an eased curve in the same time.
 - **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
   is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The *Eternal

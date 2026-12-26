@@ -57,7 +57,7 @@ const alone = new Map<string, Download>();
 const sounds = () => Object.values(assets.library.chars).filter((c): c is SoundDef => c.t === "sound");
 const address = (file: string) => `${base}sounds/${file}`;
 
-/** As much of a pack as this version needs, what only others have is at the end. */
+/** All sounds of a pack that this version has. */
 function packOf(name: string): Download {
     let d = packs.get(name);
     if (!d) packs.set(name, d = new Download(address(name), 0, Math.max(...sounds().map(s => s.pack === name ? s.at! + s.size : 0))));
@@ -114,20 +114,21 @@ function decode(s: Recording): Promise<AudioBuffer> {
 /** So many effects are decoded at the same time. Nothing else waits for them: a browser may take its time or never come to an end with one. */
 const DECODERS = 3;
 
-/** Loads the effects. The short ones are decoded as soon as they are there. */
+/** Loads the effects: those that all versions have, then the newer ones. The short ones are decoded as soon as they are there. */
 export async function loadEffects(): Promise<void> {
-    const list = sounds().filter(s => s.pack?.startsWith("effects")).sort((a, b) => a.at! - b.at!);
-    if (!list.length) return;
-    const pack = packOf(list[0].pack!), short = list.filter(s => s.samples / s.rate < SHORT_SECONDS), loading = pack.load();
-    const decodeShort = async () => {
-        for (let s; s = short.shift();) {
-            await pack.until(s.at! + s.size);
-            await decode(s).catch(e => console.error("Can not load sound", s.file, e));
-        }
-    };
-    // without the pack there is nothing to decode, that is reported below
-    for (let i = 0; i < DECODERS; i++) decodeShort().catch(() => {});
-    await loading.catch(e => console.error("Can not load the effects", e));
+    const list = sounds().filter(s => s.pack).sort((a, b) => a.at! - b.at!);
+    for (const name of [...new Set(list.map(s => s.pack!))].sort((a, b) => Number(/-new/.test(a)) - Number(/-new/.test(b)))) {
+        const pack = packOf(name), short = list.filter(s => s.pack === name && s.samples / s.rate < SHORT_SECONDS), loading = pack.load();
+        const decodeShort = async () => {
+            for (let s; s = short.shift();) {
+                await pack.until(s.at! + s.size);
+                await decode(s).catch(e => console.error("Can not load sound", s.file, e));
+            }
+        };
+        // without the pack there is nothing to decode, that is reported below
+        for (let i = 0; i < DECODERS; i++) decodeShort().catch(() => {});
+        await loading.catch(e => console.error("Can not load the effects", e));
+    }
 }
 
 const downloadOf = (name: string): Download | undefined => {
@@ -156,7 +157,9 @@ export async function loadFilm(file: string, seconds: number): Promise<void> {
 abstract class Voice {
     readonly gain = ctx!.createGain();
     ended = false;
-    protected readonly startedAt = now();
+    protected startedAt = now();
+    /** Its first part is not there yet, and it is one that begins late then. */
+    protected waits = false;
 
     /** `offset` and `length` in seconds. */
     protected constructor(protected readonly offset: number, protected readonly length: number, protected readonly loops: number, out: AudioNode) {
@@ -166,6 +169,7 @@ abstract class Voice {
     /** Seconds from the beginning of the sound. */
     get position(): number {
         if (this.ended) return this.length;
+        if (this.waits) return this.offset;
         const t = this.offset + now() - this.startedAt;
         return this.loops > 1 ? t % this.length : Math.min(this.length, t);
     }
@@ -233,6 +237,9 @@ const BEFORE = 4;
 /** Seconds that are decoded ahead, and those that are loaded before anything else. */
 const DECODED_AHEAD = 4, LOADED_AHEAD = 15;
 
+/** Music that is not there yet begins at its beginning when it comes. After this time its clock goes on in silence, milliseconds. */
+const LATEST_BEGINNING = 5000;
+
 /** Seconds from the wish to play a track until it is heard, always the same. That is enough to start one that is ready exactly at its beginning. */
 const DELAY = 0.03, MARGIN = 0.01;
 
@@ -257,20 +264,31 @@ function beginning(s: Recording): Promise<AudioBuffer> {
 
 /**
  * Music and films. They begin as soon as their first part is there, the others are loaded and decoded in the meantime. The clock goes on if one
- * comes too late: the game waits for the end of its music by the time, and a film has to fit its pictures.
+ * comes too late: the game waits for the end of its music by the time, and a film has to fit its pictures. Only music may begin later.
  */
 class Track extends Voice {
     private readonly sources = new Set<AudioBufferSourceNode>();
 
     /** `skip` in samples. */
-    constructor(private readonly s: Recording, skip: number, length: number, offset: number, out: AudioNode = master) {
+    constructor(private readonly s: Recording, skip: number, length: number, offset: number, out: AudioNode = master, isMusic = false) {
         super(offset, length, 1, out);
+        // without a sound device there is nothing to wait for
+        this.waits = isMusic && shift !== undefined;
         this.play(skip).catch(e => this.fail(s.file, e));
     }
 
     private async play(skip: number): Promise<void> {
         const s = this.s, c = ctx!, end = Math.min(s.size / s.frame! * FRAME, skip + Math.round(this.length * RATE));
         await running;
+        if (this.waits) {
+            const n = Math.floor((skip + this.offset * RATE) / FRAME / PART), {from, at} = sourceOf(s), wished = this.startedAt;
+            from.need(at + Math.min(s.size, (n + 1) * PART * s.frame!));
+            const first = n ? part(s, n) : beginning(s);
+            await Promise.race([first, new Promise(go => setTimeout(go, LATEST_BEGINNING))]);
+            this.waits = false;
+            // a track that is ready begins exactly when it was asked for
+            if (now() - wished > DELAY - MARGIN) this.startedAt = now();
+        }
         // The time of the first sample of the file, in samples. All parts begin at whole ones, that is why they fit together without a click.
         const zero = Math.round((this.startedAt - shift! - this.offset + DELAY) * RATE) - skip;
         const here = () => Math.ceil((c.currentTime + MARGIN) * RATE) - zero;
@@ -315,8 +333,8 @@ class Track extends Voice {
     }
 }
 
-function voice(s: SoundDef, offset: number, loops: number, out = master as AudioNode): Voice {
-    return s.frame ? new Track(s, s.seek, s.samples / s.rate, offset, out) : new Effect(s, offset, loops, out);
+function voice(s: SoundDef, offset: number, loops: number, out = master as AudioNode, isMusic = false): Voice {
+    return s.frame ? new Track(s, s.seek, s.samples / s.rate, offset, out, isMusic) : new Effect(s, offset, loops, out);
 }
 
 // ---------------------------------------------------------------- ActionScript
@@ -344,7 +362,7 @@ export class Sound {
 
     start(offset?: any, loops?: any): void {
         if (!ctx || !this.def) return;
-        const v = voice(this.def, Math.max(0, toNumber(offset) || 0), Math.max(1, toNumber(loops) || 1));
+        const v = voice(this.def, Math.max(0, toNumber(offset) || 0), Math.max(1, toNumber(loops) || 1), master, true);
         v.gain.gain.value = this.volume / 100;
         this.voices = this.voices.filter(x => !x.finished);
         this.voices.push(v);

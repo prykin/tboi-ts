@@ -870,14 +870,14 @@ async function loading() {
     const page = await context.newPage(), asked = [], bad = [];
     page.on("console", m => /^Can not/.test(m.text()) && bad.push(m.text().slice(0, 200)));
     page.on("request", r => /(sounds|meshes)\//.test(r.url()) && asked.push(r.url().split("/").pop().replace(/-\w{8}\.bin(\?\w+)?|\.mp3/, "") + (r.headers().range ? " " + r.headers().range : "")));
-    // the line breaks after the first million bytes of the effects, and this server knows no parts of the common music
+    // the line breaks after the first million bytes of the effects, and this server knows no parts of the films
     await page.addInitScript(() => {
         const fetch = window.fetch, start = AudioBufferSourceNode.prototype.start, decode = BaseAudioContext.prototype.decodeAudioData;
         let broken = false;
         window.fetch = async (url, options = {}) => {
-            if (/music-/.test(url)) return fetch(url, {...options, headers: {}});
+            if (/film_/.test(url)) return fetch(url, {...options, headers: {}});
             const r = await fetch(url, options);
-            if (!/effects-/.test(url) || broken) return r;
+            if (!/effects-(?!new)/.test(url) || broken) return r;
             broken = true;
             const all = new Uint8Array(await r.arrayBuffer());
             let n = 0;
@@ -899,8 +899,8 @@ async function loading() {
     });
     await page.goto("http://localhost:4173/?version=eternal&nowait");
     await page.waitForFunction(() => window.flash?.display._root?.playSound, undefined, {timeout: 60000});
-    const known = ["start", "start-new", "film_logos", "film_intro", "menu", "menu-new", "rooms", "rooms-new", "rest", "rest-new",
-        "effects", "effects bytes=1000000-5521660", "isaactitleloop", "m1-0", "m1-1", "m21-0", "m21-1", "music", "m-b0"];
+    const known = ["start", "start-new", "film_logos", "film_intro", "menu", "menu-new", "m1-2", "rooms", "rooms-new", "m1-0", "m21-0", "rest",
+        "rest-new", "effects", "effects bytes=1000000-5082976", "effects-new", "isaactitleloop", "m1-1", "m21-1", "m13-0", "m13-1", "m-b0"];
     for (let i = 0; i < 300 && !asked.includes("m-b0"); i++) await page.waitForTimeout(100);
     const order = asked.filter((x, i) => asked.indexOf(x) === i && !/^film_intro bytes/.test(x)).slice(0, known.length);
     check("drawings and sounds are loaded in their order, the rest after an interruption", order.join() === known.join() && !bad.length, {order, bad});
@@ -908,8 +908,9 @@ async function loading() {
     const {chars} = JSON.parse(String(gunzipSync(readFileSync("/app-assets/eternal/library.bin"))));
     const effects = Object.values(chars).filter(s => s.pack?.startsWith("effects") && s.samples / s.rate < 1);
     const sounds = await page.evaluate(async effects => {
-        const data = new Uint8Array(await (await fetch("assets/sounds/" + effects[0].pack)).arrayBuffer());
-        const same = (x, s) => x.length === s.size && x.every((b, i) => b === data[s.at + i]);
+        const packs = {};
+        for (const {pack} of effects) packs[pack] ??= new Uint8Array(await (await fetch("assets/sounds/" + pack)).arrayBuffer());
+        const same = (x, s) => x.length === s.size && x.every((b, i) => b === packs[s.pack][s.at + i]);
         // they are decoded beside the downloads, a slow browser needs longer for that than the line for the music
         const missing = () => effects.filter(s => !decoded.some(x => same(x, s))).map(s => s.file), before = missing().length, from = performance.now();
         while (missing().length && performance.now() - from < 60000) await new Promise(r => setTimeout(r, 500));
@@ -961,8 +962,19 @@ async function loading() {
 /** The movie stands still until the drawings of a frame are there: nobody sees a hole, and the first room is not built without them. */
 async function drawings() {
     const page = await context.newPage(), bad = [];
-    page.on("console", m => m.type() === "error" && bad.push(m.text().slice(0, 200)));
+    // Firefox complains about the downloads that the second page interrupts
+    page.on("console", m => m.type() === "error" && !/Navigated away/.test(m.text()) && bad.push(m.text().slice(0, 200)));
     page.on("pageerror", e => bad.push(String(e).slice(0, 200)));
+    // a run on another floor, to go on with
+    await page.goto("http://localhost:4173/?version=eternal&nowait&paused&qualityOfLife");
+    await page.waitForFunction(() => window.flash, undefined, {timeout: 60000});
+    await page.evaluate(async () => {
+        const bot = await import("/bot.js");
+        await bot.start(1);
+        await bot.level(5);
+        bot.step(60);
+        await bot.press(27, 3, 10);
+    });
     // each group arrives when the test says so
     await page.addInitScript(() => {
         const fetch = window.fetch, open = {};
@@ -973,7 +985,7 @@ async function drawings() {
             return fetch(url, options);
         };
     });
-    await page.goto("http://localhost:4173/?version=eternal&nowait");
+    await page.goto("http://localhost:4173/?version=eternal&nowait&qualityOfLife");
     await page.waitForFunction(() => window.flash?.display._root?._currentframe > 5, undefined, {timeout: 60000});
     const until = (f, arg) => page.waitForFunction(f, arg, {timeout: 20000}).then(() => true, () => false);
     const look = () => page.evaluate(() => ({at: flash.display._root._currentframe, frames: flash.stats.frames, says: document.querySelector("#message").textContent}));
@@ -996,10 +1008,22 @@ async function drawings() {
     const menu = await waits(), afterMenu = await goesOn("menu");
     check("the movie waits for the drawings of the menu", menu.every(x => x.at === 5 && /^Loading/.test(x.says)) && menu[0].frames === menu[1].frames && afterMenu, menu);
     for (let i = 0; i < 12 && !await page.evaluate(() => flash.display._root.isStartingGame); i++) await space();
+    await page.evaluate(() => {
+        window.music = ["isaactitleloop.mp3"];
+        setInterval(() => {
+            for (const x of flash.display._root.playingSounds) if (/^(m[-\d]|isaact)/.test(x?.soundName) && !music.includes(x.soundName)) music.push(x.soundName);
+        }, 20);
+    });
     await until(() => flash.display._root.darkness > 140);
+    // longer than the music of the way into the game
+    await until(() => !flash.display._root.music);
+    await page.waitForTimeout(1000);
     const dark = await waits(), darkness = await page.evaluate(() => flash.display._root.darkness), afterDark = await goesOn("rooms");
     const inRoom = await until(() => flash.display._root._currentframe === 2 && flash.display._root.room?.roomFrame > 5);
     check("the first room waits in the dark", dark.every(x => x.at === 5 && /^Loading/.test(x.says)) && darkness < 160 && afterDark && inRoom, {dark, darkness});
+    await until(() => music.length > 2);
+    const music = (await page.evaluate(() => music)).join();
+    check("then comes the music of the floor, not the one of the menu again", music === "isaactitleloop.mp3,m1-2.mp3,m3-0.mp3", music);
     await page.evaluate(() => flash.display.queueAction(flash.display.rootNode, $ => $.gotoAndStop("cuts")));
     const between = await waits(), afterBetween = await goesOn("rest");
     check("the way to the next floor waits too", between[0].at === 3 && between[0].frames === between[1].frames && afterBetween, between);

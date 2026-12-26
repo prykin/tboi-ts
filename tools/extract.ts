@@ -4,9 +4,8 @@
 //   public/assets/<version>/logo.svg       the title for the choice at the start
 //   public/assets/meshes/*.bin             triangulated vector shapes and glyphs, packed and zipped, by the time they are needed
 //   public/assets/images/*.png             bitmaps
-//   public/assets/sounds/*.mp3             the music of the floors, the menu and the films
-//   public/assets/sounds/effects-*.bin     all other sounds, one after the other
-//   public/assets/sounds/music-*.bin       the music that any floor may need
+//   public/assets/sounds/*.mp3             the music and the films
+//   public/assets/sounds/effects-*.bin     all other sounds, one after the other, those that not every version has in a file of their own
 //   public/assets/versions.json            what is there, how much has to be loaded for it and the files with its geometry
 // and extracted/<version>/actions.json (AVM1 bytecode) for tools/convert.ts.
 //
@@ -236,10 +235,8 @@ for (const [v, {chars, exports, sounds}] of movies) {
     for (const [file, data] of sounds) if (file.endsWith(".mp3")) offer(file, {data, from: v, def: undefined});
 }
 
-/** Special rooms, fights, the time after a boss and death. `m9-0` is not among them: no version ever plays it. */
-const ANY_FLOOR = /^m(6-|7-|9-1|12-|13-|14-|15-|27-|28-|30-)/;
-/** Floors and their bosses, the menu, the credits and the films: files of their own, loaded in the order of src/music.ts. */
-const ALONE = /^(m\d+-[01]|m-b[01]|isaactitleloop|credits1-[01]|film_\w+|stream_\d+)\.mp3$/;
+/** Music and films: files of their own, loaded in the order of src/loading.ts. */
+const ALONE = /^(m\d+-[012]|m-b[01]|isaactitleloop|credits1-[01]|film_\w+|stream_\d+)\.mp3$/;
 /** Music, and what takes longer than this, is played while the rest of it is still being loaded and decoded, seconds. */
 const LONG = 6;
 
@@ -248,17 +245,12 @@ const soon: string[] = [];
 for (const {chars} of movies.values()) for (const c of Object.values(chars)) {
     if (c.stream) for (const x of c.f.flat()) if (x.k === "s" && files.has(chars[x.s])) soon.push(files.get(chars[x.s])!);
 }
-const place = (file: string) => {
-    const n = soon.indexOf(file);
-    return n >= 0 ? n : soon.length + movies.size - recordings.get(file)!.versions;
-};
-const packs = {effects: [] as string[], music: [] as string[]};
-for (const file of recordings.keys()) if (ANY_FLOOR.test(file)) packs.music.push(file);
-else if (!ALONE.test(file)) packs.effects.push(file);
+const place = (file: string) => soon.includes(file) ? soon.indexOf(file) : soon.length;
+const packs = {effects: [] as string[], "effects-new": [] as string[]};
+for (const [file, {versions}] of recordings) if (!ALONE.test(file)) packs[versions === movies.size ? "effects" : "effects-new"].push(file);
 
 const places = new Map<string, Any>();
-for (const [name, list] of Object.entries(packs)) {
-    // what is not in every version comes last, so that the others can stop before it
+for (const [name, list] of Object.entries(packs)) if (list.length) {
     list.sort((a, b) => place(a) - place(b));
     const data = Buffer.concat(list.map(f => recordings.get(f)!.data)), pack = `${name}-${digest(data).slice(0, 8)}.bin`;
     writeFileSync(`${out}sounds/${pack}`, data);
@@ -272,7 +264,7 @@ for (const [name, list] of Object.entries(packs)) {
 for (const [file, {data, def}] of recordings) {
     if (!places.has(file)) writeFileSync(`${out}sounds/${file}`, data);
     // the only long one with 22 kHz has 34 KB, it does not need that
-    const isLong = !def || def.rate === 44100 && (def.samples / def.rate > LONG || ANY_FLOOR.test(file) || ALONE.test(file));
+    const isLong = !def || def.rate === 44100 && (def.samples / def.rate > LONG || ALONE.test(file));
     places.set(file, {file, size: data.length, ...places.get(file), ...isLong && {frame: frameLength(data)}});
 }
 for (const [def, file] of files) Object.assign(def, recordings.get(file)!.def, places.get(file));

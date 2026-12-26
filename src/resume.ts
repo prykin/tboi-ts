@@ -31,6 +31,8 @@ const MOVIE = [
     "runsWithoutShell", "updatePreloader", "withoutShell", "loadedPercent", "loadedBytes", "totalBytes", "movieUrl", "screenWidth", "wideScreen",
     "colorDepth", "macVersion", "windowsVersion", "isWindows", "lastResizeFrame", "resolutions", "soundsThisFrame", "soundCounter", "soundVolume",
     "musicVolume", "musicLoopStart", "musicLoopMargin", "musicIntro", "skipMusicIntro", "musicFadesOut", "nextMusic", "lastSoundName", "flyBuzz",
+    // clips, but the list of them may be empty and would look like a value of the run then
+    "playingSounds", "music", "jingle", "lightningSound",
     "isLibrarySound", "frameCount", "framesSinceSave", "saveNow", "unlockDelay", "darkness", "wasDark", "lastFadeTime", "coveredScene",
     "isStartingGame", "sizeKeyReleased", "muteKeyReleased", "qualityKeyReleased", "fullscreenKeyReleased", "debugText", "menubeen",
     // the same in every run
@@ -129,7 +131,11 @@ function putBack({seed, floors, ways, values: list}: Saved): void {
     const values = variables();
     // what the run did not know yet may be left from another one
     for (const name of Object.keys(values)) if (belongs(name) && pack(values[name]) !== undefined) values[name] = undefined;
-    for (const [old, x] of Object.entries(list)) values[scripts.variable(0, old)] = unpack(x);
+    for (const [old, x] of Object.entries(list)) {
+        const name = scripts.variable(0, old);
+        // an older version of the port may have written down more
+        if (belongs(name)) values[name] = unpack(x);
+    }
     setSeed(seed, floors);
     reopenWays(ways);
 }

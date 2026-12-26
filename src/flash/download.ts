@@ -137,7 +137,8 @@ export class Download {
             const part = value.subarray(skip, skip + this.size - this.have);
             skip = Math.max(0, skip - value.length);
             if (part.length) this.take(part);
-            // to the end, otherwise the browser does not keep the file for the next time; only a pack may have more than this version needs
+            // to the end, otherwise the browser does not keep the file for the next time; a server that knows no parts of files sends more than
+            // was asked for
             if (this.complete) return (await reader.read()).done ? undefined : void reader.cancel().catch(() => {});
         }
     }
