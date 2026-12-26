@@ -52,9 +52,10 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   of the logic, the latter only where the version moves him before it reads the keys (`movesBeforeKeys`). `src/loading.ts`: the order in which
   drawings and sounds are loaded, and the waiting for drawings that are not there; what is in which file is decided in `tools/extract.ts`. Whatever
   draws into a `BitmapData` needs its drawings before that. `src/fade.ts`: soft fade of the whole screen instead of the one of the game.
-  `src/slide.ts`: the way between the pages of the main menu, by the time of each picture. `src/changes.ts`: what the owner wants to be different
-  from the original, it wraps scripts of `src/game` and has to work in all versions. A wrapper calls the script with `.call($)`: some scripts use
-  `this`, without it the old room was missing behind the doors.
+  `src/muffle.ts`: the dull music in the pause; all music goes through the filters of `sound.ts`, which change nothing otherwise. `src/slide.ts`:
+  the way between the pages of the main menu, by the time of each picture. `src/changes.ts`: what the owner wants to be different from the original,
+  it wraps scripts of `src/game` and has to work in all versions. A wrapper calls the script with `.call($)`: some scripts use `this`, without it
+  the old room was missing behind the doors.
 
 ## Rules of the runtime
 

@@ -7,6 +7,8 @@ import {toNumber} from "./avm1";
 
 let ctx: AudioContext | undefined;
 let master: GainNode;
+/** All music goes through these filters, one after the other. As they stand they change nothing. */
+let music: BiquadFilterNode[];
 
 /** The sample rate of everything that is long, and of the output. */
 const RATE = 44100;
@@ -17,6 +19,13 @@ const RATE = 44100;
 const SHORT_SECONDS = 1, KEEP_BYTES = 16e6;
 /** An effect that is not there after this time does not come any more. Music and films are then where they would be without the delay. */
 const LATE_SECONDS = 0.5;
+/**
+ * Muffled music: from where on it is quieter, and by how many dB. The three for the high frequencies sound like a low-pass at 345 Hz. That one had to
+ * come down from above and took one pitch after the other, like a phaser. These stay where they are, and everything fades at the same time.
+ */
+const SHELVES = [["lowshelf", 80, -12], ["highshelf", 590, -18.7], ["highshelf", 1804, -20.3], ["highshelf", 7288, -31.6]] as const;
+/** Seconds of the way there and of the one back, and how many straight pieces each is made of. */
+const DULLS = 1, CLEARS = 1.5, PIECES = 30;
 const decoded = new Map<string, AudioBuffer>();
 const pending = new Map<string, Promise<AudioBuffer>>();
 
@@ -32,6 +41,8 @@ export function createAudio(): AudioContext {
     const c = ctx = new AudioContext({latencyHint: "interactive", sampleRate: RATE});
     master = c.createGain();
     master.connect(c.destination);
+    music = SHELVES.map(([type, frequency]) => new BiquadFilterNode(c, {type, frequency, gain: 0}));
+    music.forEach((filter, i) => filter.connect(music[i + 1] ?? master));
     running = new Promise(done => {
         const check = () => {
             if (c.state !== "running" || shift !== undefined) return;
@@ -42,6 +53,29 @@ export function createAudio(): AudioContext {
         check();
     });
     return c;
+}
+
+/** How dull the music is, from 0 to 1, on its way from one to the other since some time. */
+let way = {from: 0, to: 0, since: 0};
+function dullness(t: number): number {
+    const {from, to, since} = way, x = Math.min(1, Math.max(0, (t - since) / (to ? DULLS : CLEARS)));
+    // slow at both ends
+    return from + (to - from) * x * x * (3 - 2 * x);
+}
+
+/** Takes the high and the lowest frequencies out of the music or gives them back, both softly. Effects and films stay as they are. */
+export function muffleMusic(isMuffled: boolean): void {
+    if (!ctx) return;
+    const t = ctx.currentTime, piece = (isMuffled ? DULLS : CLEARS) / PIECES;
+    // the browsers do not agree on what a parameter says while it is on its way, that is why this is not asked from them
+    way = {from: dullness(t), to: Number(isMuffled), since: t};
+    music.forEach(({gain}, n) => {
+        const less = SHELVES[n][2];
+        gain.cancelScheduledValues(t);
+        gain.setValueAtTime(way.from * less, t);
+        for (let i = 1; i < PIECES; i++) gain.linearRampToValueAtTime(dullness(t + i * piece) * less, t + i * piece);
+        gain.linearRampToValueAtTime(way.to * less, t + PIECES * piece);
+    });
 }
 
 /** Time for the positions of sounds. The game waits for the end of music and effects, so it has to go on in silence too. */
@@ -334,7 +368,7 @@ class Track extends Voice {
 }
 
 function voice(s: SoundDef, offset: number, loops: number, out = master as AudioNode, isMusic = false): Voice {
-    return s.frame ? new Track(s, s.seek, s.samples / s.rate, offset, out, isMusic) : new Effect(s, offset, loops, out);
+    return s.frame ? new Track(s, s.seek, s.samples / s.rate, offset, isMusic ? music[0] : out, isMusic) : new Effect(s, offset, loops, out);
 }
 
 // ---------------------------------------------------------------- ActionScript

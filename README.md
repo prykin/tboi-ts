@@ -29,15 +29,16 @@ characters are shown; Ctrl or the right trigger, held for two and a half seconds
 Isaac, except the Tick; Shift and Ctrl place no bomb in the older versions, and the hint in the first room has only E; a new run there forgets
 on which floor the last door to the devil room was, as in the Eternal Edition; Dead Bird, blue flies and other familiars, tears and bombs that
 seek a monster, Monstro's Tooth and The High Priestess leave an Eternal Fly alone until its owner is dead, before that nothing can hurt it,
-and then it is as red as an attack fly in the Eternal Edition too; left of the game, if there is room beside it, stand Isaac's speed, tears
-per second, damage, range and luck and how likely the door to the devil and to the angel is after the boss, provided that he is not hurt in
-that fight, and what was added or taken stands beside a number in green or red while it runs to the new one; and a run is saved in every door,
-in the pause, when the page is closed or put aside and whenever something changes, in the middle of a fight too: hearts, coins, keys, bombs,
-items, charge, what lies on the floor and which poops are broken. The seed decides about the floors, the rooms and their items, not about the
-fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu has *Continue* in the place of
-*Start*: it leads back to the last room. A fight that was not over begins again, but Isaac has what he had, and what lay on the floor lies in
-the same place. A challenge goes on with the wave that was not beaten yet. The run is forgotten when Isaac dies, with an ending, with *Delete
-Save* and when a challenge begins. Without the switches the game does what the SWF does.
+and then it is as red as an attack fly in the Eternal Edition too; the music loses its high and its lowest frequencies as long as the menu of
+the pause is open; left of the game, if there is room beside it, stand Isaac's speed, tears per second, damage, range and luck and how likely
+the door to the devil and to the angel is after the boss, provided that he is not hurt in that fight, and what was added or taken stands
+beside a number in green or red while it runs to the new one; and a run is saved in every door, in the pause, when the page is closed or put
+aside and whenever something changes, in the middle of a fight too: hearts, coins, keys, bombs, items, charge, what lies on the floor and
+which poops are broken. The seed decides about the floors, the rooms and their items, not about the fights, and `&seed=ABCD2345` in the
+address asks for one. As long as there is a saved run, the main menu has *Continue* in the place of *Start*: it leads back to the last room. A
+fight that was not over begins again, but Isaac has what he had, and what lay on the floor lies in the same place. A challenge goes on with
+the wave that was not beaten yet. The run is forgotten when Isaac dies, with an ending, with *Delete Save* and when a challenge begins.
+Without the switches the game does what the SWF does.
 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.

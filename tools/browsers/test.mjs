@@ -1052,7 +1052,8 @@ async function loading() {
             flash.display._root.playSound("m19-1.mp3");
             await wait(4000);
             // the film goes on in the meantime: only what follows each other without a gap, from the beginning
-            const first = starts.find(x => x.a.length === 3 && Math.abs(x.a[1] - 3000 / rate) < 0.05), parts = [first];
+            const later = 4 * 1152; // where the later parts of the film begin in their buffers
+            const first = starts.find(({a}) => a.length === 3 && Math.abs(a[1] - 3000 / rate) < 0.05 && Math.round(a[1] * rate) !== later), parts = [first];
             for (const x of starts) if (Math.abs(x.a[0] - parts.at(-1).a[0] - parts.at(-1).a[2]) < 1e-6) parts.push(x);
             const length = parts.reduce((n, x) => n + Math.round(x.a[2] * rate), 0), offline = new OfflineAudioContext(1, length + rate, rate);
             for (const {a, buffer} of parts) {
@@ -1145,6 +1146,120 @@ async function drawings() {
     await forget();
 }
 
+/**
+ * The music in the pause, in real time: how much of its lowest, low and high frequencies gets through the filters, in dB, before the pause, in it,
+ * in its options and after it, with the setting and without it. An effect does not go through it.
+ */
+async function muffled(titles = ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) {
+    for (const title of titles) {
+        const page = await context.newPage(), until = (f, arg, timeout = 20000) => page.waitForFunction(f, arg, {timeout}).then(() => true, () => false);
+        page.on("pageerror", e => problems.push(String(e.stack ?? e).slice(0, 300)));
+        await page.addInitScript(() => {
+            const {connect} = AudioNode.prototype;
+            window.tracks = 0;
+            AudioNode.prototype.connect = function (to, ...a) {
+                const isFilter = to instanceof BiquadFilterNode;
+                if (this instanceof BiquadFilterNode && !isFilter) {
+                    window.ears = [0, 1].map(() => new AnalyserNode(this.context, {fftSize: 4096, smoothingTimeConstant: 0}));
+                    connect.call(this, ears[1]);
+                    // nothing is counted without a way to the speakers in some browsers
+                    for (const e of ears) connect.call(connect.call(e, new GainNode(this.context, {gain: 0})), this.context.destination);
+                } else if (isFilter && !(this instanceof BiquadFilterNode)) {
+                    tracks++;
+                    connect.call(this, ears[0]);
+                }
+                return connect.call(this, to, ...a);
+            };
+        });
+        await page.goto("http://localhost:4173/?");
+        await page.locator(".release", {has: page.getByAltText(title, {exact: true})}).click({timeout: 60000});
+        await until(() => window.flash?.display._root?.saveFile && flash.geometry.every(f => f.data), undefined, 60000);
+        await page.evaluate(async () => {
+            window.bot = await import("/bot.js");
+            await bot.start(7);
+            flash.control.paused = false;
+            // the energy of four bands before the filters and behind them at one moment
+            const read = e => {
+                const data = new Float32Array(2048);
+                e.getFloatFrequencyData(data);
+                return data;
+            };
+            const moment = async () => {
+                for (const hz = flash.audio.sampleRate / 4096;;) {
+                    await new Promise(go => setTimeout(go, 20));
+                    const [a, b, again] = [ears[0], ears[1], ears[0]].map(read), sums = [[0, 0], [0, 0], [0, 0], [0, 0]];
+                    // the sound went on between the two, they are not of the same moment
+                    if (a.some((x, j) => x !== again[j])) continue;
+                    [a, b].forEach((data, n) => data.forEach((x, j) => {
+                        const band = [[20, 50], [120, 250], [1000, 2000], [3000, 10000]].findIndex(([a, b]) => j * hz > a && j * hz < b);
+                        if (band >= 0 && x > -200) sums[band][n] += 10 ** (x / 10);
+                    }));
+                    return sums;
+                }
+            };
+            const loudness = ([a, b]) => a ? Math.round(100 * Math.log10(b / a)) / 10 : "silence";
+            // over a while
+            window.listen = async () => {
+                const sums = [[0, 0], [0, 0], [0, 0], [0, 0]];
+                for (let i = 0; i < 25; i++) (await moment()).forEach((x, band) => x.forEach((e, n) => sums[band][n] += e));
+                return sums.map(loudness);
+            };
+            // seconds from the time the menu has opened or closed until the high frequencies are as loud as that, and how loud the last two bands are then
+            window.reach = async (n, isThere) => {
+                while (flash.display._root.pauseMenu._currentframe !== n) await new Promise(go => setTimeout(go, 5));
+                const from = flash.audio.currentTime;
+                for (;;) {
+                    const [, , mid, db] = (await moment()).map(loudness), time = flash.audio.currentTime - from;
+                    if (time > 5 || typeof db === "number" && isThere(db)) return [Math.round(time * 100) / 100, mid, db];
+                }
+            };
+        });
+        const heard = {};
+        for (const on of [true, false]) {
+            await page.evaluate(on => flash.settings.qualityOfLife = on, on);
+            await until(() => /^m/.test(flash.display._root.music?.soundName) && flash.display._root.room?.roomFrame > 40);
+            const listen = async (name, page_) => {
+                await until(n => flash.display._root.pauseMenu._currentframe === n, page_, 4000);
+                await page.waitForTimeout(1800);
+                heard[`${name} ${on}`] = await page.evaluate(() => listen());
+            };
+            const go = to => page.evaluate(to => flash.display.queueAction(flash.display.rootNode, () => flash.display._root.pauseMenu.gotoAndStop(to)), to);
+            await listen("before", 1);
+            const dulls = on && page.evaluate(() => reach(2, db => db < -20));
+            await page.keyboard.press("KeyP", {delay: 200});
+            if (on) heard.dulls = await dulls;
+            await listen("pause", 2);
+            if (on) {
+                await go(5);
+                await listen("options", 5);
+                // out and in again, sooner than the filter is open
+                await go(1);
+                await page.waitForTimeout(200);
+                await go(2);
+                await listen("again", 2);
+                heard.effect = await page.evaluate(async () => {
+                    const before = tracks;
+                    flash.display._root.playSound("Choir_unlock.wav");
+                    await new Promise(go => setTimeout(go, 300));
+                    return tracks - before;
+                });
+            }
+            const clears = on && page.evaluate(() => reach(1, db => db > -3));
+            await page.keyboard.press("KeyP", {delay: 200});
+            if (on) heard.clears = await clears;
+            await listen("after", 1);
+        }
+        const isWhole = x => x.every(x => x === 0), isDull = ([bass, low, , high]) => bass < -8 && bass > -13 && low < 0 && low > -4 && high < -35;
+        const {effect, dulls, clears, ...bands} = heard;
+        // all of them fade at the same time, not the highest ones first
+        const [, , mid, high] = heard["pause true"], isTogether = Math.abs(dulls[1] / mid - dulls[2] / high) < 0.15;
+        check(`${title}: the pause muffles the music, with the setting only`, !effect && dulls[0] > 0.3 && dulls[0] < 1 && clears[0] > 0.8 && clears[0] < 2 && isTogether && Object.entries(bands).every(([when, x]) =>
+            (/^(pause|options|again) true$/.test(when) ? isDull : isWhole)(x)), heard);
+        await page.close();
+        await forget();
+    }
+}
+
 /** Without the saves of the tests before. The game writes them once more when its page is left, so that has to happen first. */
 async function forget() {
     await go("?");
@@ -1162,6 +1277,7 @@ try {
         await flies();
         await fights();
         await waves();
+        await muffled();
     }
     await forget();
     await open();
