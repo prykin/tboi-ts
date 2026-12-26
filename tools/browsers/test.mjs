@@ -402,7 +402,11 @@ async function windowAndSaves() {
         const d = flash.display._root.saveFile.data;
         return {wins: d.wins, deads: d.deads, unlocked: d.lock.filter(Boolean).length, cookies: document.cookie};
     });
+    // an earlier version of the port kept this file too, which the game only writes
+    await page.evaluate(() => localStorage.setItem("tboi:file:myFile.txt", "10"));
     await skip(110); // it writes serial.txt every 100 frames
+    const files = await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes(":file:")).join());
+    check("of the files beside the game only serial.txt is kept", files === "tboi:file:serial.txt", files);
     const before = await progress();
     await open();
     const after = await progress();

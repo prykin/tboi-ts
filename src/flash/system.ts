@@ -159,7 +159,10 @@ export const mdm = {
     FileSystem: {
         loadFile: (path: string): string => load(file(path)) ?? "",
         saveFile(path: string, text: any): void {
-            save(file(path), String(text));
+            const name = file(path);
+            // the game writes "10" into this one every three seconds and never reads it; one that is still there from before goes away
+            if (name === "file:myFile.txt") remove(name);
+            else save(name, String(text));
         },
         deleteFile(path: string): void {
             remove(file(path));
