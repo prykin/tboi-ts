@@ -132,10 +132,15 @@ const isChance = (stat: string): boolean => stat === "devil" || stat === "angel"
 const EVERY = 5;
 /** The largest size of the letters in pixels, the smallest one that can be read, and how many times that size the panel is wide. */
 const LARGE = 18, SMALL = 9, WIDTH = 6;
+/** The picture of the game begins with a black edge of its own, this part of its width. */
+const EDGE = 0.01;
 
 let panel: HTMLElement | undefined, frames = 0, shown = "", icons: Record<Stat, string> | undefined;
 
-/** Called after each frame of the movie. The panel stands left of the game and only if there is room for it, it never covers the picture. */
+/**
+ * Called after each frame of the movie. The panel stands in the middle of the black field left of the game and only if there is room for it, it never
+ * covers the picture.
+ */
 export function statsTicked(canvas: HTMLCanvasElement): void {
     if (frames++ % EVERY) return;
     const $ = _root.room, size = Math.min(LARGE, canvas.offsetLeft / WIDTH);
@@ -151,6 +156,7 @@ export function statsTicked(canvas: HTMLCanvasElement): void {
     }
     panel ??= document.querySelector<HTMLElement>("#stats")!;
     panel.style.fontSize = `${size}px`;
+    panel.style.width = `${canvas.offsetLeft + canvas.offsetWidth * EDGE}px`;
     if (text === shown) return;
     shown = text;
     panel.innerHTML = text;

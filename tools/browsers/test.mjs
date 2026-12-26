@@ -126,15 +126,18 @@ const panelShown = () => page.evaluate(() => {
         bot.step(10);
         texts.push(panel.innerText.trim().split(/\s+/).join(" "));
     }
-    const {left, right, top, bottom} = panel.getBoundingClientRect(), game = document.querySelector("#stage").getBoundingClientRect();
-    const icons = panel.querySelectorAll("svg path").length;
+    const {top, bottom} = panel.getBoundingClientRect(), game = document.querySelector("#stage").getBoundingClientRect();
+    const icons = panel.querySelectorAll("svg path").length, {left} = panel.querySelector("svg").getBoundingClientRect();
+    const {right} = panel.querySelector("span").getBoundingClientRect();
     settings.qualityOfLife = before;
     Object.defineProperty(window, "innerWidth", width);
     flash.render();
     bot.step(10);
     return {texts, icons, left, right, game: game.left, middle: (top + bottom - game.top - game.bottom) / 2};
 });
-const isBeside = ({texts: [without, narrow, text], icons, left, right, game, middle}, id) => !without && !narrow && left > 0 && right < game && Math.abs(middle) < 2 &&
+const isBeside = ({texts: [without, narrow, text], icons, left, right, game, middle}, id) => !without && !narrow && left > 5 && right < game && Math.abs(middle) < 2 &&
+    // in the middle of the field, which goes on for some pixels in the picture of the game
+    Math.abs(left + right - game) < 15 &&
     icons === (id === "original" ? 6 : 7) && /^\d\.\d\d \d+\.\d\d \d+\.\d\d \d+\.\d\d -?\d+( [\d.]+%){1,2}$/.test(text);
 
 /** What bot.pockets() finds: with the setting everything lies around Isaac, without it Ctrl places bombs in the older versions and nothing else. */
