@@ -273,6 +273,12 @@ async function menuKeys(title) {
     check(`${title}: the menus work with keys, the characters with the gamepad too`, !wrong.length, wrong);
 }
 
+/** Its drawing goes back and forth with every frame in the first release, with the setting it does not. */
+async function fistula(title, id) {
+    const changes = await page.evaluate(() => bot.trembles());
+    check(`${title}: Fistula trembles in the first release only, not with the setting`, changes.join() === (id === "original" ? "10,10,10,0,0,0" : "0,0,0,0,0,0"), changes);
+}
+
 /** The older versions have their own saves and other rooms, monsters and items. */
 async function versions() {
     for (const [id, title] of [["original", "The Binding of Isaac"], ["wotl", "Wrath of the Lamb"]]) {
@@ -294,6 +300,7 @@ async function versions() {
         check(`${title}: the comforts work and only with the setting`, isEased(eased), eased);
         const flies = await page.evaluate(() => bot.flies());
         check(`${title}: nobody hunts an Eternal Fly that circles around its owner`, areFliesLeftAlone(flies, id), flies);
+        await fistula(title, id);
         await numbersBeside(title, id);
         const errors = await page.evaluate(() => bot.errors.slice(0, 3)), jerk = await page.evaluate(() => window.jerk);
         await page.waitForTimeout(1500);
@@ -890,6 +897,7 @@ async function walks() {
     check("the comforts work and only with the setting", isEased(eased), eased);
     const flies = await page.evaluate(() => bot.flies());
     check("nobody hunts an Eternal Fly that circles around its owner", areFliesLeftAlone(flies, "eternal"), flies);
+    await fistula("Eternal Edition", "eternal");
     await numbersBeside("Eternal Edition", "eternal");
     const things = await page.evaluate(() => bot.things());
     check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);

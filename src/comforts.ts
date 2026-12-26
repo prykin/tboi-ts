@@ -287,6 +287,21 @@ function eternalFlies(): void {
     });
 }
 
+/** Fistula, large, medium and small. */
+const FISTULA = [4215, 4220, 4225];
+
+/**
+ * In the first release each of them is two drawings that differ in their place only, 5 pixels, the small one 3.5, and nothing stops the clip: Fistula
+ * and all its pieces tremble with every frame. The later versions have Teratoma in the place of the second drawing and stop at the first one, so
+ * they do not tremble there. With the setting they do not in the first release either.
+ */
+function fistulaKeepsStill(): void {
+    for (const id of FISTULA) {
+        const clip = scripts.clips.get(id);
+        if (!clip?.[1]) scripts.clips.set(id, {...clip, 1: $ => settings.qualityOfLife && $.stop()});
+    }
+}
+
 /** The keys on the floor of the first room, the row of them, and how far E moves to the left: to where the Eternal Edition has it. */
 const HINT = 6313, isKeys = (y: number): boolean => y > 2400 && y < 2830, TO_THE_MIDDLE = 605;
 /** Shift and Ctrl. */
@@ -319,4 +334,5 @@ export function addComforts(): void {
     newRunForgetsDevil();
     firstShopIsOpen();
     eternalFlies();
+    fistulaKeepsStill();
 }

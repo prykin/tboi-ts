@@ -1284,6 +1284,37 @@ export async function changes(): Promise<{found: string[]; lost: string[]; both:
     return {found, lost, both, floors: {changed, comes, dark}};
 }
 
+/** How often Fistula, its medium and its small pieces show another drawing in ten frames, without the setting and then with it. */
+export async function trembles(): Promise<number[]> {
+    const {settings} = f(), before = settings.qualityOfLife, changes: number[] = [];
+    await level(1);
+    for (const on of [false, true]) for (const kind of [71, 72, 73]) {
+        settings.qualityOfLife = on;
+        for (const b of game().things) if (b && b !== game().player && b.kind > 1) b.isFinished = true;
+        step(4);
+        let boss: Thing | undefined;
+        script(() => boss = game().createThing(320, 240, 0, 0, 0, 0, kind));
+        // first it takes shape
+        step(40);
+        const drawing = () => {
+            let n: any = boss!.sprite.__;
+            while (n.children?.length) n = n.children.filter((c: any) => c.visible).at(-1);
+            // the object stays the same when the timeline gives it another shape
+            return n.def;
+        };
+        let last = drawing(), n = 0;
+        for (let i = 0; i < 10; i++) {
+            step();
+            if (drawing() !== last) n++;
+            last = drawing();
+        }
+        changes.push(n);
+        boss!.isFinished = true;
+    }
+    settings.qualityOfLife = before;
+    return changes;
+}
+
 /**
  * Who goes after an Eternal Fly while it circles around its owner, without the setting and with it, and after whom else: familiars, tears and bombs
  * by what they are, and those that Monstro's Tooth and The High Priestess fall on. Then the owner dies: the health of the fly, whether it looks like an
