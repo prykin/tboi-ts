@@ -107,8 +107,10 @@ async function choice() {
     await page.evaluate(() => localStorage.clear());
 }
 
-/** Blown walls of secret rooms, the stains at half a heart and the seed: as in the original without the setting, `eased` is from bot.comforts(). */
-const isEased = ({ways, stains, floors: [a, b, c, d], lifts: [held, free]}) =>
+/** Blown walls of secret rooms, the stains at half a heart, the first shop and the seed: as in the original without the setting, `eased` is from bot.comforts(). */
+const isEased = ({ways, stains, floors: [a, b, c, d], shops, lifts: [held, free]}) =>
+    // the shop of the first floor, also of a double one, needs no key and takes none, the one of the third floor does
+    shops.join(" | ") === "out 0,in 0,out 0,in 0,out 0,in 0 | in 0,in 1,in 0,in 1,out 0,in 0" &&
     // Isaac walks while he holds something up, for as long as the original lets him do that, but he does not shoot
     held.way === 0 && free.way > 20 && free.frames === held.frames && free.frames > 15 && !held.shots && !free.shots &&
     ways.join(" ") === "10,17,10 10,17,17" && stains.join(" ") === "yes,yes,yes yes,no,yes" && a !== b && c === d && c !== a;

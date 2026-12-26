@@ -206,6 +206,22 @@ function newRunForgetsDevil(): void {
     });
 }
 
+/**
+ * The shop of the first floor needs no key, like the treasure room there: the original always locks it. Basement XL is the first floor too. The
+ * game asks for the same variable after a door was unlocked, so no key is taken either.
+ */
+function firstShopIsOpen(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($: Room) {
+            room[1].call($, $);
+            const {floorNumber, isDoubleFloor} = _root;
+            if (settings.qualityOfLife && (floorNumber === 1 || floorNumber === 2 && isDoubleFloor)) _root.shopUnlocked = true;
+        },
+    });
+}
+
 /** The keys on the floor of the first room, the row of them, and how far E moves to the left: to where the Eternal Edition has it. */
 const HINT = 6313, isKeys = (y: number): boolean => y > 2400 && y < 2830, TO_THE_MIDDLE = 605;
 /** Shift and Ctrl. */
@@ -236,4 +252,5 @@ export function addComforts(): void {
     wavesCharge();
     onlyLastHalfHeart();
     newRunForgetsDevil();
+    firstShopIsOpen();
 }

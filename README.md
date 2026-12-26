@@ -23,7 +23,8 @@ seen or heard, *Fix the questionable ones too* those that change how the game pl
 had: the window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret
 room that was blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down
 to it; the seed of the run stands above the frames per second; Isaac can walk while he holds up what he has found; each wave of a challenge
-room charges the active item like a cleared room, not only the last one; the options say *Sound: on* instead of *Mute: off*; the note beside
+room charges the active item like a cleared room, not only the last one; the shop of the first floor is open without a key; the options say
+*Sound: on* instead of *Mute: off*; the note beside
 the collection says *Locked* for what was not found yet, and the last item is gone from it when the characters are shown; Ctrl or the right
 trigger, held for two and a half seconds, throws the trinkets and the card or pill on the floor around Isaac, except the Tick; Shift and Ctrl
 place no bomb in the older versions, and the hint in the first room has only E; a new run there forgets on which floor the last door to the

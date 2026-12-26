@@ -1146,9 +1146,26 @@ export async function menuComforts(): Promise<{sound: string; note: string[]; bo
     return {sound: `${isSound} ${frames}`, note, bombs: bombs.join(), coins: run && JSON.parse(localStorage[run]).values.coins};
 }
 
+/** Isaac comes into the room `from` without its monsters and walks against the door to `room`: whether he gets there. */
+function walkInto(room: number, from: number): boolean {
+    enter(from);
+    for (const thing of game().things) if (thing?.kind > 9) thing.isFinished = true;
+    step(60);
+    const {player, doors} = game(), {_x, _y} = doors.find(d => d.targetRoom === room)!;
+    const isVertical = Math.abs(_x - 320) < 100, side = Math.sign(isVertical ? _y - 280 : _x - 320);
+    const [positionX, positionY] = isVertical ? [320, _y - side * 60] : [_x - side * 60, 280];
+    const code = isVertical ? (side < 0 ? 87 : 83) : side < 0 ? 65 : 68;
+    Object.assign(player, {positionX, positionY, velocityX: 0, velocityY: 0});
+    key(code, true);
+    for (let i = 0; i < 40 && root().currentRoom === from; i++) step();
+    key(code, false);
+    step(30);
+    return root().currentRoom === room;
+}
+
 /** What the setting `qualityOfLife` changes in the rooms, without and with it. The seed of the address counts only with it. */
-export async function comforts(): Promise<{ways: string[]; stains: string[]; floors: string[]; lifts: Record<string, number>[]}> {
-    const {settings} = f(), before = settings.qualityOfLife, ways: string[] = [], stains: string[] = [], floors: string[] = [];
+export async function comforts(): Promise<Record<"ways" | "stains" | "floors" | "shops", string[]> & {lifts: Record<string, number>[]}> {
+    const {settings} = f(), before = settings.qualityOfLife, ways: string[] = [], stains: string[] = [], floors: string[] = [], shops: string[] = [];
     const lifts: Record<string, number>[] = [];
     const beside = (cell: number) => [cell - 1, cell + 1, cell - 10, cell + 10].find(c => {
         const {roomLayouts, bossRoom, firstBossRoom, miniBossRoom, challengeRoom} = root();
@@ -1222,9 +1239,21 @@ export async function comforts(): Promise<{ways: string[]; stains: string[]; flo
             const items = game().things.map(t => t?.item).filter(n => n > 0);
             floors.push([bossNumber, ...roomLayouts.map((r, c) => r ? `${c}:${r}` : "").filter(Boolean), "item", ...items].join(" "));
         }
+        // into the shop without and with a key, and how many are left: on the first floor, on the same as if it was a double one, on the third
+        const visits: string[] = [];
+        for (const floor of [1, 2, 3]) {
+            if (floor !== 2) do await level(floor); while (!beside(root().shopRoom));
+            const {shopRoom, isDoubleFloor} = root();
+            for (const keys of [0, 1]) {
+                Object.assign(root(), {floorNumber: floor, isDoubleFloor: floor === 2, shopUnlocked: false, hasGoldenKey: false, keys});
+                visits.push(`${walkInto(shopRoom, beside(shopRoom)!) ? "in" : "out"} ${root().keys}`);
+            }
+            root().isDoubleFloor = isDoubleFloor;
+        }
+        shops.push(visits.join());
     }
     settings.qualityOfLife = before;
-    return {ways, stains, floors, lifts};
+    return {ways, stains, floors, shops, lifts};
 }
 
 /**
