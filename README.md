@@ -31,7 +31,7 @@ fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
 
-`npm run build` makes a static version in `dist`: 90 MB, 10 of them are loaded before a version starts. Drawings and sounds follow while
+`npm run build` makes a static version in `dist`: 102 MB, 10 of them are loaded before a version starts. Drawings and sounds follow while
 the game runs, another 43 to 66 MB; a server that knows ranges only has to send the rest after an interruption. It should compress JSON,
 `library.json` is more than half of what a start needs. Any web server can deliver it, also from a subfolder, but over HTTPS, because
 browsers may keep the gamepad from other pages. Everything in `dist/assets` may be cached for long, the names or addresses of the files
@@ -114,14 +114,14 @@ shared object takes the progress from `serial.txt`.
   they are seen for the first time, the bitmaps of a room are not larger than the screen needs and take no memory while they are empty, and
   only short or recently played effects are kept decoded, music and films in parts of 1.3 seconds.
 - **Loading.** A version starts with the drawings of its films and of all letters. While these films run the rest arrives in the order of
-  `src/loading.ts`: the drawings of the menu, those of the rooms with everything that may be in them, the effects (one file of 5.5 MB), the
-  music of the menu, of the floor that a new run or *Continue* begins with, the drawings of the ways between the floors, the pictures in
-  front of a boss and the endings, the music that any floor may need (another file, 9.3 MB) and the rest from the present floor on.
-  Drawings are four groups of zipped files; those that came with the later versions are apart, the first release does not load them.
-  Nothing is shown without its drawings: whoever is faster than the line sees the last picture until they are there, and waits in the dark
-  for the first room, because it draws its floor only once. Nothing waits for sounds. What is playing goes first and stays 15 seconds
-  ahead. Music and films are cut between the frames of the MP3 and put together to the sample, so they sound the same as the whole file.
-  The clock goes on when a part comes too late, because the game waits for the end of its music by the time.
+  `src/loading.ts`: the drawings of the menu, those of the rooms with everything that may be in them, those of the ways between the floors,
+  the pictures in front of a boss and the endings, then the effects (one file of 5.5 MB), the music of the menu, of the floor that a new
+  run or *Continue* begins with, the music that any floor may need (another file, 9.3 MB) and the rest from the present floor on. Drawings
+  are four groups of zipped files; those that came with the later versions are apart, the first release does not load them. Nothing is
+  shown without its drawings: whoever is faster than the line sees the last picture until they are there, and waits in the dark for the
+  first room, because it draws its floor only once. Nothing waits for sounds. What is playing goes first and stays 15 seconds ahead. Music
+  and films are cut between the frames of the MP3 and put together to the sample, so they sound the same as the whole file. The clock goes
+  on when a part comes too late, because the game waits for the end of its music by the time.
 - When the game cuts to black, the last picture goes dark in a shader and the new one comes up on an eased curve in the same time.
 - **Input.** Key events are queued when they happen, so the logic sees even a press that is shorter than its frame. A frame with new input
   is taken up to one frame ahead of its time and the next one stays where it was, so the average speed does not change. The *Eternal

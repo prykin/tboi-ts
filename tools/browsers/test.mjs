@@ -829,20 +829,23 @@ async function loading() {
     });
     await page.goto("http://localhost:4173/?version=eternal&nowait");
     await page.waitForFunction(() => window.flash?.display._root?.playSound, undefined, {timeout: 60000});
-    const known = ["start", "start-new", "film_logos", "film_intro", "menu", "menu-new", "rooms", "rooms-new", "effects", "effects bytes=1000000-5521660",
-        "isaactitleloop", "m1-0", "m1-1", "m21-0", "m21-1", "rest", "rest-new", "music", "m-b0"];
+    const known = ["start", "start-new", "film_logos", "film_intro", "menu", "menu-new", "rooms", "rooms-new", "rest", "rest-new",
+        "effects", "effects bytes=1000000-5521660", "isaactitleloop", "m1-0", "m1-1", "m21-0", "m21-1", "music", "m-b0"];
     for (let i = 0; i < 300 && !asked.includes("m-b0"); i++) await page.waitForTimeout(100);
     const order = asked.filter((x, i) => asked.indexOf(x) === i && !/^film_intro bytes/.test(x)).slice(0, known.length);
     check("drawings and sounds are loaded in their order, the rest after an interruption", order.join() === known.join() && !bad.length, {order, bad});
 
     const {chars} = JSON.parse(readFileSync("/app-assets/eternal/library.json", "utf8"));
     const effects = Object.values(chars).filter(s => s.pack?.startsWith("effects") && s.samples / s.rate < 1);
-    const wrong = await page.evaluate(async effects => {
+    const sounds = await page.evaluate(async effects => {
         const data = new Uint8Array(await (await fetch("assets/sounds/" + effects[0].pack)).arrayBuffer());
         const same = (x, s) => x.length === s.size && x.every((b, i) => b === data[s.at + i]);
-        return effects.filter(s => !decoded.some(x => same(x, s))).map(s => s.file);
+        // they are decoded beside the downloads, a slow browser needs longer for that than the line for the music
+        const missing = () => effects.filter(s => !decoded.some(x => same(x, s))).map(s => s.file), before = missing().length, from = performance.now();
+        while (missing().length && performance.now() - from < 60000) await new Promise(r => setTimeout(r, 500));
+        return {wrong: missing(), before, seconds: Math.round((performance.now() - from) / 100) / 10};
     }, effects);
-    check("all short sounds are what they should be", !wrong.length, {of: effects.length, wrong});
+    check("all short sounds are what they should be", !sounds.wrong.length, {of: effects.length, ...sounds});
 
     // the names have the first signs of the checksum of what is in the files
     await page.waitForFunction(() => flash.geometry.every(f => f.data), undefined, {timeout: 60000});
@@ -865,6 +868,8 @@ async function loading() {
             flash.display._root.playSound("m19-1.mp3");
             await wait(4000);
             // the film goes on in the meantime: only what follows each other without a gap, from the beginning
+            // the browser never comes to an end with one of them, nobody may wait for that
+            if (decoded.length === 9) return new Promise(() => {});
             const first = starts.find(x => x.a.length === 3 && Math.abs(x.a[1] - 3000 / rate) < 0.05), parts = [first];
             for (const x of starts) if (Math.abs(x.a[0] - parts.at(-1).a[0] - parts.at(-1).a[2]) < 1e-6) parts.push(x);
             const length = parts.reduce((n, x) => n + Math.round(x.a[2] * rate), 0), offline = new OfflineAudioContext(1, length + rate, rate);

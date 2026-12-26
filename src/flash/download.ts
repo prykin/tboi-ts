@@ -2,6 +2,8 @@
 
 /** Milliseconds until the next attempt, twice as many each time. */
 const PAUSE = 500, LONGEST_PAUSE = 15000;
+/** A line that says nothing for so long is taken for a dead one, milliseconds. Not every browser notices that on its own. */
+const SILENCE = 12000;
 
 /** Somebody waits for these, all others make room for them. */
 const urgent = new Set<Download>();
@@ -109,8 +111,19 @@ export class Download {
     }
 
     private async receive(signal: AbortSignal): Promise<void> {
-        const from = this.start + this.have;
-        const r = await fetch(this.url, {signal, headers: from ? {Range: `bytes=${from}-${this.start + this.size - 1}`} : {}});
+        const from = this.start + this.have, attempt = new AbortController(), stop = () => attempt.abort();
+        signal.addEventListener("abort", stop);
+        const answered = async <T>(x: Promise<T>): Promise<T> => {
+            const silence = setTimeout(stop, SILENCE);
+            try {
+                return await x;
+            } finally {
+                clearTimeout(silence);
+            }
+        };
+        const r = await answered(fetch(this.url, {
+            signal: attempt.signal, headers: from ? {Range: `bytes=${from}-${this.start + this.size - 1}`} : {},
+        }));
         // the dev server answers with the page itself if there is no such file
         const missing = r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429;
         if (missing || r.headers.get("content-type")?.includes("html")) throw new Missing(`${this.url}: HTTP ${r.status}`);
@@ -119,7 +132,7 @@ export class Download {
         // not every server knows parts of files, then it begins from the start
         for (let skip = r.status === 206 ? 0 : from; ;) {
             while (!signal.aborted && !this.itsTurn()) await new Promise<void>(go => waiting.push(go));
-            const {done, value} = await reader.read();
+            const {done, value} = await answered(reader.read());
             if (done || signal.aborted) return;
             const part = value.subarray(skip, skip + this.size - this.have);
             skip = Math.max(0, skip - value.length);

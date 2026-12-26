@@ -70,23 +70,18 @@ export const loadAllDrawings = (): Promise<unknown> => Promise.all([MENU_PAGES, 
 export async function loadRest(): Promise<void> {
     await loadOpening();
     await loadFilm(INTRO, SECONDS).catch(() => {});
-    await loadDrawings(MENU_PAGES);
-    await loadDrawings(ROOMS);
+    // the game has to stop for a drawing that is not there, but not for a sound
+    for (const group of [MENU_PAGES, ROOMS, REST]) await loadDrawings(group);
     await loadEffects();
     const failed = new Set<string>();
-    const loadMusic = async (names: () => string[]) => {
-        for (let next; next = names().find(x => isMissing(x) && !failed.has(x));) {
-            try {
-                await loadAhead(next);
-            } catch (e) {
-                failed.add(next);
-                console.error("Can not load sound", next, e);
-            }
+    for (let next; next = musicOrder().find(x => isMissing(x) && !failed.has(x));) {
+        try {
+            await loadAhead(next);
+        } catch (e) {
+            failed.add(next);
+            console.error("Can not load sound", next, e);
         }
-    };
-    await loadMusic(() => musicOrder().slice(0, musicOrder().indexOf(ANY_FLOOR)));
-    await loadDrawings(REST);
-    await loadMusic(musicOrder);
+    }
 }
 
 /** `_root.fadeScreen(150)` starts a game: the screen is black when the darkness is 100, and at 160 the timeline goes on to the first room. */

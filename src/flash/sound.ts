@@ -111,21 +111,23 @@ function decode(s: Recording): Promise<AudioBuffer> {
     return p;
 }
 
-/** Loads the effects and decodes the short ones as soon as they are there. */
+/** So many effects are decoded at the same time. Nothing else waits for them: a browser may take its time or never come to an end with one. */
+const DECODERS = 3;
+
+/** Loads the effects. The short ones are decoded as soon as they are there. */
 export async function loadEffects(): Promise<void> {
     const list = sounds().filter(s => s.pack?.startsWith("effects")).sort((a, b) => a.at! - b.at!);
     if (!list.length) return;
-    const pack = packOf(list[0].pack!), loading = pack.load();
-    try {
-        for (const s of list) {
+    const pack = packOf(list[0].pack!), short = list.filter(s => s.samples / s.rate < SHORT_SECONDS), loading = pack.load();
+    const decodeShort = async () => {
+        for (let s; s = short.shift();) {
             await pack.until(s.at! + s.size);
-            if (s.samples / s.rate < SHORT_SECONDS) await decode(s).catch(e => console.error("Can not load sound", s.file, e));
+            await decode(s).catch(e => console.error("Can not load sound", s.file, e));
         }
-        await loading;
-    } catch (e) {
-        console.error("Can not load the effects", e);
-        await loading.catch(() => {});
-    }
+    };
+    // without the pack there is nothing to decode, that is reported below
+    for (let i = 0; i < DECODERS; i++) decodeShort().catch(() => {});
+    await loading.catch(e => console.error("Can not load the effects", e));
 }
 
 const downloadOf = (name: string): Download | undefined => {
