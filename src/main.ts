@@ -20,6 +20,7 @@ import {seedShown, useSeed} from "./seed";
 import {settings} from "./settings";
 import {slide} from "./slide";
 import {choose} from "./start";
+import {statsOf, statsTicked} from "./stats";
 import {unlockTicked} from "./unlock";
 import {releases} from "./versions";
 
@@ -85,7 +86,7 @@ async function main(): Promise<void> {
     message.textContent = "";
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {
-            display, stats, control, audio, clock, renderer, settings, useSeed, geometry: assets.geometry, step: () => step(canvas), render: (k?: number) => render(canvas, k),
+            display, stats, control, audio, clock, renderer, settings, useSeed, statsOf, geometry: assets.geometry, step: () => step(canvas), render: (k?: number) => render(canvas, k),
             advance: (now: number) => advance(canvas, now),
         },
     });
@@ -101,6 +102,7 @@ async function main(): Promise<void> {
         menuTicked();
         unlockTicked();
         resumeTicked();
+        statsTicked(canvas);
     };
     control.shown = (now = performance.now()) => {
         slide(now);

@@ -1146,6 +1146,81 @@ export async function menuComforts(): Promise<{sound: string; note: string[]; bo
     return {sound: `${isSound} ${frames}`, note, bombs: bombs.join(), coins: run && JSON.parse(localStorage[run]).values.coins};
 }
 
+/** Everything a script could read there, without looking behind the properties that are calculated. */
+const plain = (clip: any): string => Object.entries(Object.getOwnPropertyDescriptors(clip)).filter(([, d]) => d.value !== undefined).map(([k, {value}]) =>
+    `${k}=${typeof value === "object" && value ? Array.isArray(value) ? `[${value.length}]` : "{}" : typeof value === "function" ? "f" : String(value)}`).join();
+
+/**
+ * Whether the numbers beside the game are true: Isaac shoots with several items, the tears that fly and the pause between them are compared with
+ * what was promised, then the chance for the door to the devil or the angel with the one the script asks for. Gives what is `wrong`.
+ */
+export async function numbers(): Promise<{wrong: string[]; seen: string[]; doors: string[]}> {
+    const statsOf: () => any = () => f().statsOf(game()), wrong: string[] = [], seen: string[] = [], doors: string[] = [];
+    const {settings} = f(), before = settings.qualityOfLife, near = (a: number, b: number, by: number) => Math.abs(a - b) <= by;
+    settings.qualityOfLife = true;
+    await level(1);
+    const {isHardMode} = root();
+    // nothing, then: the tears come faster, three at once, more damage, one large tear, one eye, homing, shorter and further, and in the hard mode
+    for (const items of [[], [1], [2], [4, 12], [169], [154], [182], [6], [31, 71], [7, 79, 80], [90, 110], [1, 4, 12, 79]]) {
+        root().itemCounts.fill(0);
+        if (items.length > 3) root().isHardMode = true;
+        root().hadDeadCat = 0;
+        enter(35);
+        for (const n of items) root().itemCounts[n] = game().itemCounts[n] = 1;
+        step(30);
+        const all = plain(game()) + plain(root()), promised = statsOf();
+        if (plain(game()) + plain(root()) !== all) wrong.push(`${items}: something is left of the try`);
+        const known = new Set(game().things), tears: {at: number; damage: number}[] = [], ranges: number[] = [];
+        key(38, true);
+        for (let i = 0; i < 160; i++) {
+            step();
+            for (const t of game().things) if (t && !known.has(t)) {
+                known.add(t);
+                if (t.kind !== 2 || t.babyKind) continue;
+                tears.push({at: i, damage: t.damage});
+                ranges.push(root().tearRange);
+            }
+        }
+        key(38, false);
+        root().isHardMode = isHardMode;
+        const at = [...new Set(tears.map(t => t.at))], n = Math.floor((at.length - 1) / 2) * 2, rate = 30 * n / (at[n] - at[0]);
+        const volleys = tears.filter(t => t.at < at[n]), damage = volleys.reduce((sum, t) => sum + t.damage, 0) / volleys.length;
+        const text = `${items}: ${[promised.speed, promised.rate, promised.damage, promised.range].map(x => x?.toFixed(2)).join(" ")}`;
+        seen.push(text);
+        if (!near(rate, promised.rate, 0.01) || !near(damage, promised.damage, 0.01) || ranges.some(r => !near(r, promised.range, 0.51)))
+            wrong.push(`${text}, but ${rate.toFixed(2)} ${damage.toFixed(2)} ${Math.min(...ranges)} to ${Math.max(...ranges)}`);
+    }
+    root().itemCounts.fill(0);
+    // unhurt on this floor, the floor of the last door, pentagrams, the item in the hand, a dead beggar
+    for (const [unhurt, last, pentagrams, active, beggar] of [
+        [true, undefined, 0, 0, false], [false, undefined, 0, 0, false], [false, undefined, 1, 0, false], [false, 2, 2, 34, false],
+        [true, 3, 0, 0, false], [false, undefined, 0, 78, true], [false, 1, 0, 0, true],
+    ] as const) {
+        do await level(4); while (root().isDoubleFloor);
+        const {bossRoom, visitedRooms, roomsSetUp} = root();
+        Object.assign(root(), {devilRoomState: unhurt, lastDevilFloor: last, activeItem: active, beggarKilled: beggar, floorNumber: 4});
+        root().itemCounts[51] = game().itemCounts[51] = pentagrams;
+        const promised = statsOf(), sum = promised.devil + (promised.angel ?? 0), {random} = Math;
+        visitedRooms[bossRoom] = roomsSetUp[bossRoom] = true;
+        let asked: number | undefined;
+        Math.random = () => {
+            const {current, tmp1} = game() ?? {};
+            if (current?.isDevilDoor && root().currentRoom === bossRoom) asked ??= tmp1;
+            return random();
+        };
+        enter(bossRoom);
+        for (const t of game().things) if (t?.kind > 9) t.isFinished = true;
+        step(60);
+        Math.random = random;
+        const {devil, angel = 0} = statsOf(), isThere = Object.values(game().doors).some(d => d.isDevilDoor && d._currentframe !== 12);
+        doors.push(`${promised.devil.toFixed(3)} ${promised.angel?.toFixed(3)} then ${devil} ${angel}`);
+        if (!near(sum, Math.min(1, asked ?? -1), 0.001) || devil + angel !== Number(isThere) || !!angel !== (isThere && root().hasAngelRoom === true))
+            wrong.push(`${doors.at(-1)}, but ${asked} and the door is ${isThere ? "" : "not "}there`);
+    }
+    settings.qualityOfLife = before;
+    return {wrong, seen, doors};
+}
+
 /** Isaac comes into the room `from` without its monsters and walks against the door to `room`: whether he gets there. */
 function walkInto(room: number, from: number): boolean {
     enter(from);
@@ -1211,7 +1286,7 @@ export async function comforts(): Promise<Record<"ways" | "stains" | "floors" | 
         // how far he walks to the right while he holds up a card, how long that takes, and whether he shoots meanwhile
         enter(35);
         step(40);
-        const {player} = game(), shots = () => game().things.filter(t => t?.kind === 2).length;
+        const {player} = game(), shots = () => game().things.filter(t => t?.kind === 2 && !t.isKnife).length;
         Object.assign(player, {positionX: 200, positionY: 330});
         script(() => game().createThing(200, 330, 0, 0, 0, 0, 5.3));
         for (let i = 0; i < 60 && player.sprite._currentframe !== 4; i++) step();

@@ -13,7 +13,8 @@ export const settings = {
     questionableFixes: false,
     /**
      * Comforts that the original never had and that are no repairs: the window about something new does not stop the game (unlock.ts),
-     * comforts.ts has those in the rooms, seed.ts the seed of the run, resume.ts goes on with a run after the page was closed.
+     * comforts.ts has those in the rooms, seed.ts the seed of the run, stats.ts the numbers beside the game, resume.ts goes on with a run
+     * after the page was closed.
      */
     qualityOfLife: false,
 };

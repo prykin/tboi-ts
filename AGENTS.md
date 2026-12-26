@@ -45,7 +45,9 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   things twice; `OF_ROOM` and `sameMonsters()` bring the same monsters with their champions, and a challenge has to be started again with the wave
   of `waveToBeat()`: `_root.challengeDone` is true as soon as the last wave is there, not when it is beaten. Something new that Isaac can have
   belongs into that comparison; a new variable of the game that is no part of a run (progress, options, loading, sound) belongs into its lists.
-  CONTINUE in the menu is put together from letters of other words. `src/lead.ts`: lets Isaac walk through the doors and shows him one frame ahead
+  CONTINUE in the menu is put together from letters of other words. `src/stats.ts`: the numbers left of the game. The game knows damage and
+  range only after a tear was shot, so its own `createThing()` makes one that is not in the room, and nothing of it may stay; the icons are drawings
+  of the menus as SVG. After a change run `bot.numbers()`. `src/lead.ts`: lets Isaac walk through the doors and shows him one frame ahead
   of the logic, the latter only where the version moves him before it reads the keys (`movesBeforeKeys`). `src/loading.ts`: the order in which
   drawings and sounds are loaded, and the waiting for drawings that are not there; what is in which file is decided in `tools/extract.ts`. Whatever
   draws into a `BitmapData` needs its drawings before that. `src/fade.ts`: soft fade of the whole screen instead of the one of the game.

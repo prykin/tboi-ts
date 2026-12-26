@@ -115,6 +115,28 @@ const isEased = ({ways, stains, floors: [a, b, c, d], shops, lifts: [held, free]
     held.way === 0 && free.way > 20 && free.frames === held.frames && free.frames > 15 && !held.shots && !free.shots &&
     ways.join(" ") === "10,17,10 10,17,17" && stains.join(" ") === "yes,yes,yes yes,no,yes" && a !== b && c === d && c !== a;
 
+/** The panel with the numbers of Isaac: without the setting, with it on a page that is as narrow as the game, and on one twice as wide as high. */
+const panelShown = () => page.evaluate(() => {
+    const texts = [], {settings} = flash, before = settings.qualityOfLife, panel = document.querySelector("#stats"), high = innerHeight;
+    const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+    for (const [on, wide] of [[false, high * 2], [true, high * 4 / 3], [true, high * 2]]) {
+        settings.qualityOfLife = on;
+        window.innerWidth = wide;
+        flash.render();
+        bot.step(10);
+        texts.push(panel.innerText.trim().split(/\s+/).join(" "));
+    }
+    const {left, right, top, bottom} = panel.getBoundingClientRect(), game = document.querySelector("#stage").getBoundingClientRect();
+    const icons = panel.querySelectorAll("svg path").length;
+    settings.qualityOfLife = before;
+    Object.defineProperty(window, "innerWidth", width);
+    flash.render();
+    bot.step(10);
+    return {texts, icons, left, right, game: game.left, middle: (top + bottom - game.top - game.bottom) / 2};
+});
+const isBeside = ({texts: [without, narrow, text], icons, left, right, game, middle}, id) => !without && !narrow && left > 0 && right < game && Math.abs(middle) < 2 &&
+    icons === (id === "original" ? 6 : 7) && /^\d\.\d\d \d+\.\d\d \d+\.\d\d \d+\.\d\d -?\d+( [\d.]+%){1,2}$/.test(text);
+
 /** What bot.pockets() finds: with the setting everything lies around Isaac, without it Ctrl places bombs in the older versions and nothing else. */
 const arePocketsRight = (id, on, p) => {
     const full = id === "original" ? "-,-,12" : "30,41,12", older = id !== "eternal";
@@ -240,6 +262,9 @@ async function versions() {
             return bot.comforts();
         });
         check(`${title}: the comforts work and only with the setting`, isEased(eased), eased);
+        const numbers = await page.evaluate(() => bot.numbers()), panel = await panelShown();
+        check(`${title}: the numbers beside the game are true`, !numbers.wrong.length && numbers.seen.length > 10, numbers);
+        check(`${title}: they stand left of the game`, isBeside(panel, id), panel);
         const errors = await page.evaluate(() => bot.errors.slice(0, 3)), jerk = await page.evaluate(() => window.jerk);
         await page.waitForTimeout(1500);
         check(`${title}: Isaac walks smoothly`, jerk > 0 && jerk < 4, jerk);
@@ -871,10 +896,11 @@ async function fights(titles = ["The Binding of Isaac", "Wrath of the Lamb", "Et
             window.bot = await import("/bot.js");
             return bot.fightAgain();
         });
-        const lies = (isBetween || left.lying.some(([kind]) => Math.floor(kind) === 2)) && left.lying.length === again.lying.length && left.lying.every(([kind, x, y], i) => {
-            const [k, x2, y2] = again.lying[i];
+        const there = [...again.lying];
+        const lies = (isBetween || left.lying.some(([kind]) => Math.floor(kind) === 2)) && left.lying.length === there.length && left.lying.every(([kind, x, y]) => {
             // the monsters and other things push it a little as soon as the room is there
-            return kind === k && Math.hypot(x - x2, y - y2) < 15;
+            const i = there.findIndex(([k, x2, y2]) => kind === k && Math.hypot(x - x2, y - y2) < 15);
+            return i >= 0 && there.splice(i, 1);
         });
         // the challenge has its monsters a moment later, from the wave on that was not beaten
         const begins = beaten > 0 && (wave ? !again.enemies && waves === "1,2,3".slice(wave * 2 - 2) : left.enemies === again.enemies);
