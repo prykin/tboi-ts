@@ -1,6 +1,6 @@
 // Turns extracted/<version>/tboi.xml (FFDec) into runtime assets:
-//   public/assets/<version>/library.json   characters, timelines, fonts, exports
-//   public/assets/<version>/meshes.json    the drawings: scales, paints and places in the files with the geometry
+//   public/assets/<version>/library.bin    characters, timelines, fonts, exports: zipped JSON
+//   public/assets/<version>/meshes.bin     the drawings: scales, paints and places in the files with the geometry, zipped JSON too
 //   public/assets/<version>/logo.svg       the title for the choice at the start
 //   public/assets/meshes/*.bin             triangulated vector shapes and glyphs, packed and zipped, by the time they are needed
 //   public/assets/images/*.png             bitmaps
@@ -172,14 +172,17 @@ for (const [name, {parts, size}] of packed) if (size) {
     zipped.set(name, {file, group: name.replace("-new", ""), size: zip.length, bytes: size});
     log(`${file}: ${size} bytes, zipped ${zip.length}`);
 }
+/** Not called .gz: some servers would tell the browser to unzip that itself. */
+const writeZipped = (file: string, x: unknown): void => writeFileSync(out + file, gzipSync(JSON.stringify(x), {level: 9}));
+
 /** The files of each version, a mesh has the number of its file in there. */
 const geometry = new Map<Version, string[]>();
 for (const [v, movie] of movies) {
     const drawings = [...contents.get(movie)!], needed = new Set(drawings.map(([, content]) => fileOf(content)));
     const names = [...zipped.keys()].filter(n => needed.has(n));
     geometry.set(v, names);
-    writeFileSync(`${out}${v}/meshes.json`, JSON.stringify(Object.fromEntries(drawings.map(([key, content]) =>
-        [key, {...index.get(content), g: names.indexOf(fileOf(content))}]))));
+    writeZipped(`${v}/meshes.bin`, Object.fromEntries(drawings.map(([key, content]) =>
+        [key, {...index.get(content), g: names.indexOf(fileOf(content))}])));
 }
 
 // ---------------------------------------------------------------- bitmaps
@@ -280,10 +283,10 @@ for (const v of movies.keys()) log(`${[...recordings.values()].filter(r => r.fro
 
 const releases: Record<string, Any> = {};
 for (const [v, {stage, chars, exports, root: timeline}] of movies) {
-    writeFileSync(`${out}${v}/library.json`, JSON.stringify({stage, chars, exports, root: timeline}));
+    writeZipped(`${v}/library.bin`, {stage, chars, exports, root: timeline});
     writeFileSync(`${out}${v}/logo.svg`, logo(movies.get(v)!));
     const files = geometry.get(v)!.map(name => zipped.get(name)!), first = files.filter(f => f.group === GROUPS[0]).map(f => f.file);
-    releases[v] = {bytes: [`${v}/library.json`, `${v}/meshes.json`, ...first].reduce((sum, f) => sum + statSync(out + f).size, 0), geometry: files};
+    releases[v] = {bytes: [`${v}/library.bin`, `${v}/meshes.bin`, ...first].reduce((sum, f) => sum + statSync(out + f).size, 0), geometry: files};
 }
 writeFileSync(out + "versions.json", JSON.stringify(releases));
 log(`done: ${nv} vertices, ${ni / 3} triangles`);

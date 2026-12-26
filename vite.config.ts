@@ -21,7 +21,7 @@ const loopGuard: Plugin = {
 
 /** Changes with the resources, so that a browser that keeps them for long does not mix old ones with new code. */
 const hash = createHash("sha256");
-const files = ["versions.json", ...["original", "wotl", "eternal"].flatMap(v => [`${v}/library.json`, `${v}/meshes.json`, `${v}/logo.svg`])];
+const files = ["versions.json", ...["original", "wotl", "eternal"].flatMap(v => [`${v}/library.bin`, `${v}/meshes.bin`, `${v}/logo.svg`])];
 for (const f of files) if (existsSync(`public/assets/${f}`)) hash.update(readFileSync(`public/assets/${f}`));
 
 export default defineConfig(({mode}) => ({

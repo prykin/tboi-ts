@@ -1,6 +1,7 @@
 // Converts the ActionScript 2 bytecode of each version of the game (extracted/<version>/actions.json) into TypeScript under src/game/<version>/.
 // The names, the types and the enumerations are the same for all of them.
 import {mkdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
+import {gunzipSync} from "node:zlib";
 import {disassemble} from "./avm1/disasm.ts";
 import {decompile} from "./avm1/decompile.ts";
 import type {Expr, Stmt} from "./avm1/ast.ts";
@@ -42,7 +43,7 @@ const generated = "// Converted from ActionScript 2 bytecode by tools/convert.ts
 
 /** Writes src/game/<version>. */
 function convert(version: Version): void {
-    const actions = JSON.parse(readFileSync(paths(version).actions, "utf8")), library = JSON.parse(readFileSync(paths(version).library, "utf8"));
+    const actions = JSON.parse(readFileSync(paths(version).actions, "utf8")), library = JSON.parse(String(gunzipSync(readFileSync(paths(version).library))));
     const outDir = `${outRoot}${version}/`;
     setVersion(version);
     const names = new Map<number, string>(Object.entries<number>(library.exports).map(([n, id]) => [id, n]));

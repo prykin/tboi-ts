@@ -1,5 +1,6 @@
 // Plays the real build in one browser engine: start by a click, keyboard, sound, saves, full screen and a tour with the bot.
 import {existsSync, readFileSync, writeFileSync} from "node:fs";
+import {gunzipSync} from "node:zlib";
 import * as engines from "playwright";
 import {serve} from "./serve.mjs";
 
@@ -419,7 +420,7 @@ async function controls() {
         Object.defineProperty(navigator, "getGamepads", {value: () => [window.pad]});
     });
     // a sound whose blob the browser can not read any more, that one has not been played yet
-    const {chars, exports} = JSON.parse(readFileSync("/app-assets/eternal/library.json", "utf8"));
+    const {chars, exports} = JSON.parse(String(gunzipSync(readFileSync("/app-assets/eternal/library.bin"))));
     const sound = await page.evaluate(async size => {
         const read = Blob.prototype.arrayBuffer, decode = AudioContext.prototype.decodeAudioData;
         let reads = 0, decoded = 0;
@@ -883,7 +884,7 @@ async function loading() {
     const order = asked.filter((x, i) => asked.indexOf(x) === i && !/^film_intro bytes/.test(x)).slice(0, known.length);
     check("drawings and sounds are loaded in their order, the rest after an interruption", order.join() === known.join() && !bad.length, {order, bad});
 
-    const {chars} = JSON.parse(readFileSync("/app-assets/eternal/library.json", "utf8"));
+    const {chars} = JSON.parse(String(gunzipSync(readFileSync("/app-assets/eternal/library.bin"))));
     const effects = Object.values(chars).filter(s => s.pack?.startsWith("effects") && s.samples / s.rate < 1);
     const sounds = await page.evaluate(async effects => {
         const data = new Uint8Array(await (await fetch("assets/sounds/" + effects[0].pack)).arrayBuffer());

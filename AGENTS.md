@@ -87,7 +87,7 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   hints: names, types and even the context are wrong there in places. Without a proof the old name stays.
 - The compiler finds wrong names in `src/*.ts` and the bot as long as `$` has its class there (`1($: Room)`). It does not see the tests in
   `tools/browsers`: `npm run verify` looks for old names there. After a change compare `bot.trace()` with the version before.
-- Names in the saves (`saveFile.data`), instance names given as text (`"b10"`, `attachMovie`) and the ones in `library.json` do not change.
+- Names in the saves (`saveFile.data`), instance names given as text (`"b10"`, `attachMovie`) and the ones in `library.bin` do not change.
 
 ## Rules of the types
 

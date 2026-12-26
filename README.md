@@ -34,11 +34,11 @@ game does what the SWF does.
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
 
-`npm run build` makes a static version in `dist`: 102 MB, 10 of them are loaded before a version starts. Drawings and sounds follow while
-the game runs, another 43 to 66 MB; a server that knows ranges only has to send the rest after an interruption. It should compress JSON,
-`library.json` is more than half of what a start needs. Any web server can deliver it, also from a subfolder, but over HTTPS, because
-browsers may keep the gamepad from other pages. Everything in `dist/assets` may be cached for long, the names or addresses of the files
-that can differ between two versions contain a hash. `index.html` should not be cached.
+`npm run build` makes a static version in `dist`: 80 MB, less than 6 of them are loaded before a version starts. Drawings and sounds follow
+while the game runs, another 43 to 66 MB; a server that knows ranges only has to send the rest after an interruption. It may compress the
+code, the files of the game are zipped already and unzipped by the game itself. Any web server can deliver it, also from a subfolder, but
+over HTTPS, because browsers may keep the gamepad from other pages. Everything in `dist/assets` may be cached for long, the names or
+addresses of the files that can differ between two versions contain a hash. `index.html` should not be cached.
 
 Controls are the original ones: WASD to move, arrows to shoot, E for a bomb, Space for an item, Q for a card or pill, P or Esc for pause. F
 switches full screen in the menu and in a pause, the cursor disappears there after two seconds without a movement. The corner of the page

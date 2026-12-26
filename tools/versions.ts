@@ -18,7 +18,7 @@ export const paths = (v: Version) => ({
     images: `${root}extracted/${v}/media/`,
     actions: `${root}extracted/${v}/actions.json`,
     pure: `${root}extracted/${v}/pure.json`,
-    library: `${root}public/assets/${v}/library.json`,
+    library: `${root}public/assets/${v}/library.bin`,
     code: `${root}src/game/${v}/`,
 });
 

@@ -126,11 +126,11 @@ export async function loadAssets(version: string, release: Release, progress: (l
         if (size < all.length) all = all.slice(0, size);
         return all.buffer;
     };
-    const json = async (name: string) => JSON.parse(new TextDecoder().decode(await fetchBuffer(name)));
+    const json = async (name: string) => JSON.parse(new TextDecoder().decode(await unzip(await fetchBuffer(name))));
     // their names change with what is in them
     const geometry = release.geometry.map(def => new GeometryFile(def, base + def.file));
     const [library, meshes] = await Promise.all([
-        json(`${version}/library.json`) as Promise<Library>, json(`${version}/meshes.json`),
+        json(`${version}/library.bin`) as Promise<Library>, json(`${version}/meshes.bin`),
         ...geometry.filter(f => f.def.group === START).map(async f => void (f.data = await unzip(await fetchBuffer(f.def.file)))),
     ]);
     const images = new Map<number, ImageBitmap>();
