@@ -17,11 +17,22 @@ export interface Release {
      * round, there is no delay to hide.
      */
     movesBeforeKeys: boolean;
+    /** The older ones place a bomb with Shift too, and the hint on the floor of the first room says so. The Eternal Edition has only E left. */
+    bombOnShift: boolean;
     code(): Promise<Code>;
 }
 
 export const releases: Release[] = [
-    {id: "original", title: "The Binding of Isaac", saves: "tboi-original:", movesBeforeKeys: false, code: () => import("./game/original")},
-    {id: "wotl", title: "Wrath of the Lamb", saves: "tboi-wotl:", movesBeforeKeys: false, code: () => import("./game/wotl")},
-    {id: "eternal", title: "Eternal Edition", saves: "tboi:", movesBeforeKeys: true, code: () => import("./game/eternal")},
+    {
+        id: "original", title: "The Binding of Isaac", saves: "tboi-original:", movesBeforeKeys: false, bombOnShift: true,
+        code: () => import("./game/original"),
+    },
+    {
+        id: "wotl", title: "Wrath of the Lamb", saves: "tboi-wotl:", movesBeforeKeys: false, bombOnShift: true,
+        code: () => import("./game/wotl"),
+    },
+    {
+        id: "eternal", title: "Eternal Edition", saves: "tboi:", movesBeforeKeys: true, bombOnShift: false,
+        code: () => import("./game/eternal"),
+    },
 ];

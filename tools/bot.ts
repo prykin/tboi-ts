@@ -932,7 +932,7 @@ async function challengeFloor(bosses: boolean): Promise<void> {
  * him, and one of the monsters is dead if there are more. In the challenge he has taken the item, `wave` is the one that he does not beat any
  * more; with `isBetween` it is not there yet. Then the game is paused.
  */
-export async function leaveFight(where: "fight" | "boss" | "challenge", wave = 1, isBetween = false): Promise<Fight> {
+export async function leaveFight(where: "fight" | "boss" | "challenge", wave = 1, isBetween = false, tries = 5): Promise<Fight> {
     f().settings.qualityOfLife = true;
     script(() => game().startNextFloor(true));
     await challengeFloor(false);
@@ -981,8 +981,12 @@ export async function leaveFight(where: "fight" | "boss" | "challenge", wave = 1
     }
     // when all monsters are dead the doors open, and the shots of Greed may push him out or kill him, or he has caught every coin again
     const hasCoins = isBetween || inFight().lying.some(([kind]) => Math.floor(kind) === 2);
-    if (r.currentRoom !== here || !(player.hp > 0 || r.soulHearts > 0) || !hasCoins) return leaveFight(where, wave, isBetween);
-    if (fights() === isBetween) throw new Error(isBetween ? "The next wave is there" : "The fight is over");
+    const isLost = r.currentRoom !== here || !(player.hp > 0 || r.soulHearts > 0) || !hasCoins;
+    // some monsters die without Isaac, and then the next wave comes
+    if (isLost || fights() === isBetween) {
+        if (!tries) throw new Error(isLost ? "Isaac does not stay in the fight" : isBetween ? "The next wave is there" : "The fight is over");
+        return leaveFight(where, wave, isBetween, tries - 1);
+    }
     // so does the player before the page is closed
     await press(80, 3, 10);
     if (game().isRunning) throw new Error("There is no pause");
@@ -1100,6 +1104,46 @@ export async function waves(on: boolean, bosses = false): Promise<string> {
     }
     f().settings.qualityOfLife = false;
     return charges.join();
+}
+
+/**
+ * What the setting changes in the menus and for the keys, as the page was opened with it or without it: whether the options say SOUND and which
+ * frame its switch has with and without sound, the note beside the collection for something unknown, for the first item and among the
+ * characters, the bombs before and after Shift and E, and the coins of the saved run when the page is closed.
+ */
+export async function menuComforts(): Promise<{sound: string; note: string[]; bombs: string; coins: unknown}> {
+    takeOver(1);
+    const r = root(), pages = () => r.mainMenu?.menuPages;
+    for (let i = 0; i < 40 && !(r._currentframe === 5 && pages()); i++) await press(32, 3, 30);
+    step(20);
+    await press(79, 3, 40);
+    const frames = [false, true].map(isOff => {
+        r.saveFile.data.soff = isOff;
+        script(() => r.refreshOptions());
+        return r.pauseMenu.muteSwitch._currentframe;
+    });
+    const isSound = (r.pauseMenu as any).__.children.some((n: any) => n.id === 100013);
+    r.saveFile.data.soff = false;
+    script(() => r.pauseMenu.gotoAndStop(1));
+    r.collectedItems[1] = true;
+    const note = [201, 1, 1].map((item, i) => {
+        pages().page = i < 2 ? 2 : 3;
+        r.hoveredItem = item;
+        step(i < 2 ? 1 : 40);
+        return `${pages().hoveredItemName} ${pages().shellPrize._currentframe}`;
+    });
+    await start(1);
+    r.bombs = 5;
+    const bombs = [r.bombs];
+    for (const code of [16, 69]) {
+        game().invulnerableUntil = game().roomFrame + 1000;
+        await press(code, 4, 80);
+        bombs.push(r.bombs);
+    }
+    r.coins = 33;
+    dispatchEvent(new Event("pagehide"));
+    const run = Object.keys(localStorage).find(k => k.endsWith(":run"));
+    return {sound: `${isSound} ${frames}`, note, bombs: bombs.join(), coins: run && JSON.parse(localStorage[run]).values.coins};
 }
 
 /** What the setting `qualityOfLife` changes in the rooms, without and with it. The seed of the address counts only with it. */

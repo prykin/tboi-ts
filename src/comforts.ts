@@ -1,5 +1,9 @@
 // Comforts of the setting `qualityOfLife` in the rooms. They are no repairs: the original means it that way, in all its versions.
 import {_root, scripts} from "./flash/display";
+import type {Geometry} from "./flash/library";
+import {assets} from "./flash/library";
+import {STRIDE} from "./flash/pack";
+import {Key} from "./flash/system";
 import type {Room, Thing} from "./game/types";
 import {Character} from "./game/values";
 import {settings} from "./settings";
@@ -181,6 +185,29 @@ function onlyLastHalfHeart(): void {
             };
         },
     });
+}
+
+/** The keys on the floor of the first room, the row of them, and how far E moves to the left: to where the Eternal Edition has it. */
+const HINT = 6313, isKeys = (y: number): boolean => y > 2400 && y < 2830, TO_THE_MIDDLE = 605;
+const SHIFT = 16;
+
+/**
+ * Shift places no bomb, as in the Eternal Edition, and the hint on the floor says only "E". Ctrl still does it in the older versions, the hint
+ * has never said so.
+ */
+export function noBombOnShift(): void {
+    if (!settings.qualityOfLife) return;
+    const {isDown} = Key, mesh = assets.meshes[HINT], {s} = mesh;
+    // nothing else in the game asks for this key
+    Key.isDown = code => Number(code) !== SHIFT && isDown(code);
+    mesh.edit = ({vertices, positions}: Geometry) => {
+        for (let i = 0, a = STRIDE - 1; a < vertices.length; i += 4, a += STRIDE) {
+            const x = positions[i] * s;
+            if (!isKeys(positions[i + 1] * s) || x < 5900 || x > 7500) continue;
+            if (x < 7040) vertices[a] = 0;
+            else positions[i] -= Math.round(TO_THE_MIDDLE / s);
+        }
+    };
 }
 
 export function addComforts(): void {

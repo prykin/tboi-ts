@@ -23,13 +23,15 @@ seen or heard, *Fix the questionable ones too* those that change how the game pl
 had: the window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret
 room that was blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down
 to it; the seed of the run stands above the frames per second; Isaac can walk while he holds up what he has found; each wave of a challenge
-room charges the active item like a cleared room, not only the last one; and a run is saved in every door and whenever something changes,
-in the middle of a fight too: hearts, coins, keys, bombs, items, charge, what lies on the floor and which poops are broken. The seed
-decides about the floors, the rooms and their items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long as
-there is a saved run, the main menu has *Continue* in the place of *Start*: it leads back to the last room. A fight that was not over
-begins again, but Isaac has what he had, and what lay on the floor lies in the same place. A challenge goes on with the wave that was not
-beaten yet. The run is forgotten when Isaac dies, with an ending, with *Delete Save* and when a challenge begins. Without the switches the
-game does what the SWF does.
+room charges the active item like a cleared room, not only the last one; the options say *Sound: on* instead of *Mute: off*; the note beside
+the collection says *Locked* for what was not found yet, and the last item is gone from it when the characters are shown; Shift places no
+bomb in the older versions, and the hint in the first room has only E; and a run is saved in every door, in the pause, when the page is
+closed or put aside and whenever something changes, in the middle of a fight too: hearts, coins, keys, bombs, items, charge, what lies on
+the floor and which poops are broken. The seed decides about the floors, the rooms and their items, not about the fights, and
+`&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu has *Continue* in the place of *Start*: it
+leads back to the last room. A fight that was not over begins again, but Isaac has what he had, and what lay on the floor lies in the same
+place. A challenge goes on with the wave that was not beaten yet. The run is forgotten when Isaac dies, with an ending, with *Delete Save*
+and when a challenge begins. Without the switches the game does what the SWF does.
 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.

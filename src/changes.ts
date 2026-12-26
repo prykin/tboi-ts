@@ -8,13 +8,16 @@ import {assets, IDENTITY} from "./flash/library";
 import type {PlaceCmd, SpriteDef} from "./flash/library";
 import {STRIDE} from "./flash/pack";
 import {heldBy, lastOfBoth, SharedObject} from "./flash/system";
-import {addComforts} from "./comforts";
+import {addComforts, noBombOnShift} from "./comforts";
 import {walk} from "./gamepad";
 import type {Page, Room, Root} from "./game/types";
 import {waitInTheDark} from "./loading";
+import {addMenuComforts, isMute} from "./pages";
 import {forgetRun, resumeRuns} from "./resume";
 import {seedRuns} from "./seed";
+import {settings} from "./settings";
 import {unlocksDoNotStop} from "./unlock";
+import type {Release} from "./versions";
 
 /** Changes the opacity of vertices, the callback gets their place in twips. */
 function editAlpha(id: number, alpha: (x: number, y: number, a: number) => number): void {
@@ -50,7 +53,8 @@ function greyOptions(): void {
     resolution.splice(resolution.indexOf(line), 1);
     for (const c of named(sprite(1422).f[4], /^r\d$/)) c.x = GREY;
     // the names of the rows are in one drawing with those of the other options: two at the top, then Fullscreen and Window Size
-    editAlpha(1306, (_, y, a) => y < 2400 || y > 3880 && y < 4450 ? a >> 1 : a);
+    const hidesMute = settings.qualityOfLife;
+    editAlpha(1306, (x, y, a) => hidesMute && isMute(x, y) ? 0 : y < 2400 || y > 3880 && y < 4450 ? a >> 1 : a);
 
     // the keys I and H changed the detail and the size
     const root = scripts.clips.get(0)!;
@@ -281,7 +285,7 @@ function escapeResumes(): void {
 }
 
 /** Called before the first frame of the movie. */
-export function applyChanges(): void {
+export function applyChanges({bombOnShift}: Release): void {
     // The game remembers full screen, also when the tab was closed in it. A page should not take the whole screen with the first click.
     const {data} = SharedObject.getLocal("so", "/");
     if (data.full) data.full = false;
@@ -299,6 +303,8 @@ export function applyChanges(): void {
     escapeResumes();
     unlocksDoNotStop();
     addComforts();
+    if (bombOnShift) noBombOnShift();
+    addMenuComforts();
     waitInTheDark();
     seedRuns();
     resumeRuns();

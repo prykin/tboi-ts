@@ -66,7 +66,7 @@ async function main(): Promise<void> {
     for (const [id, s] of Object.entries(buttons)) scripts.buttons.set(Number(id), s);
     const variables = {root: new Map(Object.entries(names.root)), game: new Map(Object.entries(names.game)), other: new Map(Object.entries(names.other))};
     scripts.variable = (id, name) => (id === 0 ? variables.root : id === 6765 ? variables.game : variables.other).get(name) ?? name;
-    applyChanges();
+    applyChanges(release);
     const renderer = createRenderer(canvas);
     const opening = loadOpening();
     if (!params.has("nowait")) {

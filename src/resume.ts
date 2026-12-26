@@ -10,11 +10,12 @@ import {_root, ButtonNode, HIT, scripts} from "./flash/display";
 import type {Node} from "./flash/display";
 import type {Mat} from "./flash/geom";
 import {assets} from "./flash/library";
-import type {Geometry, PlaceCmd, ShapeDef, SpriteDef} from "./flash/library";
-import {STRIDE} from "./flash/pack";
+import type {PlaceCmd, ShapeDef, SpriteDef} from "./flash/library";
 import {load, remove, save} from "./flash/storage";
 import {names} from "./game/names";
 import type {Page, Room} from "./game/types";
+import type {Letter} from "./letters";
+import {write} from "./letters";
 import {settings} from "./settings";
 
 // ---------------------------------------------------------------- the run
@@ -153,7 +154,7 @@ export function savedFloor(): {floor: number; other: boolean} | undefined {
 const GAME = 2, MENU = 5, RESET = 41;
 /** The frame of the pause menu that tells how Isaac died. */
 const DEATH = 3;
-let frame = 0;
+let frame = 0, isPaused = false;
 
 /** Frames without a monster: after 10 of them the doors open and the reward appears, a moment later it is in the list of what lies in the room. */
 const CLEAR = 20;
@@ -201,35 +202,54 @@ function roomTicked(): void {
     }
     known = present;
     knownItems = items;
-    if (!(room.roomFrame > Math.max(SETTLED, settled))) return;
+    if (!isSettled(room)) return;
     if (room.lastEnemyCount > 0) hasFight = true;
-    // between two waves of a challenge there is no monster either, but the doors stay closed
-    const isOver = room.lastEnemyCount === 0 && room.framesSinceClear > CLEAR && !waveToBeat();
     const isDue = unsaved && (ticks - last >= QUIET || ticks - first >= LONGEST);
-    if (!isDue && !(isOver && hasFight) || !(room.player.hp > 0 || _root.soulHearts > 0)) return;
+    if (isDue || hasFight && isOver(room)) writeNow(room);
+}
+
+/** Everything is in its place and Isaac is alive. */
+const isSettled = (room: Room): boolean => room.roomFrame > Math.max(SETTLED, settled) && (room.player.hp > 0 || _root.soulHearts > 0);
+/** Between two waves of a challenge there is no monster either, but the doors stay closed. */
+const isOver = (room: Room): boolean => room.lastEnemyCount === 0 && room.framesSinceClear > CLEAR && !waveToBeat();
+
+function writeNow(room: Room): void {
     unsaved = false;
-    hasFight = !isOver;
-    writeDown(!isOver);
+    hasFight = !isOver(room);
+    writeDown(hasFight);
+}
+
+/**
+ * The player may leave the game now: the pause is the only way to the menu, and the page can be closed or put aside at any time. Outside of a
+ * fight everything is written down as it is, in a fight only what has just changed.
+ */
+function leaving(): void {
+    if (!settings.qualityOfLife || frame !== GAME) return;
+    const {room} = _root;
+    if (!room?.player || place !== placeNow() || !isSettled(room)) return;
+    if (unsaved || isOver(room)) writeNow(room);
 }
 
 /** Called after every frame of the movie. The endings can be seen from the menu too, there they end nothing. */
 export function resumeTicked(): void {
-    const before = frame;
+    const before = frame, wasPaused = isPaused;
     frame = _root._currentframe;
+    isPaused = frame === GAME && _root.pauseMenu?._currentframe > 1;
     // a run that was played without the setting is not the saved one
     if (!settings.qualityOfLife) return;
     if (frame === GAME ? _root.pauseMenu?._currentframe === DEATH : before === GAME && frame > MENU && frame !== RESET) forgetRun();
-    else roomTicked();
+    else {
+        roomTicked();
+        if (isPaused && !wasPaused) leaving();
+    }
 }
 
 // ---------------------------------------------------------------- the word in the menu
 
 /**
- * CONTINUE is made of letters of the game, there is no font for the menu: the C of "Credits" and letters of "Exit to main menu". From where to
- * where each of them goes, in twips of the drawing. The first E there is the only whole one, it is larger than the others. `without` are corners
- * of the letter beside it.
+ * CONTINUE is made of letters of the game, there is no font for the menu: the C of "Credits" and letters of "Exit to main menu". The first E
+ * there is the only whole one, it is larger than the others.
  */
-interface Letter { from: number; to: number; size?: number; down?: number; without?: [left: number, top: number, right: number, bottom: number][] }
 const CREDITS = 7165, EXIT = 851;
 const C: Letter[] = [{from: 0, to: 419}];
 const ONTINUE: Letter[] = [
@@ -244,44 +264,11 @@ const START = 7084, WORD = 7080, PAGES = 7272;
 /** The grey of START. */
 const INK = [51, 51, 51, 153];
 
-/** Leaves only the letters of a drawing that are asked for and writes them one after the other. */
-function write(source: number, id: number, letters: Letter[], gap: number): number {
-    const mesh = assets.meshes[source], {s} = mesh, places: number[] = [];
-    let width = 0;
-    for (const {from, to, size = 1} of letters) {
-        places.push(width - from * size);
-        width += (to - from) * size + gap;
-    }
-    width -= gap;
-    assets.meshes[id] = {...mesh, edit({vertices, positions, indices}: Geometry) {
-        const of = Array.from({length: positions.length / 4}, (_, i) => {
-            const x = positions[i * 4] * s, y = positions[i * 4 + 1] * s;
-            return letters.findIndex(({from, to, without = []}) =>
-                x >= from - 1 && x <= to + 1 && !without.some(([left, top, right, bottom]) => x >= left && x <= right && y >= top && y <= bottom));
-        });
-        for (let i = 0; i < indices.length; i += 3) {
-            const a = of[indices[i]];
-            if (a < 0 || a !== of[indices[i + 1]] || a !== of[indices[i + 2]]) indices[i] = indices[i + 1] = indices[i + 2] = 0;
-        }
-        of.forEach((l, i) => {
-            if (l >= 0) {
-                const {size = 1, down = 0} = letters[l];
-                positions[i * 4] = Math.round(positions[i * 4] * size + places[l] / s);
-                positions[i * 4 + 1] = Math.round(positions[i * 4 + 1] * size + down / s);
-            }
-            vertices.set(INK, i * STRIDE + 4);
-        });
-    }};
-    const [, top, , bottom] = (assets.library.chars[source] as ShapeDef).b;
-    assets.library.chars[id] = {t: "shape", b: [0, top, width, bottom]};
-    return width;
-}
-
 /** As long as there is a run to go on with, CONTINUE stands in the place of START. */
 function continueButton(): void {
     const {chars} = assets.library;
-    write(CREDITS, CAPITAL, C, 0);
-    const c = [0.85, 0, 0, 0.85, 0, 60], rest = [1, 0, 0, 1, 385, 205], all = 385 + write(EXIT, REST, ONTINUE, 22);
+    write(CREDITS, CAPITAL, C, INK);
+    const c = [0.85, 0, 0, 0.85, 0, 60], rest = [1, 0, 0, 1, 385, 205], all = 385 + write(EXIT, REST, ONTINUE, INK, 22);
     const large = (m: number[], k: number): Mat => [m[0] * k, 0, 0, m[3] * k, m[4] * k - all * (k - 1) / 2, m[5] * k - 366 * (k - 1)];
     chars[CONTINUE] = {t: "button", r: [
         {s: 1 | 4, c: CAPITAL, d: 1, m: c as Mat}, {s: 1 | 4, c: REST, d: 2, m: rest as Mat},
@@ -357,6 +344,8 @@ export function resumeRuns(): void {
         console.warn("The saved run can not be read:", e);
     }
     continueButton();
+    window.addEventListener("pagehide", leaving);
+    document.addEventListener("visibilitychange", () => document.hidden && leaving());
     const room = scripts.clips.get(6765)!;
     scripts.clips.set(6765, {
         ...room,

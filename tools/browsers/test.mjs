@@ -22,7 +22,9 @@ page.on("framenavigated", () => leaving = false);
 // Chromium complains about reading the canvas for screenshots, Firefox about downloads that a reload interrupts and about its own way to unzip,
 // whatever is unzipped and how. That the drawings are right is checked in loading().
 page.on("console", m => ["error", "warning"].includes(m.type()) && !/ReadPixels|Navigated away|execution of microtasks/.test(m.text())
-    && !(leaving && /^Can not (play|load) sound/.test(m.text())) && problems.push(`${m.text().slice(0, 300)} ${m.location().url}`));
+    && !(leaving && /^Can not (play|load) sound/.test(m.text()))
+    // a page that was opened by its address has no click that would allow the sound
+    && !(/AudioContext was (prevented|not allowed)/.test(m.text()) && page.url().includes("nowait")) && problems.push(`${m.text().slice(0, 300)} ${m.location().url}`));
 page.on("pageerror", e => problems.push(String(e.stack ?? e).slice(0, 300)));
 const go = url => {
     leaving = true;
@@ -200,6 +202,20 @@ async function versions() {
         const saves = await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes(":so:")));
         check(`${title} plays`, report.every(x => !x.failed && x.rooms > 5) && !errors.length, report.map(x => `chapter ${x.chapter}: ${x.rooms} rooms`).join(", ") + errors);
         check(`${title} has its own saves`, saves.includes(`tboi-${id}:so:/so`) && !saves.includes("tboi:so:/so"), saves);
+    }
+    // the menus are changed when a version starts
+    for (const id of ["original", "wotl", "eternal"]) for (const on of [false, true]) {
+        await go(`?version=${id}&nowait&paused${on ? "&qualityOfLife" : ""}`);
+        // paused, so the movie has not begun; the drawings are there before `flash` is
+        await page.waitForFunction(() => window.flash);
+        await page.evaluate(() => localStorage.clear());
+        const {sound, note, bombs, coins} = await page.evaluate(async () => {
+            window.bot = await import("/bot.js");
+            return bot.menuComforts();
+        }), seen = [sound, ...note, bombs, coins].join("; ");
+        const wanted = on ? "true 1,2; LOCKED 199; The Sad Onion 1;   199; 5,5,4; 33"
+            : `false 2,1;   199; The Sad Onion 1; The Sad Onion 1; ${id === "eternal" ? "5,5,4" : "5,4,3"}; `;
+        check(`${id}: the menus, Shift and leaving ${on ? "with" : "without"} the comforts`, seen === wanted, seen);
     }
     // a run goes on after the page was opened again, until Isaac dies
     for (const title of ["The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition"]) for (const where of ["treasure", "item", "fight", "boss"]) {
