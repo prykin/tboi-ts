@@ -60,6 +60,8 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   that are not there; what is in which file is decided in `tools/extract.ts`. Whatever draws into a `BitmapData` needs its drawings before that.
   `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/muffle.ts`: the dull music in the pause; all music goes through
   the filters of `sound.ts`, which change nothing otherwise. `src/slide.ts`: the way between the pages of the main menu, by the time of each picture.
+  `src/console.ts`: the console for tests on `~`, `src/commands.ts` what it can do. `main.ts` loads both only outside of the build for players.
+  Its cheats wrap the scripts of the room after everybody else, so nothing of the game may ask for them. After a change run `bot.typed()`.
   `src/changes.ts`: what the owner wants to be different from the original, it wraps scripts of `src/game` and has to work in all versions. A wrapper
   calls the script with `.call($)`: some scripts use `this`, without it the old room was missing behind the doors.
 

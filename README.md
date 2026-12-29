@@ -195,6 +195,19 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
 - http://localhost:5173/tools/progress/ adds two characters and five items to the progress of the browser and opens the game.
 - http://localhost:5173/tools/oracle/ runs the original SWF in [Ruffle](https://ruffle.rs) for a side-by-side comparison,
   with `?version=wotl` or `original` an older one.
+- `npm run dev` has a console for tests, opened with `~` (the key left of 1) as in Repentance; the build for players has none. The game stands
+  still behind it. `help` lists the commands, Tab completes names, the arrows go through what was typed before. Names may be shortened as long as
+  only one thing fits, numbers are those of the game, and each version offers only what it has:
+
+  ```
+  give brimstone            spawn gaper 3             boss duke of flies        floor necropolis 1
+  take brimstone            spawn monster 10.2        room devil                curse labyrinth on
+  coins 99, keys +5         spawn trinket fish head   stat damage 50            restart eve AVX2 SHG5
+  hearts 3, soul 4          spawn devil beggar        stat reset                js $.enemyCount
+  ```
+
+  `god`, `doors` (nothing is locked, not even in a fight), `charge`, `kill` and `fly` are switched on and off. `killall`, `clear`, `map`, `info`,
+  `speed 0.5`, `step 10`, `pause off` and `setting fixBugs on` do what they say.
 - `npm run repairs` tries every repair that can be seen in the running game, without a setting, with the wrong and with the right one, in
   all versions at the same time. It needs the Docker image of `npm run browsers:build` and takes less than a minute. `ALL=1` prints the
   values of each check. In a browser it is `(await import("/tools/repairs.ts")).repairs()` in the console of
@@ -221,7 +234,7 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   with it and wins. `await bot.waves(true)` counts the charges for each wave of a challenge. `await bot.payments(true)` pays with hearts until
   Isaac has none, `await bot.lives(true)` lets Dead Cat bring him back, `await bot.leftBehind()` looks at the map for each thing that can stay
   in a room, `await bot.charges(true)` at the bar of each active item, `await bot.trail(true)` at the blood of the meat and `await
-  bot.besideTheGame()` at the panels in the window and in full screen.
+  bot.besideTheGame()` at the panels in the window and in full screen. `await bot.typed()` types into the console and calls every boss.
   `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
   `bot.walk()` measures how evenly Isaac walks.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.

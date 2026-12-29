@@ -1882,3 +1882,72 @@ export async function besideTheGame(): Promise<Record<"window" | "full", {page: 
     settings.qualityOfLife = before;
     return result;
 }
+
+/** What the commands of the console for tests do: the answer that is an error begins with "!". */
+export async function typed(): Promise<Record<string, string>> {
+    const {type, typeable, statsOf} = f(), results: Record<string, string> = {};
+    const say = (line: string, frames = 30) => {
+        type(line);
+        step(frames);
+        const last = document.querySelector("#console pre")!.lastElementChild!;
+        return `${last.className === "wrong" ? "!" : ""}${last.textContent}`;
+    };
+    const there = async () => {
+        for (let i = 0; i < 60 && !(root()._currentframe === 2 && game()?.player && game().roomFrame > 20); i++) await press(32, 3, 20);
+    };
+    const kinds = (from: number) => game().things.filter(t => t && t !== game().player && t.kind >= from && !t.isEnding).map(t => t!.kind).join(" ");
+    say("restart isaac", 60);
+    await there();
+    say("god on");
+    say("coins 40");
+    say("keys +3");
+    say("bombs 7");
+    say("bombs -2");
+    say("containers 6");
+    say("hearts 5");
+    say("soul 3");
+    results.numbers = [root().coins, root().keys, root().bombs, game().player.hp, game().player.maxHp, root().soulHearts].join();
+    say("give magic mushroom");
+    say("give the bible");
+    results.items = [...root().passiveItems, root().activeItemId].join();
+    say("take magic mushroom");
+    results.taken = [...root().passiveItems, root().activeItemId].join();
+    for (const s of ["speed 2", "tears 10", "damage 50", "range 40"]) say(`stat ${s}`);
+    const {speed, rate, damage, range} = statsOf(game());
+    results.stats = [speed, rate, damage, range].map(x => +(+x).toFixed(2)).join();
+    say("stat reset");
+    say("clear");
+    say("spawn gaper 3");
+    results.monsters = kinds(10);
+    say("killall", 40);
+    results.killed = kinds(10);
+    results.later = say("spawn red chest");
+    results.unknown = say("spawn nothing at all");
+    const hp = game().player.hp;
+    game().hurtPlayer(1, 0);
+    results.god = String(game().player.hp === hp);
+    say("floor necropolis 1", 60);
+    await there();
+    results.floor = `${root().floorNumber} ${!!root().altFloorOffset}`;
+    say("floor caves 2", 60);
+    await there();
+    results.other = `${root().floorNumber} ${!!root().altFloorOffset}`;
+    // each boss that this version has, with the monsters that belong to it
+    const missing: string[] = [], names: string[] = typeable("boss");
+    for (const name of names) {
+        say(`boss ${name}`, 5);
+        for (let i = 0; i < 3; i++) {
+            await press(32, 3, 20);
+            await there();
+        }
+        if (root().currentRoom !== root().bossRoom || !kinds(10)) missing.push(name);
+    }
+    results.bosses = `${names.length} ${missing.join()}`;
+    say("curse lost on");
+    results.curse = String(!!root().hasLostCurse);
+    say("curse none");
+    say("god off");
+    say("restart", 60);
+    await there();
+    return results;
+}

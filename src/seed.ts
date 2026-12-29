@@ -17,10 +17,10 @@ let wanted = "";
 
 const newSeed = (): string => Array.from({length: LENGTH}, () => SIGNS[Math.floor(Math.random() * SIGNS.length)]).join("");
 
-/** Takes a seed as it is shown, with or without the space. Returns whether it is one. */
+/** Takes a seed as it is shown, with or without the space. Returns whether it is one. With nothing the next run gets a new one again. */
 export function useSeed(text: string): boolean {
     const signs = text.toUpperCase().replace(/[^A-Z0-9]/g, ""), isSeed = signs.length === LENGTH && [...signs].every(s => SIGNS.includes(s));
-    if (isSeed) wanted = signs;
+    if (isSeed || !signs) wanted = signs;
     return isSeed;
 }
 

@@ -72,6 +72,9 @@ async function main(): Promise<void> {
     const variables = {root: new Map(Object.entries(names.root)), game: new Map(Object.entries(names.game)), other: new Map(Object.entries(names.other))};
     scripts.variable = (id, name) => (id === 0 ? variables.root : id === 6765 ? variables.game : variables.other).get(name) ?? name;
     applyChanges(release);
+    // the console for tests, on ~; the build for players has neither the key nor the code
+    const dev = import.meta.env.MODE !== "production" ? await import("./console") : undefined;
+    dev?.startConsole();
     const renderer = createRenderer(canvas);
     const opening = loadOpening();
     if (!params.has("nowait")) {
@@ -90,7 +93,8 @@ async function main(): Promise<void> {
     message.textContent = "";
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {
-            display, stats, control, audio, clock, renderer, settings, useSeed, statsOf, drawing, geometry: assets.geometry, step: () => step(canvas), render: (k?: number) => render(canvas, k),
+            display, stats, control, audio, clock, renderer, settings, useSeed, statsOf, drawing,
+            type: dev?.enter, typeable: dev?.namesFor, geometry: assets.geometry, step: () => step(canvas), render: (k?: number) => render(canvas, k),
             advance: (now: number) => advance(canvas, now),
         },
     });
@@ -111,6 +115,7 @@ async function main(): Promise<void> {
         statsTicked(canvas);
         itemsTicked(canvas);
         muffleTicked();
+        dev?.consoleTicked();
     };
     control.shown = (now = performance.now()) => {
         slide(now);

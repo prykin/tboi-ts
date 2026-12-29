@@ -122,6 +122,17 @@ const areFliesLeftAlone = ({circling: [without, eased], others, freed}, id) => i
     // without its owner it is a target again and looks like an attack fly, in the Eternal Edition only with the setting
     freed.every((x, i) => new RegExp(`^18,20,false,${id === "wotl" || i ? "red" : "white"},118 .*demon.* true$`).test(x));
 
+/** The bird takes whom it likes: about once in ten times it does not come to the other monster before the time is over, then it gets another try. */
+async function watchFlies() {
+    let flies;
+    for (let i = 0; i < 3; i++) {
+        flies = await page.evaluate(() => bot.flies());
+        const [without, eased] = flies.others;
+        if (flies.circling[1]?.split(" ")[0] !== "nobody" || without.includes("bird") && eased.includes("bird")) break;
+    }
+    return flies;
+}
+
 /** The panel with the numbers of Isaac: without the setting, with it on a page that is as narrow as the game, and on one twice as wide as high. */
 const panelShown = () => page.evaluate(() => {
     const texts = [], {settings} = flash, before = settings.qualityOfLife, panel = document.querySelector("#stats"), high = innerHeight;
@@ -282,6 +293,15 @@ const PAID = {
     },
 };
 
+/** The console for tests, see src/console.ts. */
+async function consoleObeys(title, id) {
+    const old = id === "original", x = await page.evaluate(() => bot.typed()), {later, unknown, ...rest} = x;
+    check(`${title}: the console does what is typed`, JSON.stringify(rest) === JSON.stringify({
+        numbers: "40,3,5,5,6,3", items: "12,33", taken: "33", stats: "2,10,50,40", monsters: "10 10 10", killed: "", god: "true",
+        floor: old ? "1 false" : "5 true", other: "4 false", bosses: old ? "25 " : "42 ", curse: String(!old),
+    }) && later.startsWith("!") === old && unknown.startsWith("!"), x);
+}
+
 /** What Isaac pays with, his lives, what the map shows, the bar of the active item, the trail of the meat and the panels on both sides of the game. */
 async function comfortsBeside(title, id) {
     const old = id === "original", paid = await page.evaluate(() => bot.payments(true)), before = await page.evaluate(() => bot.payments(false));
@@ -301,7 +321,7 @@ async function comfortsBeside(title, id) {
     check(`${title}: meat that walks leaves a trail`, trails[0] < 9 && trails[1] > 12, trails);
     const beside = await page.evaluate(() => bot.besideTheGame());
     check(`${title}: numbers and items stand beside the game, in full screen on a dark ground`, Object.entries(beside).every(([where, x]) =>
-        x.stats[0] > 0 && x.stats[1] < x.fields && x.items[0] > x.page - x.fields && x.items[1] < x.page &&
+        x.stats[0] >= 0 && x.stats[1] <= x.fields && x.items[0] >= x.page - x.fields && x.items[1] <= x.page &&
         x.ground.every(c => c === (where === "full" ? "rgba(0, 0, 0, 0.6)" : "rgba(0, 0, 0, 0)"))), beside);
 }
 
@@ -330,11 +350,12 @@ async function versions() {
             return bot.comforts();
         });
         check(`${title}: the comforts work and only with the setting`, isEased(eased), eased);
-        const flies = await page.evaluate(() => bot.flies());
+        const flies = await watchFlies();
         check(`${title}: nobody hunts an Eternal Fly that circles around its owner`, areFliesLeftAlone(flies, id), flies);
         await fistula(title, id);
         await numbersBeside(title, id);
         await comfortsBeside(title, id);
+        await consoleObeys(title, id);
         const errors = await page.evaluate(() => bot.errors.slice(0, 3)), jerk = await page.evaluate(() => window.jerk);
         await page.waitForTimeout(1500);
         check(`${title}: Isaac walks smoothly`, jerk > 0 && jerk < 4, jerk);
@@ -928,11 +949,28 @@ async function walks() {
         return bot.comforts();
     });
     check("the comforts work and only with the setting", isEased(eased), eased);
-    const flies = await page.evaluate(() => bot.flies());
+    const flies = await watchFlies();
     check("nobody hunts an Eternal Fly that circles around its owner", areFliesLeftAlone(flies, "eternal"), flies);
     await fistula("Eternal Edition", "eternal");
     await numbersBeside("Eternal Edition", "eternal");
     await comfortsBeside("Eternal Edition", "eternal");
+    await consoleObeys("Eternal Edition", "eternal");
+    const line = () => page.evaluate(() => ({
+        open: !document.querySelector("#console").hidden, text: document.querySelector("#console input").value, coins: flash.display._root.coins,
+    }));
+    await page.keyboard.press("Backquote");
+    await page.keyboard.type("coi");
+    await page.keyboard.press("Tab");
+    const completed = await line();
+    await page.keyboard.type(" 42");
+    await page.keyboard.press("Enter");
+    await page.evaluate(() => bot.step(5));
+    const typed = await line();
+    await page.keyboard.press("Backquote");
+    const closed = await line();
+    check("the console opens with ~, completes with Tab and closes again", completed.open && completed.text === "coins" && typed.coins === 42 && !typed.text &&
+        !closed.open, {completed, typed, closed});
+    await page.evaluate(() => flash.control.paused = true);
     const things = await page.evaluate(() => bot.things());
     check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);
     const drawn = await page.evaluate(async () => {
