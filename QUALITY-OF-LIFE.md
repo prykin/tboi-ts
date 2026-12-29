@@ -38,7 +38,8 @@ no repairs of its mistakes, those are in [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md). W
 ## Rooms and floors
 
 - **Secret rooms.** A wall that was blown open stays open.
-- **The shop of the first floor** is open without a key.
+- **The door of the shop** is copper with a cent above, on both sides, as in *Repentance*. A locked one has its keyhole as before.
+- **The shop of the first floor** is open without a key, and its door has no keyhole. Only a fight closes it, like any other.
 - **The map** shows what was left behind in a room with up to three symbols. Soul and eternal hearts, trinkets, red chests, beggars and each kind of
   machine have one of their own.
 - **The door to the devil.** A new run forgets on which floor the last one was, in the older versions too, as in the Eternal Edition.

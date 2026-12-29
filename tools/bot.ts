@@ -1449,12 +1449,13 @@ function walkInto(room: number, from: number): boolean {
 }
 
 /** What the setting `qualityOfLife` changes in the rooms, without and with it. The seed of the address counts only with it. */
-export async function comforts(): Promise<Record<"ways" | "stains" | "floors" | "shops", string[]> & {lifts: Record<string, number>[]}> {
+export async function comforts(): Promise<Record<"ways" | "stains" | "floors" | "shops" | "doors", string[]> & {lifts: Record<string, number>[]}> {
     const {settings} = f(), before = settings.qualityOfLife, ways: string[] = [], stains: string[] = [], floors: string[] = [], shops: string[] = [];
-    const lifts: Record<string, number>[] = [];
+    const lifts: Record<string, number>[] = [], doors: string[] = [];
     const beside = (cell: number) => [cell - 1, cell + 1, cell - 10, cell + 10].find(c => {
         const {roomLayouts, bossRoom, firstBossRoom, miniBossRoom, challengeRoom} = root();
-        return roomLayouts[c] > 0 && ![bossRoom, firstBossRoom, miniBossRoom, challengeRoom].includes(c);
+        // there is no fight in the first room
+        return roomLayouts[c] > 0 && ![35, bossRoom, firstBossRoom, miniBossRoom, challengeRoom].includes(c);
     });
     for (const on of [false, true]) {
         settings.qualityOfLife = on;
@@ -1533,12 +1534,34 @@ export async function comforts(): Promise<Record<"ways" | "stains" | "floors" | 
                 Object.assign(root(), {floorNumber: floor, isDoubleFloor: floor === 2, shopUnlocked: false, hasGoldenKey: false, keys});
                 visits.push(`${walkInto(shopRoom, beside(shopRoom)!) ? "in" : "out"} ${root().keys}`);
             }
+            // its door as a fight begins, during the fight and after it; then the same after a key was used
+            const clip = () => Object.values(game().doors).find(d => d.targetRoom === shopRoom)!, door = () => clip()._currentframe;
+            // the drawings of the port have the highest numbers
+            const isOwn = (n: any): boolean => n.charId >= 200000 || !!n.children?.some(isOwn);
+            for (const shopUnlocked of [false, true]) {
+                const room = beside(shopRoom)!, {roomLayouts, visitedRooms} = root(), seen: number[] = [];
+                Object.assign(root(), {floorNumber: floor, isDoubleFloor: floor === 2, shopUnlocked});
+                // a room without monsters, or where they come later, opens its doors at once: the layout of another room of this floor then
+                for (const layout of [roomLayouts[room], ...roomLayouts.filter(n => n > 0)]) {
+                    roomLayouts[room] = layout;
+                    visitedRooms[room] = undefined as unknown as number;
+                    enter(room);
+                    seen[0] = door();
+                    step(5);
+                    if (game().enemyCount && door() !== 1) break;
+                }
+                step(35);
+                seen.push(door());
+                for (const thing of game().things) if (thing?.kind > 9) thing.isFinished = true;
+                step(40);
+                doors.push([...seen, door()].join(" ") + (isOwn(clip().__) ? " cent" : ""));
+            }
             root().isDoubleFloor = isDoubleFloor;
         }
         shops.push(visits.join());
     }
     settings.qualityOfLife = before;
-    return {ways, stains, floors, shops, lifts};
+    return {ways, stains, floors, shops, doors, lifts};
 }
 
 /**

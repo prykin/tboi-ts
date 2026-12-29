@@ -23,6 +23,7 @@ import {addRing} from "./ring";
 import {seedRuns} from "./seed";
 import {runsHaveOwnStats} from "./stats";
 import {settings} from "./settings";
+import {shopHasOwnDoor} from "./shop";
 import {unlocksDoNotStop} from "./unlock";
 import type {Release} from "./versions";
 
@@ -315,6 +316,7 @@ export function applyChanges({bombOnShift}: Release): void {
     mapShowsWhatIsLeft();
     chargeByRooms();
     addRing();
+    shopHasOwnDoor();
     if (bombOnShift) bombOnlyOnE();
     dropPockets();
     addMenuComforts();

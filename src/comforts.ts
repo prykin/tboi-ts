@@ -207,22 +207,6 @@ function newRunForgetsDevil(): void {
     });
 }
 
-/**
- * The shop of the first floor needs no key, like the treasure room there: the original always locks it. Basement XL is the first floor too. The
- * game asks for the same variable after a door was unlocked, so no key is taken either.
- */
-function firstShopIsOpen(): void {
-    const room = scripts.clips.get(6765)!;
-    scripts.clips.set(6765, {
-        ...room,
-        1($: Room) {
-            room[1].call($, $);
-            const {floorNumber, isDoubleFloor} = _root;
-            if (settings.qualityOfLife && (floorNumber === 1 || floorNumber === 2 && isDoubleFloor)) _root.shopUnlocked = true;
-        },
-    });
-}
-
 /** An Eternal Fly that circles around its owner. Without the owner it is an attack fly of 20 health, before that nothing can hurt it. */
 const isCircling = (thing?: Thing): thing is Thing => thing?.kind === Kind.EternalFly;
 /** What may look for a target by itself while it is updated: familiars, tears and bombs, but neither a beam of light nor the fire of a candle. */
@@ -379,7 +363,6 @@ export function addComforts(): void {
     wavesCharge();
     onlyLastHalfHeart();
     newRunForgetsDevil();
-    firstShopIsOpen();
     eternalFlies();
     fistulaKeepsStill();
     meatLeavesTrail();

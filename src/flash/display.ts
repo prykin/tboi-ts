@@ -576,7 +576,8 @@ function snapshot(def: SpriteDef, frame: number): Map<number, Placement> {
 }
 
 export class ClipNode extends Container {
-    readonly def: SpriteDef;
+    /** Another one takes its place with the next jump, see shop.ts. */
+    def: SpriteDef;
     frame = 0;
     playing = true;
     private started = false;
