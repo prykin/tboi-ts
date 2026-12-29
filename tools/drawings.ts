@@ -1,8 +1,8 @@
 // The drawings of the port that are not from the game: drawings/*.svg -> assets/qol-assets.bin, one small file apart from the others there. Vite
 // makes it for the page and for the build, src/drawings.ts reads it.
 //
-// Of SVG only what these drawings need: `path` with M, L, C and Z in absolute places, and `ellipse`, each with a fill, a stroke and its width. A
-// unit is a pixel of the game.
+// Of SVG only what these drawings need: `path` with M, L, C and Z in absolute places, and `ellipse`, each with a fill and its
+// opacity, a stroke and its width. A unit is a pixel of the game.
 import {readdirSync, readFileSync} from "node:fs";
 import {gzipSync} from "node:zlib";
 import type {Plugin} from "vite";
@@ -40,9 +40,9 @@ function ellipse(x: number, y: number, rx: number, ry: number): number[][] {
     return [[...line, line[0], line[1]]];
 }
 
-function color(c: string): RGBA {
+function color(c: string, opacity = 1): RGBA {
     const digits = c.length === 4 ? [...c.slice(1)].map(x => x + x) : c.match(/[\da-f]{2}/gi)!;
-    return [...digits.map(x => parseInt(x, 16)), 255] as RGBA;
+    return [...digits.map(x => parseInt(x, 16)), Math.round(255 * opacity)] as RGBA;
 }
 
 /** One mesh for all, the vertices have their colours. */
@@ -86,7 +86,7 @@ function draw(svg: string): Drawn {
         const lines = (tag === "path" ? outline(a.d) : ellipse(+a.cx, +a.cy, +a.rx, +a.ry)).map(line => line.map(twips))
             // a point that is there twice has no direction
             .map(line => line.filter((_, i) => i < 2 || line[i - i % 2] !== line[i - i % 2 - 2] || line[i - i % 2 + 1] !== line[i - i % 2 - 1]));
-        if (a.fill !== "none") fill(drawn, lines, color(a.fill));
+        if (a.fill !== "none") fill(drawn, lines, color(a.fill, +(a["fill-opacity"] ?? 1)));
         if (a.stroke) stroke(drawn, lines, +a["stroke-width"] * TWIPS, color(a.stroke));
     }
     return drawn;

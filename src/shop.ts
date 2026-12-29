@@ -17,7 +17,7 @@ const FIRST = 100030;
 /** The frame of an ordinary door. */
 const FRAME = 6470;
 /** What is behind it, its leaves and the keyhole, with less red than the original has; the keyhole is darker, or it would hardly be seen. */
-const WOOD: Cx = [1.13, 1.01, 0.75, 1, 0, 0, 0, 0], HOLE: Cx = [0.75, 0.68, 0.5, 1, 0, 0, 0, 0];
+const WOOD: Cx = [1.1, 1.02, 0.82, 1, 0, 0, 0, 0], HOLE: Cx = [0.96, 0.86, 0.68, 1, 0, 0, 0, 0];
 const COLOURS: Record<number, Cx> = {3378: WOOD, 3380: WOOD, 6479: HOLE};
 /** The frame of the clip with an ordinary door that is closed. The one of the shop, 9, has a keyhole. */
 const CLOSED = 4;
