@@ -539,6 +539,34 @@ export const bugs: Bug[] = [
         fix: [{instead: ["const soulHearts = _root.soulHearts - 1;", "$.hurtPlayer(1, 200);", "_root.soulHearts = soulHearts;"]}],
         questionable: true,
     }, {
+        at: "$.hurtPlayer(10, 200);",
+        in: UNTIL_WOTL,
+        cause: "The hit for the price comes first, and after a hit nothing hurts Isaac for a while. So the deadly one right after it does nothing, but " +
+            "the soul hearts are gone already. The Eternal Edition sets `lasth` back between the two.",
+        effect: "A deal with the devil for two red hearts with room for only one, and with soul hearts: Isaac should die, but he lives on without " +
+            "any heart, the place of the hearts is empty, and the next hit of any kind kills him.",
+        fix: [{before: ["$.invulnerableUntil = -100;"]}],
+        fixed: "he dies at once, as in the Eternal Edition.",
+        questionable: true,
+    }, {
+        at: "if ($.player?.maxHp < 0 && $.higherThing?.item != Item.DeadCat) {",
+        in: ONLY_ETERNAL,
+        cause: "Only less than no room for red hearts kills Isaac. The older versions also ask whether he has any other heart when the last room is sold.",
+        effect: "Whoever sells the last red heart to the devil and has no soul heart lives on without any heart. The place of the hearts is empty, and " +
+            "the next hit of any kind kills him. In the older versions he dies at once.",
+        unfixed: "The three soul hearts of ??? are taken so that he lives on without any as well, so it may be meant like this.",
+    }, {
+        at: "safe(_root.itemCounts)[Item.OneUp] = 0;",
+        cause: "1up! gives back the red hearts, but nobody asks whether there is room for one. Dead Cat makes room, and ??? gets three soul hearts.",
+        effect: "Whoever has no room for red hearts and lives of soul hearts comes back with 1up! without any heart. The place of the hearts is empty, " +
+            "and the next hit of any kind kills him.",
+        fix: [{before: [
+            "if (_root.itemCounts?.[Item.OneUp] && _root.character != Character.BlueBaby && $.player?.maxHp < 1) {",
+            "safe(_root.itemCounts)[Item.Dinner] += 1 - $.player?.maxHp;", "}",
+        ]}],
+        fixed: "he comes back with one red heart, as with Dead Cat.",
+        questionable: true,
+    }, {
         at: "damage = 25 + (damage - 25) * 0.85;",
         in: ONLY_ETERNAL,
         cause: "25 instead of 30, the limit in the condition above. The three steps before it use their own limit.",

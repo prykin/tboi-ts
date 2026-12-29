@@ -58,6 +58,31 @@ export const older: Check[] = [{
     },
     original: v => v === "false,false", repaired: v => v === "true,false",
 }, {
+    name: "whoever can not pay the devil dies",
+    in: OLDER,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(1);
+        clear();
+        const {player} = room(), good = create(5.15, 320, 200), {soulHearts, devilDealCount} = root(), lunch = root().itemCounts[Item.Lunch];
+        const isDead = inScript(r => {
+            const {isDevilRoom} = r;
+            good.sprite.sprite.gotoAndStop(10);
+            good.item = Item.TheInnerEye;
+            player.hp = player.maxHp = 1;
+            root().soulHearts = 6;
+            Object.assign(r, {isDevilRoom: true, lowerThing: player, higherThing: good});
+            r.handleContact();
+            r.isDevilRoom = isDevilRoom;
+            return !!player.isEnding;
+        });
+        Object.assign(player, {isEnding: false, hp: 3});
+        Object.assign(root(), {soulHearts, devilDealCount});
+        root().itemCounts[Item.Lunch] = room().itemCounts[Item.Lunch] = lunch;
+        return isDead;
+    },
+    original: v => v === false, repaired: v => v === true,
+}, {
     name: "a block that comes later is an obstacle",
     in: OLDER,
     setting: "questionableFixes",
@@ -532,6 +557,8 @@ export const older: Check[] = [{
     setting: "fixBugs",
     measure: async () => {
         await level(2);
+        // some floors have the curse with which the map shows nothing but one tile
+        root().hasDarknessCurse = false;
         const map: any = root().minimapBitmap, {fillRect, draw} = map, [cell, next] = beside();
         let tiles = 0;
         map.fillRect = (...a: any[]) => (tiles = 0, fillRect.apply(map, a));

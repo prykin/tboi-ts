@@ -540,7 +540,7 @@ export const buttons: Record<number, ButtonScript[]> = {
             run($: Page) {
                 $.current = _root.mainMenu?.menuPages;
                 if ($.current?.page == 1) {
-                    // Repair of mistake 110 in ORIGINAL-BUGS.md.
+                    // Repair of mistake 113 in ORIGINAL-BUGS.md.
                     if (settings.fixBugs) {
                         safe($.current).secretIndex++;
                         safe($.current).fire = 6;

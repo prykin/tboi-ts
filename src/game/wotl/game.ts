@@ -3453,13 +3453,13 @@ export const game: FrameScripts = {
                         $.placeBlock("egg", $.index);
                         break;
                     case 1.4:
-                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 114 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes ? (random(40) != 0 || $.wasVisited) && !_root.roomBlockForms?.[_root.currentRoom]?.[$.index] : random(40) != 0 || $.wasVisited) {
                             $.placeBlock("fireblock", $.index);
                             break;
                         }
                     case 1.41:
-                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 114 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes) {
                             ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 3;
                         }
@@ -3467,7 +3467,7 @@ export const game: FrameScripts = {
                         $.placeBlock("fireblock2", $.index);
                         break;
                     case 1.5:
-                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 114 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes ? (random(40) != 0 || $.wasVisited) && !_root.roomBlockForms?.[_root.currentRoom]?.[$.index] : random(40) != 0 || $.wasVisited) {
                             $.placeBlock("breakblock", $.index);
                             break;
@@ -3484,7 +3484,7 @@ export const game: FrameScripts = {
                                     $.addEternalFly?.($.current);
                                 }
                             }
-                            // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                            // Repair of mistake 114 in ORIGINAL-BUGS.md.
                             if (settings.questionableFixes) {
                                 ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 1;
                             }
@@ -3493,7 +3493,7 @@ export const game: FrameScripts = {
                         }
                     case 1.4955:
                         $.current = $.placeBlock("breakblock4", $.index);
-                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 114 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes) {
                             ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 2;
                         }
@@ -5353,6 +5353,15 @@ export const game: FrameScripts = {
                                         } else {
                                             $.tmp11 = 0;
                                             _root.soulHearts = 0;
+                                            // BUG OF THE ORIGINAL: The hit for the price comes first, and after a hit nothing hurts Isaac
+                                            // for a while. So the deadly one right after it does nothing, but the soul hearts are gone
+                                            // already. The Eternal Edition sets `lasth` back between the two. Effect: A deal with the devil
+                                            // for two red hearts with room for only one, and with soul hearts: Isaac should die, but he
+                                            // lives on without any heart, the place of the hearts is empty, and the next hit of any kind
+                                            // kills him.
+                                            if (settings.questionableFixes) {
+                                                $.invulnerableUntil = -100;
+                                            }
                                             $.hurtPlayer(10, 200);
                                         }
                                     }
@@ -13205,7 +13214,7 @@ export const game: FrameScripts = {
                     // BUG OF THE ORIGINAL: The condition for the phase 3 belongs into the next line, where Eternal Edition has it. Effect:
                     // If the last phase begins while Mom's Heart comes down, she starts to scream anew in every frame.
                     } else if (settings.fixBugs ? $.current?.sprite?._currentframe == 5 : $.current?.sprite?._currentframe == 5 || $.heartPhase == 3) {
-                        // Repair of mistake 90 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 93 in ORIGINAL-BUGS.md.
                         if (settings.fixBugs ? $.current?.fire < 40 || $.heartPhase == 3 : $.current?.fire < 40) {
                             safe($.current).retreatTimer = 100;
                             $.current?.sprite?.gotoAndStop?.(4);
@@ -13503,7 +13512,7 @@ export const game: FrameScripts = {
                         safe($.other).isInvulnerable = true;
                     }
                     if ($.current?.championType != 13 && !$.bossVariant) {
-                        // Repair of mistake 91 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 94 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes) {
                             if (_root.peepEyeState < $.tmp3 && $.roomFrame > 30) {
                                 _root.peepEyeState++;
@@ -18436,7 +18445,7 @@ export const game: FrameScripts = {
                             $.tmp0 = 5.06;
                         }
                     } else {
-                        // Repair of mistake 86 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 89 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes) {
                             $.tmp2 = 5.03;
                         } else {
@@ -18599,6 +18608,14 @@ export const game: FrameScripts = {
                             }
                         } else if (_root.character == Character.BlueBaby) {
                             _root.soulHearts = 3;
+                        }
+                        // BUG OF THE ORIGINAL: 1up! gives back the red hearts, but nobody asks whether there is room for one. Dead Cat
+                        // makes room, and ??? gets three soul hearts. Effect: Whoever has no room for red hearts and lives of soul hearts
+                        // comes back with 1up! without any heart. The place of the hearts is empty, and the next hit of any kind kills him.
+                        if (settings.questionableFixes) {
+                            if (_root.itemCounts?.[Item.OneUp] && _root.character != Character.BlueBaby && $.player?.maxHp < 1) {
+                            safe(_root.itemCounts)[Item.Dinner] += 1 - $.player?.maxHp;
+                            }
                         }
                         safe(_root.itemCounts)[Item.OneUp] = 0;
                         _root.exitDoor = _root.exitDoor * 1 + 2;
@@ -20278,7 +20295,7 @@ export const game: FrameScripts = {
             $.tmp6 = Math.min(20, random(2) + 5 + _root.floorNumber * 2.6);
             _root.tintedRocks = [];
             _root.roomBlownTiles = [];
-            // Repair of mistake 111 in ORIGINAL-BUGS.md.
+            // Repair of mistake 114 in ORIGINAL-BUGS.md.
             if (settings.questionableFixes) {
                 // what chance has made of the blocks of each room: 1 is a poop with a fly, 2 a golden one, 3 a red fire
                 _root.roomBlockForms = [];
@@ -20891,7 +20908,7 @@ export const game: FrameScripts = {
         $.skin = _root.playerSkin;
         $.loadRoomItems();
         $.webCells = [];
-        // Repair of mistake 109 in ORIGINAL-BUGS.md.
+        // Repair of mistake 112 in ORIGINAL-BUGS.md.
         if (settings.fixBugs) {
             $.drawMinimap();
         }

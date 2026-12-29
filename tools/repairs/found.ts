@@ -470,6 +470,31 @@ export const found: Check[] = [{
     },
     original: v => v === 1, repaired: v => v === 0,
 }, {
+    name: "1up! brings Isaac back with a heart if he had no room for one",
+    in: ALWAYS,
+    setting: "questionableFixes",
+    measure: async () => {
+        await level(2);
+        const [cell] = beside(), lunch = root().itemCounts[Item.Lunch] || 0, dinner = root().itemCounts[Item.Dinner] || 0;
+        root().previousRoom = root().currentRoom;
+        enter(cell);
+        clear();
+        step(40);
+        root().itemCounts[Item.OneUp] = 1;
+        script(() => {
+            const {player} = room();
+            root().itemCounts[Item.Lunch] = room().itemCounts[Item.Lunch] = lunch - player.maxHp;
+            Object.assign(player, {maxHp: 0, isEnding: true});
+            room().gameOverTimer = 60;
+        });
+        step(30);
+        const {maxHp} = room().player;
+        root().itemCounts[Item.Lunch] = room().itemCounts[Item.Lunch] = lunch;
+        root().itemCounts[Item.Dinner] = room().itemCounts[Item.Dinner] = dinner;
+        return maxHp;
+    },
+    original: v => v === 0, repaired: v => v === 1,
+}, {
     name: "more strength never makes the tears weaker",
     setting: "questionableFixes",
     measure: async () => {

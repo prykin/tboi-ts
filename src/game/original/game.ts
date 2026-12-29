@@ -3783,6 +3783,15 @@ export const game: FrameScripts = {
                                         } else {
                                             $.tmp11 = 0;
                                             _root.soulHearts = 0;
+                                            // BUG OF THE ORIGINAL: The hit for the price comes first, and after a hit nothing hurts Isaac
+                                            // for a while. So the deadly one right after it does nothing, but the soul hearts are gone
+                                            // already. The Eternal Edition sets `lasth` back between the two. Effect: A deal with the devil
+                                            // for two red hearts with room for only one, and with soul hearts: Isaac should die, but he
+                                            // lives on without any heart, the place of the hearts is empty, and the next hit of any kind
+                                            // kills him.
+                                            if (settings.questionableFixes) {
+                                                $.invulnerableUntil = -100;
+                                            }
                                             $.hurtPlayer(10, 200);
                                         }
                                     }
@@ -3962,7 +3971,7 @@ export const game: FrameScripts = {
                                         if (!$.hasNoEffect) {
                                             if ($.higherThing?.kind == Kind.EnemyShot && eq($.lowerThing, $.player)) {
                                                 safe($.higherThing).isEnding = true;
-                                                // Repair of mistake 105 in ORIGINAL-BUGS.md.
+                                                // Repair of mistake 108 in ORIGINAL-BUGS.md.
                                                 if (settings.questionableFixes) {
                                                     if ($.hurtPlayer($.higherThing?.sprite?._xscale > 115 ? 1 : 0.5, $.higherThing?.shooterKind) && $.higherThing?.shooterKind == Kind.Greed) {
                                                         $.pickupToDrop = true;
@@ -13876,6 +13885,14 @@ export const game: FrameScripts = {
                         } else if (_root.character == Character.BlueBaby) {
                             _root.soulHearts = 3;
                         }
+                        // BUG OF THE ORIGINAL: 1up! gives back the red hearts, but nobody asks whether there is room for one. Dead Cat
+                        // makes room, and ??? gets three soul hearts. Effect: Whoever has no room for red hearts and lives of soul hearts
+                        // comes back with 1up! without any heart. The place of the hearts is empty, and the next hit of any kind kills him.
+                        if (settings.questionableFixes) {
+                            if (_root.itemCounts?.[Item.OneUp] && _root.character != Character.BlueBaby && $.player?.maxHp < 1) {
+                            safe(_root.itemCounts)[Item.Dinner] += 1 - $.player?.maxHp;
+                            }
+                        }
                         safe(_root.itemCounts)[Item.OneUp] = 0;
                         _root.exitDoor = _root.exitDoor * 1 + 2;
                         if (!(_root.exitDoor < 4)) {
@@ -15512,7 +15529,7 @@ export const game: FrameScripts = {
         $.drawMinimap();
         $.skin = _root.playerSkin;
         $.loadRoomItems();
-        // Repair of mistake 109 in ORIGINAL-BUGS.md.
+        // Repair of mistake 112 in ORIGINAL-BUGS.md.
         if (settings.fixBugs) {
             $.drawMinimap();
         }

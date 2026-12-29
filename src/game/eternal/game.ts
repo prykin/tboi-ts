@@ -4209,13 +4209,13 @@ export const game: FrameScripts = {
                         $.placeBlock("egg", $.index);
                         break;
                     case 1.4:
-                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 114 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes ? (random(40) != 0 || $.wasVisited) && !_root.roomBlockForms?.[_root.currentRoom]?.[$.index] : random(40) != 0 || $.wasVisited) {
                             $.placeBlock("fireblock", $.index);
                             break;
                         }
                     case 1.41:
-                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 114 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes) {
                             ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 3;
                         }
@@ -4223,7 +4223,7 @@ export const game: FrameScripts = {
                         $.placeBlock("fireblock2", $.index);
                         break;
                     case 1.5:
-                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 114 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes ? (random(40) != 0 || $.wasVisited) && !_root.roomBlockForms?.[_root.currentRoom]?.[$.index] : random(40) != 0 || $.wasVisited) {
                             $.placeBlock("breakblock", $.index);
                             break;
@@ -4240,7 +4240,7 @@ export const game: FrameScripts = {
                                     $.addEternalFly?.($.current);
                                 }
                             }
-                            // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                            // Repair of mistake 114 in ORIGINAL-BUGS.md.
                             if (settings.questionableFixes) {
                                 ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 1;
                             }
@@ -4249,7 +4249,7 @@ export const game: FrameScripts = {
                         }
                     case 1.4955:
                         $.current = $.placeBlock("breakblock4", $.index);
-                        // Repair of mistake 111 in ORIGINAL-BUGS.md.
+                        // Repair of mistake 114 in ORIGINAL-BUGS.md.
                         if (settings.questionableFixes) {
                             ((_root.roomBlockForms ??= [])[_root.currentRoom] ??= [])[$.index] = 2;
                         }
@@ -6212,6 +6212,12 @@ export const game: FrameScripts = {
                                         $.invulnerableUntil = -100;
                                         safe($.player).maxHp -= $.tmp1;
                                         $.player?.sprite?.gotoAndStop?.(4);
+                                        // BUG OF THE ORIGINAL: Only less than no room for red hearts kills Isaac. The older versions also
+                                        // ask whether he has any other heart when the last room is sold. Effect: Whoever sells the last red
+                                        // heart to the devil and has no soul heart lives on without any heart. The place of the hearts is
+                                        // empty, and the next hit of any kind kills him. In the older versions he dies at once. Not
+                                        // repaired: The three soul hearts of ??? are taken so that he lives on without any as well, so it
+                                        // may be meant like this.
                                         if ($.player?.maxHp < 0 && $.higherThing?.item != Item.DeadCat) {
                                             _root.soulHearts = 0;
                                             $.hurtPlayer(100, 200);
@@ -7092,7 +7098,7 @@ export const game: FrameScripts = {
                         $.tmp2 = Math.abs($.current?.directionBefore - $.k);
                         $.tmp1 = $.tmp1 != 2 && $.tmp2 != 2 || random(100) == 0;
                         if ($.tmp1) {
-                            // Repair of mistake 61 in ORIGINAL-BUGS.md.
+                            // Repair of mistake 64 in ORIGINAL-BUGS.md.
                             if (settings.questionableFixes) {
                                 $.tmp7 = $.tmp8?.[$.k];
                             }
@@ -10380,7 +10386,7 @@ export const game: FrameScripts = {
                 // BUG OF THE ORIGINAL: `cur` is there twice, a monster has none, and nothing creates the list of a room. Effect: The guard
                 // against loot that is given twice does nothing: a champion that comes back with its room leaves something again.
                 if ($.current?.isEnding && !(settings.questionableFixes ? _root.droppedLoot?.[_root.currentRoom]?.[$.current?.enemyNumber] : _root.droppedLoot?.[_root.currentRoom]?.[$.current?.current?.enemyNumber])) {
-                    // Repair of mistake 65 in ORIGINAL-BUGS.md.
+                    // Repair of mistake 68 in ORIGINAL-BUGS.md.
                     if (settings.questionableFixes) {
                         if (!_root.droppedLoot?.[_root.currentRoom]) {
                             safe(_root.droppedLoot)[_root.currentRoom] = [];
@@ -22695,6 +22701,14 @@ export const game: FrameScripts = {
                         } else if (_root.character == Character.BlueBaby) {
                             _root.soulHearts = 3;
                         }
+                        // BUG OF THE ORIGINAL: 1up! gives back the red hearts, but nobody asks whether there is room for one. Dead Cat
+                        // makes room, and ??? gets three soul hearts. Effect: Whoever has no room for red hearts and lives of soul hearts
+                        // comes back with 1up! without any heart. The place of the hearts is empty, and the next hit of any kind kills him.
+                        if (settings.questionableFixes) {
+                            if (_root.itemCounts?.[Item.OneUp] && _root.character != Character.BlueBaby && $.player?.maxHp < 1) {
+                            safe(_root.itemCounts)[Item.Dinner] += 1 - $.player?.maxHp;
+                            }
+                        }
                         safe(_root.itemCounts)[Item.OneUp] = 0;
                         _root.exitDoor = _root.exitDoor * 1 + 2;
                         if (!(_root.exitDoor < 4)) {
@@ -24548,7 +24562,7 @@ export const game: FrameScripts = {
             $.tmp6 = Math.min(20, random(2) + 5 + _root.floorNumber * 2.6);
             _root.tintedRocks = [];
             _root.roomBlownTiles = [];
-            // Repair of mistake 111 in ORIGINAL-BUGS.md.
+            // Repair of mistake 114 in ORIGINAL-BUGS.md.
             if (settings.questionableFixes) {
                 // what chance has made of the blocks of each room: 1 is a poop with a fly, 2 a golden one, 3 a red fire
                 _root.roomBlockForms = [];
