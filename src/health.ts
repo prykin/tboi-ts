@@ -55,7 +55,8 @@ function redHeartsFirst(): void {
                 const isHurt = hit(damage, killer, !!_root.hasEternalHeart), left = isHurt ? {red: red - ofRed, soul: _root.soulHearts} : before;
                 if (!isHurt) _root.hasEternalHeart = eternal;
                 // the last half is gone at once where a whole heart is taken; the game does not take that for the moment of the Whore of Babylon
-                else if (!left.red && player.maxHp > 0 && !player.isEnding && _root.itemCounts[Item.WhoreOfBabylon] && !$.itemCounts[Item.WhoreOfBabylon]) {
+                else if (!left.red && player.maxHp > 0 && !player.isEnding &&
+                    _root.itemCounts[Item.WhoreOfBabylon] && !$.itemCounts[Item.WhoreOfBabylon]) {
                     $.itemCounts[Item.WhoreOfBabylon] = 1.2;
                     $.becomeBabylon();
                 }
