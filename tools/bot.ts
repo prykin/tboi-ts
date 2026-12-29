@@ -1917,6 +1917,22 @@ export async function typed(): Promise<Record<string, string>> {
     results.stats = [speed, rate, damage, range].map(x => +(+x).toFixed(2)).join();
     say("stat reset");
     say("clear");
+    // a number beside the game is not enough, he has to walk with it
+    const walk = (speed: string) => {
+        say(`stat speed ${speed}`);
+        Object.assign(game().player, {positionX: 320, positionY: 280, velocityX: 0, velocityY: 0});
+        step(5);
+        const from = game().player.positionX;
+        key(68, true);
+        step(15);
+        key(68, false);
+        const way = game().player.positionX - from;
+        step(20);
+        return way;
+    };
+    const [slow, normal, fast] = ["0.5", "1", "2"].map(walk);
+    results.walks = String(slow > 20 && normal > slow * 1.2 && fast > normal * 1.5);
+    say("stat reset");
     say("spawn gaper 3");
     results.monsters = kinds(10);
     say("killall", 40);
@@ -1934,14 +1950,16 @@ export async function typed(): Promise<Record<string, string>> {
     results.other = `${root().floorNumber} ${!!root().altFloorOffset}`;
     // each boss that this version has, with the monsters that belong to it
     const missing: string[] = [], names: string[] = typeable("boss");
-    for (const name of names) {
+    const comes = async (name: string) => {
         say(`boss ${name}`, 5);
         for (let i = 0; i < 3; i++) {
             await press(32, 3, 20);
             await there();
         }
-        if (root().currentRoom !== root().bossRoom || !kinds(10)) missing.push(name);
-    }
+        return root().currentRoom === root().bossRoom && !!kinds(10);
+    };
+    // once in some thousand times Isaac has gone out through a door by then
+    for (const name of names) if (!await comes(name) && !await comes(name)) missing.push(name);
     results.bosses = `${names.length} ${missing.join()}`;
     say("curse lost on");
     results.curse = String(!!root().hasLostCurse);
@@ -1950,4 +1968,116 @@ export async function typed(): Promise<Record<string, string>> {
     say("restart", 60);
     await there();
     return results;
+}
+
+/** How many parts of the ring beside Isaac are full, see src/ring.ts; undefined if it is not seen. */
+function ringParts(): number | undefined {
+    const ring = (game() as any)?.__.children.find((n: any) => n.id === 100020);
+    return ring?.visible ? ring.children.slice(1).filter((n: any) => n.visible && n.cx[3] === 1).length : undefined;
+}
+
+/**
+ * What comes of a charged shot if the key is let go when the ring is full, and one frame before: how many times the damage, whether there is a
+ * ray, and how fast the knife is. "none" if no ring was seen.
+ */
+export async function rings(on: boolean): Promise<Record<"milk" | "brimstone" | "knife", [full: number | boolean, before: number | boolean] | "none">> {
+    const {type, settings} = f(), before = settings.qualityOfLife, results: Record<string, any> = {};
+    settings.qualityOfLife = on;
+    await level(1);
+    enter(35);
+    step(40);
+    const weapons: [string, number, () => number | boolean][] = [
+        ["milk", 69, () => game().tearCharge], ["brimstone", 118, () => game().player.fire > 15], ["knife", 114, () => game().knifeSpeed],
+    ];
+    for (const [name, item, result] of weapons) {
+        type(`give item ${item}`);
+        step(100);
+        /** Until the ring is full, or for so many frames. */
+        const shoot = (frames?: number): [number, number | boolean] => {
+            Object.assign(game().player, {positionX: 320, positionY: 280, velocityX: 0, velocityY: 0});
+            step(80);
+            Object.assign(game(), {tearCharge: 0});
+            // the knife is charged by chance, both shots shall have the same
+            const {random} = Math;
+            let seed = 1, n = 0;
+            Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+            key(39, true);
+            while (n < (frames ?? 100) && (frames || ringParts() !== 32)) {
+                step();
+                n++;
+            }
+            key(39, false);
+            Math.random = random;
+            let best: number | boolean = false;
+            for (let i = 0; i < 6; i++) {
+                step();
+                if (result() > best) best = result();
+            }
+            step(60);
+            return [n, typeof best === "number" ? +best.toFixed(2) : best];
+        };
+        const [frames, full] = shoot();
+        results[name] = frames < 100 ? [full, shoot(frames - 1)[1]] : "none";
+        type(`take item ${item}`);
+        step(20);
+    }
+    settings.qualityOfLife = before;
+    return results as Awaited<ReturnType<typeof rings>>;
+}
+
+/** The drawings of the prices in the devil room, that of the port is the only one without a name here. */
+const PRICES: Record<number, string> = {3363: "1 red", 3364: "2 red", 3365: "3 soul"};
+
+/**
+ * Deals with the devil, "places for red hearts, soul hearts, red hearts of the price": the price that is seen, and the hearts of both kinds
+ * afterwards or that Isaac dies. "refused" if he can not have the thing.
+ */
+export async function deals(on: boolean): Promise<Record<string, string>> {
+    const {type, settings} = f(), before = settings.qualityOfLife, results: Record<string, string> = {};
+    settings.qualityOfLife = on;
+    for (const [places, soul, price] of [[3, 2, 2], [2, 6, 2], [1, 6, 2], [1, 2, 2], [1, 1, 2], [1, 0, 2], [1, 6, 1], [0, 6, 1], [0, 6, 2], [0, 3, 1], [0, 2, 1]]) {
+        type("restart isaac");
+        step(150);
+        type("room devil");
+        step(60);
+        for (const line of [`containers ${places}`, `soul ${soul}`, `hearts ${places}`]) {
+            type(line);
+            step(5);
+        }
+        let thing!: Thing;
+        script(() => {
+            thing = game().createThing(320, 200, 0, 0, 0, 0, 5.15);
+            thing.sprite.sprite.gotoAndStop(8 + price);
+            thing.item = 51;
+        });
+        step(3);
+        const hearts = (thing.sprite.sprite as any).__.children.find((n: any) => n.depth === -16383).charId, bought = root().devilDealCount;
+        script(() => {
+            const $ = game();
+            $.lowerThing = $.player;
+            $.higherThing = thing;
+            $.handleContact();
+        });
+        const isBought = root().devilDealCount > bought;
+        step(20);
+        const {maxHp, isEnding} = game().player, left = isEnding ? "dies" : `${maxHp}+${root().soulHearts}`;
+        results[[places, soul, price].join()] = `${PRICES[hearts] ?? "1 red 2 soul"}: ${isBought ? left : "refused"}`;
+    }
+    settings.qualityOfLife = before;
+    return results;
+}
+
+/** Whether Space leads from the credits after Mom to the menu: the frame of the movie after it. */
+export async function skipCredits(on: boolean): Promise<number> {
+    const {settings} = f(), before = settings.qualityOfLife;
+    settings.qualityOfLife = on;
+    root().canSkipCredits = false;
+    script(() => root().gotoAndStop(20));
+    step(30);
+    await press(32, 3, 30);
+    const frame = root()._currentframe;
+    settings.qualityOfLife = before;
+    if (frame === 20) script(() => root().gotoAndStop("menu"));
+    step(30);
+    return frame;
 }

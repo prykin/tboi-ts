@@ -19,33 +19,9 @@ Requirements: Node 22.18 or newer, Docker for the extraction.
 
 The first page has a logo for each version that was extracted. A click on it starts the game, the arrow keys with Enter and a gamepad work
 too. The first two switches below repair mistakes of the original, see [ORIGINAL-BUGS.md](ORIGINAL-BUGS.md): *Fix bugs* those that are only
-seen or heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never had:
-the window about something new does not stop the game any more, it is small and stands in the lower left corner; a wall of a secret room that
-was blown open stays open; Isaac wets himself only with the last half of a heart of any kind, not whenever the red ones are down to it; the
-seed of the run stands above the frames per second; Isaac can walk while he holds up what he has found; each wave of a challenge room charges
-the active item like a cleared room, not only the last one; the shop of the first floor is open without a key; the options say *Sound: on*
-instead of *Mute: off*; the note beside the collection says *Locked* for what was not found yet, and the last item is gone from it when the
-characters are shown; Ctrl or the right trigger, held for two and a half seconds, throws the trinkets and the card or pill on the floor around
-Isaac, except the Tick; Shift and Ctrl place no bomb in the older versions, and the hint in the first room has only E; a new run there forgets
-on which floor the last door to the devil room was, as in the Eternal Edition; Dead Bird, blue flies and other familiars, tears and bombs that
-seek a monster, Monstro's Tooth and The High Priestess leave an Eternal Fly alone until its owner is dead, before that nothing can hurt it,
-and then it is as red as an attack fly in the Eternal Edition too; Fistula and its pieces do not tremble in the first release, as in the later
-ones; the music loses its high and its lowest frequencies as long as the menu of the pause is open; left of the game, if there is room beside
-it, stand Isaac's speed, tears per second, damage, range and luck and how likely the door to the devil and to the angel is after the boss,
-provided that he is not hurt in that fight, and what was added or taken stands beside a number in green or red while it runs to the new one;
-right of the game lie the items that he has collected, with a white line around them and the name of the one under the mouse; in full screen
-both have a dark ground; Dead Cat gives nine more lives, and the number beside the hearts says how often Isaac comes back, x9 with the cat and
-x1 with 1up!; the last red heart may be empty as long as he has soul hearts or an eternal one, and at a blood donation machine, a devil beggar
-and with the IV Bag, Blood Rights and the Razor Blade he pays with the red ones first; the map shows what was left behind in a room with up to
-three symbols, and soul and eternal hearts, trinkets, red chests, beggars and each kind of machine have one of their own; the figure that
-comes from three Cubes of Meat leaves a trail of blood behind; the bar of the active item has as many parts as it needs rooms, and each fight
-fills one of them; and a run is saved in every door, in the pause, when the page is closed or put aside and whenever something changes, in the
-middle of a fight too: hearts, coins, keys, bombs, items, charge, what lies on the floor and which poops are broken. The seed decides about
-the floors, the rooms and their items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved
-run, the main menu has *Continue* in the place of *Start*: it leads back to the last room. A fight that was not over begins again, but Isaac
-has what he had, and what lay on the floor lies in the same place. A challenge goes on with the wave that was not beaten yet. The run is
-forgotten when Isaac dies, with an ending, with *Delete Save* and when a challenge begins. Without the switches the game does what the SWF
-does.
+seen or heard, *Fix the questionable ones too* those that change how the game plays. *Quality of life* is for comforts the original never
+had, all of them are in [QUALITY-OF-LIFE.md](QUALITY-OF-LIFE.md): a run goes on after the page was closed, numbers and items stand beside
+the game, the map shows what was left behind, and more. Without the switches the game does what the SWF does.
 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
@@ -232,9 +208,11 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   how often the drawing of Fistula changes. `await bot.leave()` plays a bit, and `await bot.goOn()` goes on with that run after a reload and
   lets Isaac die. `await bot.leaveFight("fight")`, `"boss"` or `"challenge"` stops in the middle of a fight, `await bot.fightAgain()` goes on
   with it and wins. `await bot.waves(true)` counts the charges for each wave of a challenge. `await bot.payments(true)` pays with hearts until
-  Isaac has none, `await bot.lives(true)` lets Dead Cat bring him back, `await bot.leftBehind()` looks at the map for each thing that can stay
-  in a room, `await bot.charges(true)` at the bar of each active item, `await bot.trail(true)` at the blood of the meat and `await
-  bot.besideTheGame()` at the panels in the window and in full screen. `await bot.typed()` types into the console and calls every boss.
+  Isaac has none, `await bot.lives(true)` lets Dead Cat bring him back, `await bot.leftBehind()` looks at the map for each thing that can
+  stay in a room, `await bot.charges(true)` at the bar of each active item, `await bot.trail(true)` at the blood of the meat and `await
+  bot.besideTheGame()` at the panels in the window and in full screen. `await bot.rings(true)` lets charged shots go when the ring beside
+  Isaac is full and one frame before. `await bot.deals(true)` buys from the devil with all kinds of hearts, `await bot.skipCredits(true)`
+  leaves the credits after Mom. `await bot.typed()` types into the console, walks with the speeds it sets and calls every boss.
   `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
   `bot.walk()` measures how evenly Isaac walks.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.

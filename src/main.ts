@@ -19,6 +19,7 @@ import {loadAllDrawings, loadingMessage, loadOpening, loadRest} from "./loading"
 import {menuShown, menuTicked, watchMouse} from "./menu";
 import {muffleTicked} from "./muffle";
 import {resumeTicked} from "./resume";
+import {ringTicked} from "./ring";
 import {seedShown, useSeed} from "./seed";
 import {settings} from "./settings";
 import {slide} from "./slide";
@@ -106,6 +107,7 @@ async function main(): Promise<void> {
     };
     control.ticked = () => {
         lead(release.movesBeforeKeys);
+        ringTicked();
         fadeTicked();
         // the seed, the numbers of Isaac and his items, see index.html
         document.body.classList.toggle("playing", isGameSeen());

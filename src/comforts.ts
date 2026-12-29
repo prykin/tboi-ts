@@ -5,7 +5,7 @@ import type {Geometry} from "./flash/library";
 import {assets} from "./flash/library";
 import {STRIDE} from "./flash/pack";
 import {Key} from "./flash/system";
-import type {Room, Thing} from "./game/types";
+import type {Room, Root, Thing} from "./game/types";
 import {Character, Kind} from "./game/values";
 import {settings} from "./settings";
 
@@ -354,6 +354,25 @@ export function bombOnlyOnE(): void {
     };
 }
 
+/** The frame of `_root` with the credits after Mom. */
+const CREDITS = 20;
+
+/** Space skips the credits after Mom too, like those of the other endings. The original only allows it when they were opened from the menu. */
+function creditsCanBeSkipped(): void {
+    const root = scripts.clips.get(0)!;
+    scripts.clips.set(0, {
+        ...root,
+        1($: Root) {
+            root[1].call($, $);
+            const {onEnterFrame} = $;
+            $.onEnterFrame = function () {
+                if (settings.qualityOfLife && $._currentframe === CREDITS) $.canSkipCredits = true;
+                onEnterFrame!.call($);
+            };
+        },
+    });
+}
+
 export function addComforts(): void {
     secretWaysStay();
     walksWhileLifting();
@@ -364,4 +383,5 @@ export function addComforts(): void {
     eternalFlies();
     fistulaKeepsStill();
     meatLeavesTrail();
+    creditsCanBeSkipped();
 }

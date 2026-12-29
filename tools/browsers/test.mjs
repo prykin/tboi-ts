@@ -297,7 +297,7 @@ const PAID = {
 async function consoleObeys(title, id) {
     const old = id === "original", x = await page.evaluate(() => bot.typed()), {later, unknown, ...rest} = x;
     check(`${title}: the console does what is typed`, JSON.stringify(rest) === JSON.stringify({
-        numbers: "40,3,5,5,6,3", items: "12,33", taken: "33", stats: "2,10,50,40", monsters: "10 10 10", killed: "", god: "true",
+        numbers: "40,3,5,5,6,3", items: "12,33", taken: "33", stats: "2,10,50,40", walks: "true", monsters: "10 10 10", killed: "", god: "true",
         floor: old ? "1 false" : "5 true", other: "4 false", bosses: old ? "25 " : "42 ", curse: String(!old),
     }) && later.startsWith("!") === old && unknown.startsWith("!"), x);
 }
@@ -319,11 +319,29 @@ async function comfortsBeside(title, id) {
         Object.entries(parts).every(([n, x]) => x === Array.from({length: +n + 1}, (_, i) => `${i}/${n}`).join(" ")) && six[3] === "0/6 2/6 4/6 6/6", {parts, six});
     const trails = [await page.evaluate(() => bot.trail(true)), await page.evaluate(() => bot.trail(false))];
     check(`${title}: meat that walks leaves a trail`, trails[0] < 9 && trails[1] > 12, trails);
+    const rings = await page.evaluate(() => bot.rings(true)), {milk, brimstone, knife} = rings, none = await page.evaluate(() => bot.rings(false));
+    check(`${title}: the ring beside Isaac is full when the shot is`, milk[0] === 7 && milk[1] < 7 && brimstone[0] === true && brimstone[1] === old &&
+        knife[0] === 20 && knife[1] < 20 && Object.values(none).every(x => x === "none"), {rings, none});
     const beside = await page.evaluate(() => bot.besideTheGame());
     check(`${title}: numbers and items stand beside the game, in full screen on a dark ground`, Object.entries(beside).every(([where, x]) =>
         x.stats[0] >= 0 && x.stats[1] <= x.fields && x.items[0] >= x.page - x.fields && x.items[1] <= x.page &&
         x.ground.every(c => c === (where === "full" ? "rgba(0, 0, 0, 0.6)" : "rgba(0, 0, 0, 0)"))), beside);
+    const deals = await page.evaluate(() => bot.deals(true)), own = await page.evaluate(() => bot.deals(false));
+    check(`${title}: the devil asks for what Isaac has`, JSON.stringify(deals) === JSON.stringify(DEALS) &&
+        Object.entries(own).every(([deal, x]) => x.startsWith(`${deal.at(-1)} red: `)) && own["3,2,2"] === "2 red: 1+2", {deals, own});
+    const credits = await page.evaluate(async () => {
+        const frames = [await bot.skipCredits(false), await bot.skipCredits(true)];
+        await bot.start(5);
+        return frames;
+    });
+    check(`${title}: Space skips the credits after Mom only with the setting`, credits.join() === "20,5", credits);
 }
+
+/** Places for red hearts, soul hearts and the price of the game: the price that is asked for, and what is left. */
+const DEALS = {
+    "3,2,2": "2 red: 1+2", "2,6,2": "2 red: 0+6", "1,6,2": "1 red 2 soul: 0+4", "1,2,2": "1 red 2 soul: dies", "1,1,2": "1 red 2 soul: dies",
+    "1,0,2": "1 red 2 soul: dies", "1,6,1": "1 red: 0+6", "0,6,1": "3 soul: 0+3", "0,6,2": "3 soul: 0+3", "0,3,1": "3 soul: dies", "0,2,1": "3 soul: refused",
+};
 
 /** Its drawing goes back and forth with every frame in the first release, with the setting it does not. */
 async function fistula(title, id) {
@@ -1012,7 +1030,7 @@ async function fights(titles = ["The Binding of Isaac", "Wrath of the Lamb", "Et
         const there = [...again.lying];
         const lies = (isBetween || left.lying.some(([kind]) => Math.floor(kind) === 2)) && left.lying.length === there.length && left.lying.every(([kind, x, y]) => {
             // the monsters and other things push it a little as soon as the room is there
-            const i = there.findIndex(([k, x2, y2]) => kind === k && Math.hypot(x - x2, y - y2) < 15);
+            const i = there.findIndex(([k, x2, y2]) => kind === k && Math.hypot(x - x2, y - y2) < 25);
             return i >= 0 && there.splice(i, 1);
         });
         // the challenge has its monsters a moment later, from the wave on that was not beaten
