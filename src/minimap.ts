@@ -78,6 +78,8 @@ export function mapShowsWhatIsLeft(): void {
                 if (settings.qualityOfLife) arrange($.minimapTile, undefined);
                 drawMinimap.call($);
             };
+            // the script of the room has drawn the map already, with the symbols of the game: they would be seen for one frame at every door
+            if (settings.qualityOfLife) $.drawMinimap();
         },
     });
 }

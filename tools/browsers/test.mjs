@@ -313,9 +313,9 @@ async function comfortsBeside(title, id) {
     const lives = await page.evaluate(() => bot.lives(true)), without = await page.evaluate(() => bot.lives(false));
     check(`${title}: Dead Cat has nine lives, 1up! one more`, lives.cat === "x9" && lives.up === "x1" && lives.both === "x10" && lives.back === 9 &&
         lives.after === "x8,x7,x6,x5,x4,x3,x2,x1," && without.back === 8, {lives, without});
-    const {several, broken, ...one} = await page.evaluate(() => bot.leftBehind());
+    const {several, broken, steady, ...one} = await page.evaluate(() => bot.leftBehind());
     check(`${title}: the map shows what was left behind`, Object.entries(one).every(([k, x]) => k === x) && Object.keys(one).length === (old ? 14 : 19) &&
-        several === "blood-machine,beggar,soul-heart" && broken === "", {one, several, broken});
+        several === "blood-machine,beggar,soul-heart" && broken === "" && /^1 of \d\d$/.test(steady), {one, several, broken, steady});
     const parts = await page.evaluate(() => bot.charges(true)), six = await page.evaluate(() => bot.charges(false));
     check(`${title}: the bar has a part for each room, and each fight fills one`, Object.keys(parts).length === 5 &&
         Object.entries(parts).every(([n, x]) => x === Array.from({length: +n + 1}, (_, i) => `${i}/${n}`).join(" ")) && six[3] === "0/6 2/6 4/6 6/6", {parts, six});

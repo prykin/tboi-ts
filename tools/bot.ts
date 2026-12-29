@@ -207,14 +207,14 @@ export async function level(chapter: number, alternative = false): Promise<void>
     step(40);
 }
 
-export function enter(room: number): void {
+export function enter(room: number, frames = 2): void {
     script(() => {
         game()?.hidePlayerThings();
         game()?.leaveRoom();
         root().currentRoom = room;
         root().gotoAndStop("reset");
     });
-    step(2);
+    step(frames);
 }
 
 /** Visits every room of the given chapters, with a few random items in each level. */
@@ -1811,6 +1811,18 @@ export async function leftBehind(): Promise<Record<string, string>> {
     for (const [name, kind] of there) seen[name] = leave([kind]);
     seen.several = leave([LEFT.coin, LEFT.beggar, LEFT["soul-heart"], LEFT["blood-machine"]]);
     seen.broken = leave([LEFT["blood-machine"]], true);
+    // the map in the first frames of a room that was seen before: it is there at once and does not change any more
+    leave([LEFT.coin, LEFT["soul-heart"]]);
+    const beside = [25, 34, 36, 45].find(c => r.roomLayouts[c] > 0)!, maps: string[] = [];
+    enter(beside);
+    step(20);
+    const last = game();
+    enter(35, 0);
+    for (let i = 0; i < 12; i++) {
+        if (game() !== last && game()?.minimapTile) maps.push(r.minimapBitmap.toImage().data.join());
+        step();
+    }
+    seen.steady = `${new Set(maps).size} of ${maps.length}`;
     r.itemCounts = old;
     settings.qualityOfLife = before;
     return seen;
