@@ -2,9 +2,10 @@
 // players. The game stands still behind it, unless `pause off` was typed. What it can do is in commands.ts.
 import {control} from "./flash/player";
 import {addCheats, commands, isSettled, run} from "./commands";
+import {statsShown} from "./stats";
 
-/** So many frames the movie goes on after a command, so that it can be seen what has come. */
-const AFTER = 4;
+/** So many frames the movie goes on after a command, so that it can be seen what has come: stats.ts looks at the numbers with every fifth one. */
+const AFTER = 7;
 /** Lines that stay, and how many suggestions are shown. */
 const LINES = 200, SUGGESTIONS = 12;
 /** What was typed before, for this tab only. */
@@ -45,6 +46,13 @@ function goOn(frames: number): void {
     control.paused = false;
 }
 
+/** The numbers beside the game run to the new ones although it stands still. */
+function showStats(now: number): void {
+    if (!isOpen) return;
+    if (control.paused) statsShown(now);
+    requestAnimationFrame(showStats);
+}
+
 function open(on: boolean): void {
     if (on === isOpen) return;
     isOpen = on;
@@ -56,6 +64,7 @@ function open(on: boolean): void {
         if (waits) control.paused = true;
         input.focus();
         suggest();
+        requestAnimationFrame(showStats);
     } else {
         control.paused = wasPaused;
         input.blur();

@@ -533,6 +533,8 @@ export const isSettled = (): boolean => !then && !(_root._currentframe === 2 && 
 const SHUT = 12;
 /** So hard hits every tear when `kill` is on. */
 const DEADLY = 1e4;
+/** Who hits Isaac when a deal with the devil is paid, and the least damage of the hit that comes if he can not pay. */
+const DEVIL = 200, DEADLY_DEAL = 10;
 
 /** What is still shut is opened as a bomb would do it. The later releases have a switch for that, but not for the doors that need a key. */
 function openDoors($: Room, opened: WeakSet<object>): void {
@@ -545,12 +547,21 @@ function openDoors($: Room, opened: WeakSet<object>): void {
     }
 }
 
+/** The game works out the speed and moves Isaac with it in the same script, so it has to read the fixed one there. */
+function fixSpeed(): void {
+    let speed = _root.playerSpeed;
+    Object.defineProperty(_root, "playerSpeed", {
+        configurable: true, enumerable: true, get: () => fixed.speed ?? speed, set: (x: number) => speed = x,
+    });
+}
+
 /** Has to come after everybody else who wraps scripts of the room. */
 export function addCheats(): void {
     const game = scripts.clips.get(6765)!;
     scripts.clips.set(6765, {
         ...game,
         1($: Room) {
+            if (!Object.getOwnPropertyDescriptor(_root, "playerSpeed")?.get) fixSpeed();
             const how = _root.roomLayouts?.length > 1 ? undefined : next, {challengeNumber, heavenlyLight} = _root;
             if (how) {
                 next = undefined;
@@ -571,10 +582,20 @@ export function addCheats(): void {
                     };
                 }
             }
-            const {hurtPlayer, onEnterFrame, getTearDamage, resetFireDelay, createThing, updatePlayer, hurtThing} = $, opened = new WeakSet<object>();
+            const {hurtPlayer, onEnterFrame, getTearDamage, resetFireDelay, createThing, hurtThing} = $, opened = new WeakSet<object>();
             /** Whether he could fly before `fly`. */
             let flew: boolean | undefined;
-            $.hurtPlayer = (...a) => !cheats.god && hurtPlayer.apply($, a);
+            /** The soul hearts at the beginning of the frame. */
+            let soul = 0;
+            $.hurtPlayer = (...a) => {
+                if (!cheats.god) return hurtPlayer.apply($, a);
+                // a deal that is too dear takes all of them before it kills him, so he would go on without any heart
+                if (a[1] === DEVIL && a[0] >= DEADLY_DEAL) {
+                    _root.soulHearts = soul;
+                    setContainers(soul > 0 || _root.hasEternalHeart ? 0 : 1);
+                }
+                return false;
+            };
             $.hurtThing = (thing, damage) => hurtThing.call($, thing, cheats.kill && damage > 0 && thing !== $.player ? DEADLY : damage);
             $.getTearDamage = () => {
                 const damage = getTearDamage.call($);
@@ -593,11 +614,8 @@ export function addCheats(): void {
                 }
                 return thing;
             };
-            $.updatePlayer = () => {
-                updatePlayer.call($);
-                if (fixed.speed !== undefined) _root.playerSpeed = fixed.speed;
-            };
             $.onEnterFrame = function () {
+                soul = _root.soulHearts;
                 if (cheats.doors) openDoors($, opened);
                 if (cheats.charge && _root.activeItem > 0) _root.itemCharge = 1;
                 onEnterFrame!.call($);
