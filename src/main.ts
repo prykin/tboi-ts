@@ -9,8 +9,10 @@ import {onClose} from "./flash/window";
 import {keepSavesUnder} from "./flash/storage";
 import {names} from "./game/names";
 import {applyChanges} from "./changes";
+import {drawing, loadDrawings} from "./drawings";
 import {fade, fadeTicked, isGameSeen} from "./fade";
 import {pollGamepads} from "./gamepad";
+import {itemsTicked} from "./items";
 import {watchKeys} from "./keyboard";
 import {lead} from "./lead";
 import {loadAllDrawings, loadingMessage, loadOpening, loadRest} from "./loading";
@@ -62,6 +64,7 @@ async function main(): Promise<void> {
     const [{root, game, clips, buttons}] = await Promise.all([
         release.code(), loadAssets(release.id, there[release.id], (n, total) => message.textContent = `Loading ${Math.round(n / total * 100)}%`),
     ]);
+    await loadDrawings();
     scripts.clips.set(0, root);
     scripts.clips.set(6765, game);
     for (const [id, s] of Object.entries(clips)) scripts.clips.set(Number(id), s);
@@ -87,7 +90,7 @@ async function main(): Promise<void> {
     message.textContent = "";
     if (import.meta.env.MODE !== "production") Object.assign(window, {
         flash: {
-            display, stats, control, audio, clock, renderer, settings, useSeed, statsOf, geometry: assets.geometry, step: () => step(canvas), render: (k?: number) => render(canvas, k),
+            display, stats, control, audio, clock, renderer, settings, useSeed, statsOf, drawing, geometry: assets.geometry, step: () => step(canvas), render: (k?: number) => render(canvas, k),
             advance: (now: number) => advance(canvas, now),
         },
     });
@@ -100,12 +103,13 @@ async function main(): Promise<void> {
     control.ticked = () => {
         lead(release.movesBeforeKeys);
         fadeTicked();
-        // the seed and the numbers of Isaac, see index.html
+        // the seed, the numbers of Isaac and his items, see index.html
         document.body.classList.toggle("playing", isGameSeen());
         menuTicked();
         unlockTicked();
         resumeTicked();
         statsTicked(canvas);
+        itemsTicked(canvas);
         muffleTicked();
     };
     control.shown = (now = performance.now()) => {

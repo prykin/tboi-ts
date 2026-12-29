@@ -214,8 +214,9 @@ function roomTicked(): void {
     if (isDue || hasFight && isOver(room)) writeNow(room);
 }
 
-/** Everything is in its place and Isaac is alive. */
-const isSettled = (room: Room): boolean => room.roomFrame > Math.max(SETTLED, settled) && (room.player.hp > 0 || _root.soulHearts > 0);
+/** Everything is in its place and Isaac is alive, with a heart of any kind. */
+const isSettled = (room: Room): boolean =>
+    room.roomFrame > Math.max(SETTLED, settled) && (room.player.hp > 0 || _root.soulHearts > 0 || !!_root.hasEternalHeart);
 /** Between two waves of a challenge there is no monster either, but the doors stay closed. */
 const isOver = (room: Room): boolean => room.lastEnemyCount === 0 && room.framesSinceClear > CLEAR && !waveToBeat();
 

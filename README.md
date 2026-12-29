@@ -33,12 +33,19 @@ and then it is as red as an attack fly in the Eternal Edition too; Fistula and i
 ones; the music loses its high and its lowest frequencies as long as the menu of the pause is open; left of the game, if there is room beside
 it, stand Isaac's speed, tears per second, damage, range and luck and how likely the door to the devil and to the angel is after the boss,
 provided that he is not hurt in that fight, and what was added or taken stands beside a number in green or red while it runs to the new one;
-and a run is saved in every door, in the pause, when the page is closed or put aside and whenever something changes, in the middle of a fight
-too: hearts, coins, keys, bombs, items, charge, what lies on the floor and which poops are broken. The seed decides about the floors, the
-rooms and their items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved run, the main menu
-has *Continue* in the place of *Start*: it leads back to the last room. A fight that was not over begins again, but Isaac has what he had, and
-what lay on the floor lies in the same place. A challenge goes on with the wave that was not beaten yet. The run is forgotten when Isaac dies,
-with an ending, with *Delete Save* and when a challenge begins. Without the switches the game does what the SWF does.
+right of the game lie the items that he has collected, with a white line around them and the name of the one under the mouse; in full screen
+both have a dark ground; Dead Cat gives nine more lives, and the number beside the hearts says how often Isaac comes back, x9 with the cat and
+x1 with 1up!; the last red heart may be empty as long as he has soul hearts or an eternal one, and at a blood donation machine, a devil beggar
+and with the IV Bag, Blood Rights and the Razor Blade he pays with the red ones first; the map shows what was left behind in a room with up to
+three symbols, and soul and eternal hearts, trinkets, red chests, beggars and each kind of machine have one of their own; the figure that
+comes from three Cubes of Meat leaves a trail of blood behind; the bar of the active item has as many parts as it needs rooms, and each fight
+fills one of them; and a run is saved in every door, in the pause, when the page is closed or put aside and whenever something changes, in the
+middle of a fight too: hearts, coins, keys, bombs, items, charge, what lies on the floor and which poops are broken. The seed decides about
+the floors, the rooms and their items, not about the fights, and `&seed=ABCD2345` in the address asks for one. As long as there is a saved
+run, the main menu has *Continue* in the place of *Start*: it leads back to the last room. A fight that was not over begins again, but Isaac
+has what he had, and what lay on the floor lies in the same place. A challenge goes on with the wave that was not beaten yet. The run is
+forgotten when Isaac dies, with an ending, with *Delete Save* and when a challenge begins. Without the switches the game does what the SWF
+does.
 
 The page remembers the choice, and Exit Game leads back to it. An address can skip it: `?version=eternal`, `wotl` or `original`, with
 `&fixBugs`, `&questionableFixes` and `&qualityOfLife` for the switches.
@@ -99,6 +106,9 @@ shared object takes the progress from `serial.txt`.
   triangles with multisampling gives the same edges as Flash without rasterizing SVG at runtime. Bitmaps are PNG, sounds are the original
   MP3 data in files with the names that the game has for them. The versions have the same recordings in different quality, all of them use the
   best one: the music comes from the first release with 128 kbit/s if its SWF is there, the later ones have it with less.
+- **Own drawings**, like the symbols on the map that the game does not have, are SVG files in `drawings/`, one unit is one pixel of the
+  game. The dev server and the build make one small file of them, `assets/qol-assets.bin` (`tools/drawings.ts`), apart from everything that
+  comes from the game.
 - **Code** is generated from the bytecode and not from the `.as` files of FFDec, because the latter are wrong in several places.
   `npm run verify` runs the bytecode and the TypeScript symbolically along the same paths, which are steered towards every branch, and
   compares every side effect.
@@ -208,7 +218,10 @@ room: Isaac, monsters, shots, pickups, doors, blocks), `Picture` (what shows a t
   watches them change. `await bot.flies()` tells who goes after an Eternal Fly, without *Quality of life* and with it, `await bot.trembles()`
   how often the drawing of Fistula changes. `await bot.leave()` plays a bit, and `await bot.goOn()` goes on with that run after a reload and
   lets Isaac die. `await bot.leaveFight("fight")`, `"boss"` or `"challenge"` stops in the middle of a fight, `await bot.fightAgain()` goes on
-  with it and wins. `await bot.waves(true)` counts the charges for each wave of a challenge.
+  with it and wins. `await bot.waves(true)` counts the charges for each wave of a challenge. `await bot.payments(true)` pays with hearts until
+  Isaac has none, `await bot.lives(true)` lets Dead Cat bring him back, `await bot.leftBehind()` looks at the map for each thing that can stay
+  in a room, `await bot.charges(true)` at the bar of each active item, `await bot.trail(true)` at the blood of the meat and `await
+  bot.besideTheGame()` at the panels in the window and in full screen.
   `await bot.redraw(300)` compares pictures of which only the changes were drawn with the same ones drawn from scratch.
   `bot.walk()` measures how evenly Isaac walks.
   `await bot.shake(1200, 120)` hammers the keys on a made up display of 120 Hz and checks that no object leaves its way in any picture.

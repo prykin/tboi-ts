@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 12 12">
+    <path fill="#cfcfcf" stroke="#000" stroke-width="1.1" d="M-3.9 -1.9L3.9 -1.9L3.9 4L-3.9 4Z"/>
+    <path fill="#cf1717" stroke="#000" stroke-width="0.6" d="M-2.7 -0.8L2.7 -0.8L2.7 1.5L-2.7 1.5Z"/>
+    <!-- the black edge is a heart of its own: the line around such a narrow notch would leave a crack -->
+    <path fill="#000" d="M0 -1C-1 -1.6 -2.4 -2.6 -2.4 -3.8C-2.4 -5.2 -0.9 -5.6 0 -4.7C0.9 -5.6 2.4 -5.2 2.4 -3.8C2.4 -2.6 1 -1.6 0 -1Z"/>
+    <path fill="#e02626" d="M0 -2C-0.6 -2.35 -1.5 -3 -1.5 -3.8C-1.5 -4.6 -0.6 -4.65 0 -3.8C0.6 -4.65 1.5 -4.6 1.5 -3.8C1.5 -3 0.6 -2.35 0 -2Z"/>
+</svg>

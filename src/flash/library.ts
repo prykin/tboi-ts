@@ -87,6 +87,8 @@ export const findExport = (name: unknown): number | undefined => exported.get(St
 export const base = "assets/";
 /** Set by vite.config.ts. */
 declare const ASSETS_VERSION: string;
+/** Changes with the files, so that no old one is taken for a new one. */
+export const assetsVersion = ASSETS_VERSION;
 
 /** What a version consists of: how many bytes `loadAssets` has to load, and the files with its geometry. */
 export interface Release { bytes: number; geometry: GeometryDef[] }
@@ -95,7 +97,7 @@ const START = "start";
 
 /** The versions whose files are there. */
 export async function versionsThere(): Promise<Record<string, Release>> {
-    const r = await fetch(`${base}versions.json?${ASSETS_VERSION}`);
+    const r = await fetch(`${base}versions.json?${assetsVersion}`);
     // the dev server answers with the page itself if there is no such file
     if (!r.ok || !r.headers.get("content-type")?.includes("json")) throw new Error('There are no files of the game. Run "npm run extract" first.');
     return r.json();
@@ -105,7 +107,7 @@ export async function loadAssets(version: string, release: Release, progress: (l
     const total = release.bytes;
     let loaded = 0;
     const fetchBuffer = async (name: string): Promise<ArrayBuffer> => {
-        const r = await fetch(`${base}${name}?${ASSETS_VERSION}`);
+        const r = await fetch(`${base}${name}?${assetsVersion}`);
         if (!r.ok) throw new Error(`${name}: HTTP ${r.status}. Run "npm run extract" first.`);
         const reader = r.body!.getReader();
         // into one buffer of the right size where the server tells it

@@ -1,4 +1,5 @@
 // Comforts of the setting `qualityOfLife` in the rooms. They are no repairs: the original means it that way, in all its versions.
+import {random} from "./flash/avm1";
 import {_root, scripts} from "./flash/display";
 import type {Geometry} from "./flash/library";
 import {assets} from "./flash/library";
@@ -302,6 +303,33 @@ function fistulaKeepsStill(): void {
     }
 }
 
+/** From three Cubes of Meat on they walk on legs of their own, small ones first, and the body without a head has a higher number than both. */
+const WALKS = 3, LARGE = 4;
+/** Pixels between two stains of its trail. */
+const STEP = 6;
+
+/** Meat that walks leaves a trail of blood behind. In the original there is only a small stain now and then, whether it walks or stands. */
+function meatLeavesTrail(): void {
+    const room = scripts.clips.get(6765)!;
+    scripts.clips.set(6765, {
+        ...room,
+        1($: Room) {
+            room[1].call($, $);
+            const {runGameLogic} = $, last = new WeakMap<Thing, [number, number]>();
+            $.runGameLogic = function () {
+                runGameLogic.call($);
+                if (settings.qualityOfLife) for (const meat of $.things) if (meat?.meatLevel >= WALKS && meat.meatLevel <= LARGE) {
+                    const {positionX: x, positionY: y} = meat, [x0, y0] = last.get(meat) ?? [x, y];
+                    if (!last.has(meat)) last.set(meat, [x, y]);
+                    if (Math.hypot(x - x0, y - y0) < STEP) continue;
+                    last.set(meat, [x, y]);
+                    $.drawStain(x, y, 1 + random(10), (0.3 + Math.random() * 0.25) * (meat.meatLevel === LARGE ? 1.4 : 1));
+                }
+            };
+        },
+    });
+}
+
 /** The keys on the floor of the first room, the row of them, and how far E moves to the left: to where the Eternal Edition has it. */
 const HINT = 6313, isKeys = (y: number): boolean => y > 2400 && y < 2830, TO_THE_MIDDLE = 605;
 /** Shift and Ctrl. */
@@ -335,4 +363,5 @@ export function addComforts(): void {
     firstShopIsOpen();
     eternalFlies();
     fistulaKeepsStill();
+    meatLeavesTrail();
 }

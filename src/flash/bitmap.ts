@@ -184,6 +184,17 @@ export class BitmapData {
         return u(d[i]) << 16 | u(d[i + 1]) << 8 | u(d[i + 2]);
     }
 
+    /** What is in it, for the page. */
+    toImage(): ImageData {
+        const d = this.memory(), image = new ImageData(this.width, this.height), {data} = image;
+        for (let i = 0; i < d.length; i += 4) {
+            const a = data[i + 3] = d[i + 3];
+            // the clamped array rounds
+            if (a) for (let k = i; k < i + 3; k++) data[k] = d[k] * 255 / a;
+        }
+        return image;
+    }
+
     setPixel(x: any, y: any, color: any): void {
         const px = Math.trunc(Number(x)), py = Math.trunc(Number(y));
         if (!(px >= 0 && py >= 0 && px < this.width && py < this.height)) return;

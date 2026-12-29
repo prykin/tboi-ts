@@ -17,6 +17,9 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   the check and decides on its own whose name it is, `outside.ts` looks for old names in the code that is not generated. `types.ts` has the
   types of the variables, `bugs.ts` the mistakes of the original, `annotate.ts` puts both into the generated code. One dictionary for all
   versions; a mistake that not all of them have, or a function that does something else in one of them, says so (`in`, `times`).
+- `drawings/`: drawings that the game does not have, as SVG, one unit is one pixel of the game: only `path` with M, L, C, Z and `ellipse`. They are
+  drawn for the port and never copied from the game. `tools/drawings.ts` makes `assets/qol-assets.bin` of them for the dev server and the build,
+  `src/drawings.ts` loads it and gives the shapes numbers from 200000 on.
 - `ORIGINAL-BUGS.md`: **generated** from `tools/names/bugs.ts` by `npm run convert`.
 - `tools/repairs.ts`, `tools/repairs`: tries the repairs in the running game. `known.ts` and `found.ts` have what the Eternal Edition still gets
   wrong, `older.ts` what only the older versions do.
@@ -35,27 +38,30 @@ refactoring. `src/game` stays generated and checked against the bytecode until t
   `PAGES` has all pages. `src/keyboard.ts`: the same with keys, without taking any from the game. Buttons may wait for a key themselves (`on
   (keyPress)`), the first release does so on the page of the characters: `pressKey()` in `player.ts`, `setKey()` alone does not reach them.
   `src/unlock.ts`: the window about something new, with `qualityOfLife` in the corner and without a pause. `src/comforts.ts`: the other comforts in
-  the rooms, and no bomb on Shift and Ctrl. `src/drop.ts`: Ctrl or the right trigger, held, empties the pockets; it asks for the real key, the
-  scripts do not see Ctrl with `qualityOfLife`. `src/pages.ts`: those of the menus, `src/letters.ts` puts new words together from letters of other
-  drawings, there is no font for the menu. `src/seed.ts`: the seed of a run, it replaces `Math.random` only while a floor or a new room is laid out
-  and only with `qualityOfLife`; the original has no seed. `src/resume.ts`: a run that goes on after the page was closed. It writes down the plain
-  values of `_root` before each room is built, in the pause and when the page goes away outside of a fight (`leaving()`), and soon after each change
-  of what `roomTicked()` compares: what Isaac has, what lies on the floor, what is broken. In a fight the room is written down as not visited, that
-  is what the game itself does when Isaac is teleported out of one, so the fight begins anew and `roomsSetUp` keeps the layout from giving its
-  things twice; `OF_ROOM` and `sameMonsters()` bring the same monsters with their champions, and a challenge has to be started again with the wave
-  of `waveToBeat()`: `_root.challengeDone` is true as soon as the last wave is there, not when it is beaten. Something new that Isaac can have
-  belongs into that comparison; a new variable of the game that is no part of a run (progress, options, loading, sound) belongs into its lists.
-  CONTINUE in the menu is put together from letters of other words. `src/stats.ts`: the numbers left of the game. The game knows damage and
-  range only after a tear was shot, so its own `createThing()` makes one that is not in the room, and nothing of it may stay; the icons are drawings
-  of the menus as SVG. After a change run `bot.numbers()` and `bot.changes()`. They and the seed come and go with the picture of the
-  game, `isGameSeen()` in `src/fade.ts`. `src/lead.ts`: lets Isaac walk through the doors and shows him one frame ahead
-  of the logic, the latter only where the version moves him before it reads the keys (`movesBeforeKeys`). `src/loading.ts`: the order in which
-  drawings and sounds are loaded, and the waiting for drawings that are not there; what is in which file is decided in `tools/extract.ts`. Whatever
-  draws into a `BitmapData` needs its drawings before that. `src/fade.ts`: soft fade of the whole screen instead of the one of the game.
-  `src/muffle.ts`: the dull music in the pause; all music goes through the filters of `sound.ts`, which change nothing otherwise. `src/slide.ts`:
-  the way between the pages of the main menu, by the time of each picture. `src/changes.ts`: what the owner wants to be different from the original,
-  it wraps scripts of `src/game` and has to work in all versions. A wrapper calls the script with `.call($)`: some scripts use `this`, without it
-  the old room was missing behind the doors.
+  the rooms, and no bomb on Shift and Ctrl. `src/health.ts`: empty red hearts, the order in which he pays with his hearts and the number of lives; the
+  first release takes whoever has no red heart for dead, so it is told something else for the moment of the hit. `src/minimap.ts`: what was left
+  behind in a room, from `_root.roomPickups`. `src/charge.ts`: the bar of the active item. After a change there run `bot.payments()`, `bot.lives()`,
+  `bot.leftBehind()`, `bot.charges()`. `src/drop.ts`: Ctrl or the right trigger, held, empties the pockets; it asks for the real key, the scripts do
+  not see Ctrl with `qualityOfLife`. `src/pages.ts`: those of the menus, `src/letters.ts` puts new words together from letters of other drawings,
+  there is no font for the menu. `src/seed.ts`: the seed of a run, it replaces `Math.random` only while a floor or a new room is laid out and only
+  with `qualityOfLife`; the original has no seed. `src/resume.ts`: a run that goes on after the page was closed. It writes down the plain values of
+  `_root` before each room is built, in the pause and when the page goes away outside of a fight (`leaving()`), and soon after each change of what
+  `roomTicked()` compares: what Isaac has, what lies on the floor, what is broken. In a fight the room is written down as not visited, that is what
+  the game itself does when Isaac is teleported out of one, so the fight begins anew and `roomsSetUp` keeps the layout from giving its things twice;
+  `OF_ROOM` and `sameMonsters()` bring the same monsters with their champions, and a challenge has to be started again with the wave of
+  `waveToBeat()`: `_root.challengeDone` is true as soon as the last wave is there, not when it is beaten. Something new that Isaac can have belongs
+  into that comparison; a new variable of the game that is no part of a run (progress, options, loading, sound) belongs into its lists. CONTINUE in
+  the menu is put together from letters of other words. `src/stats.ts`: the numbers left of the game. The game knows damage and range only after a
+  tear was shot, so its own `createThing()` makes one that is not in the room, and nothing of it may stay; the icons are drawings of the menus as SVG.
+  After a change run `bot.numbers()` and `bot.changes()`. `src/items.ts`: what Isaac has collected, right of the game, `src/beside.ts`: the two fields
+  beside it, nothing may stand on the picture. The numbers, the items and the seed come and go with the picture of the game, `isGameSeen()` in
+  `src/fade.ts`. `src/lead.ts`: lets Isaac walk through the doors and shows him one frame ahead of the logic, the latter only where the version moves
+  him before it reads the keys (`movesBeforeKeys`). `src/loading.ts`: the order in which drawings and sounds are loaded, and the waiting for drawings
+  that are not there; what is in which file is decided in `tools/extract.ts`. Whatever draws into a `BitmapData` needs its drawings before that.
+  `src/fade.ts`: soft fade of the whole screen instead of the one of the game. `src/muffle.ts`: the dull music in the pause; all music goes through
+  the filters of `sound.ts`, which change nothing otherwise. `src/slide.ts`: the way between the pages of the main menu, by the time of each picture.
+  `src/changes.ts`: what the owner wants to be different from the original, it wraps scripts of `src/game` and has to work in all versions. A wrapper
+  calls the script with `.call($)`: some scripts use `this`, without it the old room was missing behind the doors.
 
 ## Rules of the runtime
 

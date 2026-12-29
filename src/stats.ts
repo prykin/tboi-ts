@@ -1,6 +1,7 @@
 // What Isaac can do, in numbers beside the game: speed, tears per second, damage, range and luck, and how likely the door to the devil or the
 // angel is. What was added or taken stands beside its number for a moment. With `qualityOfLife` only, the original shows no more than a few bars in
 // the pause.
+import {field, NARROWEST} from "./beside";
 import {isGameSeen} from "./fade";
 import {_root, scripts} from "./flash/display";
 import {assets, isThere, unpack} from "./flash/library";
@@ -152,12 +153,9 @@ interface Row {
 /** Frames between two looks at the numbers, and frames until those of a new room are right. */
 const EVERY = 5, SETTLED = 5;
 /**
- * The largest size of the letters in pixels, the smallest one that can be read, and how many times that size the panel is wide with what is added and
- * without.
+ * The largest size of the letters in pixels, the smallest one that can be read, and how many times that size the panel is wide with what is added.
  */
-const LARGE = 18, SMALL = 9, WIDE = 10, NARROW = 6;
-/** The picture of the game begins with a black edge of its own, this part of its width. */
-const EDGE = 0.01;
+const LARGE = 18, SMALL = 9, WIDE = 10;
 /** The frame of `_root` with the main menu. */
 const MENU = 5;
 
@@ -186,20 +184,21 @@ function begin(stats: [Stat, number][]): void {
 }
 
 /**
- * Called after each frame of the movie. The panel stands in the middle of the black field left of the game and only if there is room for it, it never
+ * Called after each frame of the movie. The panel stands in the middle of the field left of the game and only if there is room for it, it never
  * covers the picture.
  */
 export function statsTicked(canvas: HTMLCanvasElement): void {
     if (_root._currentframe === MENU) isNew = true;
     if (frames++ % EVERY) return;
-    const $ = _root.room, left = canvas.offsetLeft;
+    const $ = _root.room, {width, middle, isPatterned} = field(canvas);
     panel ??= document.querySelector<HTMLElement>("#stats")!;
-    panel.hidden = !settings.qualityOfLife || left < SMALL * NARROW;
+    panel.hidden = !settings.qualityOfLife || width < NARROWEST;
     // without a room the old numbers fade with the picture
     if (panel.hidden || !$?.player || !$.itemCounts || $.roomFrame < SETTLED) return;
     if (!Object.values(ICONS).every(({shape}) => isThere(assets.meshes[shape], false))) return;
-    panel.style.fontSize = `${Math.min(LARGE, Math.max(SMALL, left / WIDE))}px`;
-    panel.style.width = `${left + canvas.offsetWidth * EDGE}px`;
+    panel.style.fontSize = `${Math.min(LARGE, Math.max(SMALL, width / WIDE))}px`;
+    panel.style.left = `${middle}px`;
+    panel.classList.toggle("backed", isPatterned);
     const all = statsOf($), stats = (Object.keys(ICONS) as Stat[]).filter(stat => all[stat] !== undefined).map((stat): [Stat, number] =>
         [stat, rounded(stat, all[stat]!)]);
     if (isNew || stats.length !== rows.length) {

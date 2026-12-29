@@ -11,15 +11,26 @@
         #stage { position: fixed; touch-action: none; }
         #message { position: fixed; inset: 0; display: grid; place-items: center; color: #ccc; font: 20px sans-serif; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
         #fps, .playing #seed, #stats svg, #stats b { opacity: 0.6; }
+        #items img { opacity: 0.7; }
         /* they come and go with the picture of the game */
-        #seed, #stats { opacity: 0; transition: opacity 0.3s; }
-        .playing #stats { opacity: 1; }
-        #fps, #seed, #stats { position: fixed; color: #fff; font: 11px ui-monospace, monospace; pointer-events: none; }
+        #seed, #stats, #items, #tip { opacity: 0; transition: opacity 0.3s; }
+        .playing #stats, .playing #items, .playing #tip { opacity: 1; }
+        #fps, #seed, #stats, #items, #tip { position: fixed; color: #fff; font: 11px ui-monospace, monospace; pointer-events: none; }
         #fps, #seed { right: 6px; bottom: 4px; text-shadow: 0 0 2px #000, 0 0 2px #000; }
         /* as wide as "60 fps, logic 30" below it */
         #seed { bottom: 18px; font-size: 19.5px; }
-        #stats { left: 0; top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: 1.6em 5ch; justify-content: center; gap: 0.7em 0.6em; align-items: center; line-height: 1; }
-        #stats[hidden] { display: none; }
+        #stats, #items { top: 50%; transform: translate(-50%, -50%); display: grid; padding: 0.8em; }
+        #stats[hidden], #items[hidden], #tip[hidden] { display: none; }
+        /* in full screen they stand on the pattern of the game */
+        .backed { background: rgb(0 0 0 / 0.6); }
+        #stats { grid-template-columns: 1.6em 5ch; gap: 0.7em 0.6em; align-items: center; line-height: 1; }
+        /* it is as wide as src/items.ts makes it, with 8 of the 12 pixels beside the pictures */
+        #items { padding: 8px; }
+        /* a white line around each of them, the drawings end with a black one */
+        #items img { width: 84%; aspect-ratio: 1; margin: 8%; --edge: 1.3px;
+            filter: drop-shadow(var(--edge) 0 #fff) drop-shadow(calc(-1 * var(--edge)) 0 #fff) drop-shadow(0 var(--edge) #fff) drop-shadow(0 calc(-1 * var(--edge)) #fff); }
+        #items .named { opacity: 1; }
+        #tip { padding: 0.4em 0.7em; background: rgb(0 0 0 / 0.85); font-size: 13px; white-space: nowrap; }
         #stats svg { width: 1.6em; height: 1.6em; fill: currentColor; }
         #stats span { white-space: nowrap; }
         #stats b { font-weight: normal; }
@@ -34,6 +45,8 @@
 <div id="fps"></div>
 <div id="seed"></div>
 <div id="stats"></div>
+<div id="items" hidden></div>
+<div id="tip" hidden></div>
 <div id="message">Loading</div>
 <script type="module" src="/src/main.ts"></script>
 </body>

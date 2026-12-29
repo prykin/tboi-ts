@@ -2,6 +2,7 @@ import {createHash} from "node:crypto";
 import {existsSync, readFileSync} from "node:fs";
 import {defineConfig} from "vite";
 import type {Plugin} from "vite";
+import {ownDrawings, packDrawings} from "./tools/drawings.ts";
 
 /**
  * LOOP_GUARD=1 npm run dev: stops scripts that would hang the page, so that the smoke test can report where it happened. The limit is high because
@@ -23,11 +24,12 @@ const loopGuard: Plugin = {
 const hash = createHash("sha256");
 const files = ["versions.json", ...["original", "wotl", "eternal"].flatMap(v => [`${v}/library.bin`, `${v}/meshes.bin`, `${v}/logo.svg`])];
 for (const f of files) if (existsSync(`public/assets/${f}`)) hash.update(readFileSync(`public/assets/${f}`));
+hash.update(packDrawings());
 
 export default defineConfig(({mode}) => ({
     base: "./",
     define: {ASSETS_VERSION: JSON.stringify(hash.digest("hex").slice(0, 10))},
-    plugins: process.env.LOOP_GUARD ? [loopGuard] : [],
+    plugins: [ownDrawings(), ...process.env.LOOP_GUARD ? [loopGuard] : []],
     // `--mode smoke` is the build for tools/browsers: with the bot, without a copy of the assets
     build: mode === "smoke"
         ? {

@@ -1597,3 +1597,288 @@ export async function pockets(): Promise<{
     step(40);
     return {short, long, lying, apart: Number.isFinite(apart) ? apart : 0, far, back, tick, bombs, devil: String(r.lastDevilFloor)};
 }
+
+/** Red and soul hearts, and whether the eternal one is there. */
+const health = (): string => {
+    const {player} = game(), r = root();
+    return player.isEnding ? "dead" : `${player.hp}/${r.soulHearts}${r.hasEternalHeart ? "e" : ""}`;
+};
+
+/**
+ * Isaac pays with his hearts until he has none left: at the blood donation machine on an early floor and in the Womb, at the devil beggar and with the
+ * Razor Blade, where there are such things. Then what two hits do to the soul hearts behind an empty red one, whether a payment that he is protected from
+ * takes something, and what the empty heart looks like: its frame, and in how many colours it blinks.
+ */
+export async function payments(on: boolean): Promise<Record<"machine" | "womb" | "beggar" | "razor" | "hits" | "free" | "empty", string>> {
+    const {settings} = f(), before = settings.qualityOfLife, r = root(), hasEternal = r.hasEternalHeart !== undefined;
+    settings.qualityOfLife = on;
+    await level(1);
+    const begin = (red: number, soul: number, eternal = false) => {
+        const {player} = game();
+        r.itemCounts.fill(0);
+        game().itemCounts.fill(0);
+        Object.assign(player, {hp: red, maxHp: 3, isEnding: false});
+        r.soulHearts = soul;
+        if (hasEternal) r.hasEternalHeart = eternal;
+        game().gameOverTimer = 0;
+        player.sprite.gotoAndStop(1);
+    };
+    const pay = (once: () => void, floor = 1): string => {
+        enter(35);
+        step(30);
+        begin(1.5, 1, true);
+        const seen = [health()], real = r.floorNumber;
+        for (let i = 0; i < 12 && seen.at(-1) !== "dead"; i++) {
+            script(() => {
+                Object.assign(game(), {invulnerableUntil: 0, shieldTimer: -1, unicornTimer: -1});
+                r.floorNumber = floor;
+                once();
+                r.floorNumber = real;
+                seen.push(health());
+                game().player.isEnding = false;
+            });
+        }
+        return seen.join(" ");
+    };
+    const touch = (kind: number) => () => {
+        const $ = game(), machine = $.createThing(320, 200, 0, 0, 0, 0, kind);
+        [$.lowerThing, $.higherThing] = [$.player, machine];
+        $.handleContact();
+        machine.isFinished = true;
+    };
+    const razor = () => {
+        const $ = game();
+        // twice, as in the script of the item
+        for (let i = 0; i < 2; i++) {
+            if ($.player.hp > 0.5 || !(r.soulHearts > 0)) {
+                $.tmp11 = r.soulHearts;
+                r.soulHearts = 0;
+                $.hurtPlayer(0.5, 202, undefined!);
+                r.soulHearts = $.tmp11;
+            } else $.hurtPlayer(0.5, 202, undefined!);
+            $.invulnerableUntil = 0;
+        }
+    };
+    const machine = pay(touch(5.080000001)), womb = pay(touch(5.080000001), 7), beggar = hasEternal ? pay(touch(5.080000031)) : "", blade = pay(razor);
+    const hits: string[] = [];
+    begin(0, 1);
+    for (let i = 0; i < 2; i++) script(() => {
+        game().invulnerableUntil = 0;
+        game().hurtPlayer(0.5, 10, undefined!);
+        hits.push(health());
+        game().player.isEnding = false;
+    });
+    begin(1, 1, true);
+    let free = "";
+    script(() => {
+        game().shieldTimer = 100;
+        touch(5.080000001)();
+        free = health();
+        game().shieldTimer = -1;
+    });
+    begin(0, 1);
+    const colours = new Set<string>(), heart = (r.hud.heartBar as any).h0;
+    step(30);
+    for (let i = 0; i < 40; i++) {
+        step();
+        colours.add(heart.__.cx.join());
+    }
+    const empty = `${heart._currentframe},${colours.size}`;
+    settings.qualityOfLife = before;
+    return {machine, womb, beggar, razor: blade, hits: hits.join(" "), free, empty};
+}
+
+/** The number beside the hearts with Dead Cat, with 1up! and with both, how often the cat brings Isaac back, and the number after each time. */
+export async function lives(on: boolean): Promise<{cat: string; up: string; both: string; back: number; after: string}> {
+    const {settings} = f(), before = settings.qualityOfLife, r = root();
+    settings.qualityOfLife = on;
+    const take = (...items: number[]): string => {
+        r.itemCounts.fill(0);
+        game().itemCounts.fill(0);
+        r.passiveItems = [];
+        for (const item of items) {
+            script(() => {
+                // the game gives a character his first item in the same way
+                const $ = game();
+                $.higherThing = $.player;
+                Object.assign($.player, {item, isEmpty: false});
+                $.lastItemFrame = -100;
+                $.collectItem();
+            });
+            step(40);
+        }
+        return r.hud.livesText;
+    };
+    await level(1);
+    enter(35);
+    step(40);
+    // whoever has died before has no red heart, and the first release does not hurt him then
+    game().player.hp = game().player.maxHp;
+    const up = take(11), both = take(81, 11), cat = take(81), after: string[] = [];
+    let back = 0;
+    for (; back < 15; back++) {
+        script(() => {
+            const $ = game();
+            r.soulHearts = 0;
+            Object.assign($, {invulnerableUntil: 0, shieldTimer: -1, unicornTimer: -1});
+            $.hurtPlayer(100, 200, undefined!);
+        });
+        const room = game();
+        for (let i = 0; i < 200 && (game() === room || !game()?.player); i++) step();
+        if (game() === room) break;
+        step(40);
+        after.push(r.hud.livesText);
+    }
+    // the way out of the death page
+    settings.qualityOfLife = before;
+    return {cat, up, both, back, after: after.join()};
+}
+
+/** Kinds of pickups, machines and beggars, as the game writes them down, and the symbol of each on the map. */
+const LEFT: Record<string, [frame: number, kind: number, item?: number]> = {
+    heart: [1, 1], "soul-heart": [1, 3], "eternal-heart": [1, 4], coin: [2, 1], key: [3, 1], bomb: [4, 1], chest: [5, 1], "red-chest": [5, 2], "golden-chest": [6, 1], pill: [7, 3],
+    card: [7, 12], trinket: [7, 30], "slot-machine": [8, 0], "fortune-machine": [8, 41], "blood-machine": [8, 1], beggar: [8, 2], "devil-beggar": [8, 31], "shell-game": [8, 10],
+    item: [10, 0, 45],
+};
+/** The symbols of the game itself, see src/minimap.ts. */
+const SYMBOLS = ["heart", "coin", "key", "bomb", "chest", "golden-chest", "card", "pill", "slot-machine", "item"];
+
+/**
+ * Each of these things is left behind in a room, and Isaac comes back: what the map shows for it. The last ones are several things at once, and a
+ * machine that was blown up.
+ */
+export async function leftBehind(): Promise<Record<string, string>> {
+    const {settings, drawing} = f(), before = settings.qualityOfLife, seen: Record<string, string> = {}, r = root();
+    settings.qualityOfLife = true;
+    await level(1);
+    const old = r.itemCounts;
+    const names = Object.keys(LEFT).map(name => [name, SYMBOLS.includes(name) ? 6552 + SYMBOLS.indexOf(name) : drawing(name)]);
+    const leave = (list: [number, number, number?][], destroy = false): string => {
+        enter(35);
+        step(12);
+        script(() => {
+            for (const t of game().things) if (t?.kind === 5) t.isFinished = true;
+        });
+        step(3);
+        list.forEach(([frame, kind, item = 0], i) => script(() => game().createThing(140 + i * 110, 180, 0, 0, 0, 0, 5 + frame / 100 + item / 1e4 + kind / 1e9)));
+        // a bomb does nothing to a machine that has just come
+        step(40);
+        if (destroy) {
+            script(() => {
+                const machine = game().things.find(t => t?.kind === 5)!;
+                Object.assign(game().player, {positionX: 480, positionY: 400});
+                game().invulnerableUntil = 1e5;
+                // beside it, the game divides by the distance
+                game().spawnExplosion(machine.positionX, machine.positionY + 15);
+            });
+            step(100);
+            // what falls out of it is taken away, only the wreck stays
+            for (const t of game().things) if (t?.kind === 5 && t.sprite._currentframe !== 8) t.isFinished = true;
+            step(5);
+        }
+        const tile = game().minimapTile as any;
+        script(() => {
+            game().index = r.currentRoom;
+            game().showPickupIcon();
+        });
+        return tile.__.children.filter((n: any) => n.depth >= 0).map((n: any) => names.find(([, id]) => id === n.id)?.[0] ?? n.id).join();
+    };
+    // the first release has neither trinkets nor these three
+    const there = Object.entries(LEFT).filter(([name]) => r.trinketPool || !["trinket", "devil-beggar", "fortune-machine", "eternal-heart", "red-chest"].includes(name));
+    for (const [name, kind] of there) seen[name] = leave([kind]);
+    seen.several = leave([LEFT.coin, LEFT.beggar, LEFT["soul-heart"], LEFT["blood-machine"]]);
+    seen.broken = leave([LEFT["blood-machine"]], true);
+    r.itemCounts = old;
+    settings.qualityOfLife = before;
+    return seen;
+}
+
+/** The bar of each active item that has to be charged: how many parts it has and how many are lit after each room, for all that differ from `1/2 2/2`. */
+export async function charges(on: boolean): Promise<Record<string, string>> {
+    const {settings} = f(), before = settings.qualityOfLife, r = root(), seen: Record<string, string> = {};
+    settings.qualityOfLife = on;
+    await level(1);
+    enter(35);
+    step(20);
+    const rooms = game().roomsToCharge as number[];
+    for (const [item, n] of rooms.entries()) if (n > 0 && !seen[n]?.includes(`(${item})`)) {
+        r.activeItem = item;
+        r.itemCharge = 0;
+        const steps: string[] = [];
+        for (let k = 0; k <= n; k++) {
+            step(20);
+            const parts = (r.hud.item as any).__.children.filter((c: any) => c.visible && (c.depth >= 0 || c.id === 785));
+            steps.push(`${parts.filter((c: any) => c.cx[4] > 0).length}/${parts.length}`);
+            // the way the game does it after a fight
+            if (k < n) r.itemCharge += 1 / n;
+        }
+        const text = steps.join(" ");
+        seen[n] = !seen[n] ? text : seen[n] === text ? text : `${seen[n]} | ${item}: ${text}`;
+    }
+    r.activeItem = 0;
+    settings.qualityOfLife = before;
+    return seen;
+}
+
+/** The meat from three cubes follows Isaac around the room: how many pixels it walks for each stain of blood. */
+export async function trail(on: boolean): Promise<number> {
+    const {settings} = f(), before = settings.qualityOfLife, r = root();
+    settings.qualityOfLife = on;
+    await level(1);
+    enter(35);
+    step(20);
+    const $ = game(), {drawStain} = $;
+    r.itemCounts[73] = $.itemCounts[73] = 3;
+    step(20);
+    const meat = $.things.find(t => t?.meatLevel >= 3)!;
+    let stains = 0, way = 0;
+    $.drawStain = function (...a) {
+        if (Math.hypot(a[0] - meat.positionX, a[1] - meat.positionY) < 12) stains++;
+        return drawStain.apply($, a);
+    };
+    for (let i = 0; i < 240; i++) {
+        const [x, y] = [[480, 380], [480, 220], [160, 220], [160, 380]][Math.floor(i / 30) % 4], {player} = $, {positionX, positionY} = meat;
+        player.positionX += Math.max(-9, Math.min(9, x - player.positionX));
+        player.positionY += Math.max(-7, Math.min(7, y - player.positionY));
+        step();
+        way += Math.hypot(meat.positionX - positionX, meat.positionY - positionY);
+    }
+    r.itemCounts[73] = 0;
+    settings.qualityOfLife = before;
+    return +(way / Math.max(1, stains)).toFixed(1);
+}
+
+/** Where the numbers and the items stand on a wide page: in the window, then in full screen, where the pattern of the game is behind them. */
+export async function besideTheGame(): Promise<Record<"window" | "full", {page: number; fields: number; stats: number[]; items: number[]; ground: string[]}>> {
+    const {settings} = f(), before = settings.qualityOfLife, r = root(), {passiveItems} = r;
+    settings.qualityOfLife = true;
+    await level(1);
+    enter(35);
+    r.passiveItems = [1, 4, 12, 73, 73, 120, 7];
+    const width = Object.getOwnPropertyDescriptor(window, "innerWidth")!;
+    window.innerWidth = Math.round(innerHeight * 16 / 9);
+    const look = () => {
+        f().render();
+        step(10);
+        const canvas = document.querySelector<HTMLElement>("#stage")!, {clientWidth: w} = canvas, stage = r.saveFile.data.full ? (r.resolutions as any)[r.resolution][0] : 800;
+        const fields = Math.round((window.innerWidth - 6.4 * r._xscale * w / stage) / 2), panels = ["#stats", "#items"].map(s => document.querySelector<HTMLElement>(s)!);
+        const [stats, items] = panels.map(p => p.getBoundingClientRect()).map(b => [b.left, b.right, b.top, b.bottom].map(Math.round));
+        return {page: window.innerWidth, fields, stats, items, ground: panels.map(p => getComputedStyle(p).backgroundColor)};
+    };
+    const result = {window: look(), full: undefined as any};
+    // a wide display, the game takes 1280×720 for it
+    const {screenWidth, wideScreen, resolution} = r;
+    Object.assign(r, {screenWidth: 1920, wideScreen: 2, resolution: undefined});
+    r.saveFile.data.full = true;
+    script(() => r.applyWindowSize(undefined));
+    result.full = look();
+    r.saveFile.data.full = false;
+    Object.assign(r, {screenWidth, wideScreen, resolution});
+    script(() => r.applyWindowSize(undefined));
+    Object.defineProperty(window, "innerWidth", width);
+    f().render();
+    r.passiveItems = passiveItems;
+    step(10);
+    settings.qualityOfLife = before;
+    return result;
+}

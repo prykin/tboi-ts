@@ -273,6 +273,38 @@ async function menuKeys(title) {
     check(`${title}: the menus work with keys, the characters with the gamepad too`, !wrong.length, wrong);
 }
 
+/** Without the setting the last half of a red heart stays, the first release dies without a red one, and there is no eternal heart in it. */
+const PAID = {
+    original: {machine: "1.5/1 1/1 0.5/1 0/1 0/0.5 dead", womb: "1.5/1 0.5/1 0/0.5 dead", beggar: "", razor: "1.5/1 0.5/1 0/0.5 dead"},
+    later: {
+        machine: "1.5/1e 1/1e 0.5/1e 0/1e 0/0.5e 0/0e dead", womb: "1.5/1e 0.5/1e 0/0.5e dead", beggar: "1.5/1e 1/1e 0.5/1e 0/1e 0/0.5e 0/0e dead",
+        razor: "1.5/1e 0.5/1e 0/0.5e dead",
+    },
+};
+
+/** What Isaac pays with, his lives, what the map shows, the bar of the active item, the trail of the meat and the panels on both sides of the game. */
+async function comfortsBeside(title, id) {
+    const old = id === "original", paid = await page.evaluate(() => bot.payments(true)), before = await page.evaluate(() => bot.payments(false));
+    check(`${title}: Isaac pays with the red hearts first, then with soul hearts, and dies without any`,
+        Object.entries(old ? PAID.original : PAID.later).every(([k, x]) => paid[k] === x) && paid.hits === "0/0.5 dead" && paid.empty === "3,2" &&
+        paid.free === (old ? "1/1" : "1/1e") && !/ 0\/[^0]/.test(before.machine), {paid, before});
+    const lives = await page.evaluate(() => bot.lives(true)), without = await page.evaluate(() => bot.lives(false));
+    check(`${title}: Dead Cat has nine lives, 1up! one more`, lives.cat === "x9" && lives.up === "x1" && lives.both === "x10" && lives.back === 9 &&
+        lives.after === "x8,x7,x6,x5,x4,x3,x2,x1," && without.back === 8, {lives, without});
+    const {several, broken, ...one} = await page.evaluate(() => bot.leftBehind());
+    check(`${title}: the map shows what was left behind`, Object.entries(one).every(([k, x]) => k === x) && Object.keys(one).length === (old ? 14 : 19) &&
+        several === "blood-machine,beggar,soul-heart" && broken === "", {one, several, broken});
+    const parts = await page.evaluate(() => bot.charges(true)), six = await page.evaluate(() => bot.charges(false));
+    check(`${title}: the bar has a part for each room, and each fight fills one`, Object.keys(parts).length === 5 &&
+        Object.entries(parts).every(([n, x]) => x === Array.from({length: +n + 1}, (_, i) => `${i}/${n}`).join(" ")) && six[3] === "0/6 2/6 4/6 6/6", {parts, six});
+    const trails = [await page.evaluate(() => bot.trail(true)), await page.evaluate(() => bot.trail(false))];
+    check(`${title}: meat that walks leaves a trail`, trails[0] < 9 && trails[1] > 12, trails);
+    const beside = await page.evaluate(() => bot.besideTheGame());
+    check(`${title}: numbers and items stand beside the game, in full screen on a dark ground`, Object.entries(beside).every(([where, x]) =>
+        x.stats[0] > 0 && x.stats[1] < x.fields && x.items[0] > x.page - x.fields && x.items[1] < x.page &&
+        x.ground.every(c => c === (where === "full" ? "rgba(0, 0, 0, 0.6)" : "rgba(0, 0, 0, 0)"))), beside);
+}
+
 /** Its drawing goes back and forth with every frame in the first release, with the setting it does not. */
 async function fistula(title, id) {
     const changes = await page.evaluate(() => bot.trembles());
@@ -302,6 +334,7 @@ async function versions() {
         check(`${title}: nobody hunts an Eternal Fly that circles around its owner`, areFliesLeftAlone(flies, id), flies);
         await fistula(title, id);
         await numbersBeside(title, id);
+        await comfortsBeside(title, id);
         const errors = await page.evaluate(() => bot.errors.slice(0, 3)), jerk = await page.evaluate(() => window.jerk);
         await page.waitForTimeout(1500);
         check(`${title}: Isaac walks smoothly`, jerk > 0 && jerk < 4, jerk);
@@ -899,6 +932,7 @@ async function walks() {
     check("nobody hunts an Eternal Fly that circles around its owner", areFliesLeftAlone(flies, "eternal"), flies);
     await fistula("Eternal Edition", "eternal");
     await numbersBeside("Eternal Edition", "eternal");
+    await comfortsBeside("Eternal Edition", "eternal");
     const things = await page.evaluate(() => bot.things());
     check("so do bombs, troll bombs, chests, fires and items", things.checked > 100000 && things.shown > 80 && !Object.keys(things.wrong).length, things);
     const drawn = await page.evaluate(async () => {
@@ -1045,7 +1079,8 @@ async function loading() {
         const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-1", data))].map(b => b.toString(16).padStart(2, "0")).join("");
         return data.length === def.bytes && def.file.includes(`-${sum.slice(0, 8)}.`) ? "" : def.file;
     })));
-    check("all drawings are what they should be", zipped.length === 8 && !zipped.some(Boolean), zipped);
+    // the last ones are those of the port, their name has no checksum
+    check("all drawings are what they should be", zipped.length === 9 && zipped.pop() === "assets/qol-assets.bin" && !zipped.some(Boolean), zipped);
 
     if (!mute) {
         // a track in parts, put together as they were started, is the same as the whole file
